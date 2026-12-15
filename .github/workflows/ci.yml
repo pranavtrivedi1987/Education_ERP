@@ -1,7 +1,7 @@
 name: PHP and MariaDB CI
 on:
   push:
-    branches: [main, 'phase-0a/**', 'phase-0b/**', 'phase-1/**', 'phase-2a/**']
+    branches: [main, 'phase-0a/**', 'phase-0b/**', 'phase-1/**', 'phase-2a/**', 'phase-2b/**']
     paths: ['**.php', '.github/workflows/ci.yml', 'database/migrations/**', 'scripts/**']
   pull_request:
     branches: [main, 'phase-0a/**', 'phase-0b/**', 'phase-1/**', 'phase-2a/**']
@@ -60,3 +60,10 @@ jobs:
           DB_PASSWORD: ci-only-password
           DB_CHARSET: utf8mb4
         run: php scripts/verify_database.php
+
+      - name: Verify first-run installer end-to-end on a disposable database
+        env:
+          CI_DB_USERNAME: education_erp_ci
+          CI_DB_PASSWORD: ci-only-password
+          CI_DB_ROOT_PASSWORD: ci-only-root-password
+        run: php scripts/verify_installer.php
