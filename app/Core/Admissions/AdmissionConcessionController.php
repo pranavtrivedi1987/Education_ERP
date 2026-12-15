@@ -29,6 +29,7 @@ final class AdmissionConcessionController
 
         $demands = $this->rows(
             'SELECT d.fee_demand_id,d.demand_number,d.currency_code,d.gross_amount,d.concession_amount,d.net_amount,d.status,'
+            . '(SELECT COUNT(*) FROM fin_concession_requests cr WHERE cr.tenant_id=d.tenant_id AND cr.institution_id=d.institution_id AND cr.fee_demand_id=d.fee_demand_id AND cr.status=\\'requested\\') AS pending_concession_count,'
             . '(SELECT COALESCE(SUM(pa.allocated_amount),0.00) FROM fin_payment_allocations pa INNER JOIN fin_payments p ON p.tenant_id=pa.tenant_id AND p.institution_id=pa.institution_id AND p.payment_id=pa.payment_id WHERE pa.tenant_id=d.tenant_id AND pa.institution_id=d.institution_id AND pa.fee_demand_id=d.fee_demand_id AND p.status=\'posted\') AS paid_amount '
             . 'FROM fin_fee_demands d WHERE d.tenant_id=? AND d.institution_id=? ORDER BY d.created_at DESC LIMIT 300',
             [$tenant, $institution]
@@ -55,7 +56,7 @@ final class AdmissionConcessionController
             $body .= '<section><h2>Request a concession</h2><p>Requests are available only for open demands with no posted payments and no pending concession request.</p><table><tr><th>Demand</th><th>Gross</th><th>Current concession</th><th>Net</th><th>Paid</th><th>Request</th></tr>';
             foreach ($demands as $demand) {
                 $paid = $this->cents((string) $demand['paid_amount']);
-                $eligible = in_array($demand['status'], ['issued','overdue'], true) && $paid === 0;
+                $eligible = in_array($demand['status'], ['issued','overdue'], true) && $paid === 0 && (int) $demand['pending_concession_count'] === 0;
                 $body .= '<tr><td>' . $this->e($demand['demand_number']) . '</td><td>' . $this->e($demand['currency_code'] . ' ' . $demand['gross_amount']) . '</td><td>' . $this->e((string) $demand['concession_amount']) . '</td><td>' . $this->e((string) $demand['net_amount']) . '</td><td>' . $this->e($this->money($paid)) . '</td><td>';
                 if ($eligible) {
                     $body .= '<form method="post" action="/admissions/concessions/request">' . $this->hidden($context)
