@@ -103,6 +103,7 @@ final class AdmissionDocumentController
         if ($upload === null) return $this->error($context, $applicationId, 'Choose a document to upload.', 422);
 
         $stored = null;
+        $committed = false;
         try {
             $stored = $this->storage->store($upload, $tenant, $institution, $applicationId);
             $existing = $this->rows(
@@ -143,19 +144,24 @@ final class AdmissionDocumentController
             $verification->execute([$tenant, $institution, $applicationId, $documentId]);
             $this->audit($request, $tenant, $institution, $user->userId, 'admission.document.uploaded', $documentId, ['storage_key' => $stored['storage_key'], 'mime_type' => $stored['mime_type'], 'file_size_bytes' => $stored['file_size_bytes']]);
             $this->db->commit();
+            $committed = true;
 
             if ($oldStorageKey !== null) {
-                $delete = $this->db->prepare('DELETE FROM sys_file_registry WHERE tenant_id=? AND storage_key=?');
-                $delete->execute([$tenant, $oldStorageKey]);
-                $this->storage->delete($oldStorageKey);
+                try {
+                    $delete = $this->db->prepare('DELETE FROM sys_file_registry WHERE tenant_id=? AND storage_key=?');
+                    $delete->execute([$tenant, $oldStorageKey]);
+                    $this->storage->delete($oldStorageKey);
+                } catch (Throwable $cleanupException) {
+                    error_log('Previous admission document cleanup failed: ' . $cleanupException->getMessage());
+                }
             }
         } catch (\InvalidArgumentException $exception) {
             if ($this->db->inTransaction()) $this->db->rollBack();
-            if ($stored !== null) $this->storage->delete($stored['storage_key']);
+            if ($stored !== null && !$committed) $this->storage->delete($stored['storage_key']);
             return $this->error($context, $applicationId, $exception->getMessage(), 422);
         } catch (Throwable $exception) {
             if ($this->db->inTransaction()) $this->db->rollBack();
-            if ($stored !== null) $this->storage->delete($stored['storage_key']);
+            if ($stored !== null && !$committed) $this->storage->delete($stored['storage_key']);
             error_log('Admission document upload failed: ' . $exception->getMessage());
             return $this->error($context, $applicationId, 'The document could not be stored. Check file size and type, then try again.', 422);
         }
