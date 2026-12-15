@@ -75,7 +75,7 @@ $attendancePermissions = $pdo->query("SELECT permission_key FROM auth_permission
 assertSameValue(['attendance.mark', 'attendance.view'], $attendancePermissions, 'The attendance permission catalogue is incomplete.');
 $attendanceTables = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('att_attendance_sessions','att_student_attendance')")->fetchColumn();
 assertSameValue(2, $attendanceTables, 'The attendance session and student attendance tables are incomplete.');
-$attendanceUnique = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='att_student_attendance' AND index_name='uq_attendance_student_session' AND non_unique=0")->fetchColumn();
+$attendanceUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='att_student_attendance' AND index_name='uq_attendance_student_session' AND non_unique=0")->fetchColumn();
 assertSameValue(1, $attendanceUnique, 'A student may only have one attendance record per session.');
 $documentPermissionCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.document.view','admission.document.upload','admission.document.verify','admission.document.download')"
