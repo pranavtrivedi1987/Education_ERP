@@ -59,7 +59,7 @@ return static function (Router $router): void {
     $router->post('/admissions/applications/assessment', static fn (Request $request): Response => $applications()->assessment($request));
     $router->post('/admissions/applications/decision', static fn (Request $request): Response => $applications()->decision($request));
 
-    $finance = static fn (): AdmissionFinanceController => new AdmissionFinanceController(Connection::connect());
+    $refunds = static fn (): AdmissionRefundController => new AdmissionRefundController(Connection::connect());\n    $router->get('/admissions/refunds', static fn (Request $request): Response => $refunds()->index($request));\n    $router->post('/admissions/refunds/request', static fn (Request $request): Response => $refunds()->request($request));\n    $router->post('/admissions/refunds/decision', static fn (Request $request): Response => $refunds()->decision($request));\n    $router->post('/admissions/refunds/process', static fn (Request $request): Response => $refunds()->process($request));\n\n    $finance = static fn (): AdmissionFinanceController => new AdmissionFinanceController(Connection::connect());
     $router->get('/admissions/finance', static fn (Request $request): Response => $finance()->index($request));
     $router->get('/admissions/finance/application', static fn (Request $request): Response => $finance()->application($request));
     $router->post('/admissions/finance/category/create', static fn (Request $request): Response => $finance()->createCategory($request));
