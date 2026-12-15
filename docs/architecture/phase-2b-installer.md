@@ -9,6 +9,7 @@ The web installer at /install turns the Phase 2A preflight into a first-run setu
 - Tenant/trust, institution type and identity, and first/main campus.
 - Initial administrator identity and password.
 - Initial academic year, default language, timezone, and application URL.
+- Country and currency codes.
 - Product name and institution theme colors.
 
 On a fresh database it applies migrations 000–007, then creates the first tenant, institution, main campus, institution profile, white-label branding record, current academic year, administrator account, tenant/institution administrator roles, permission grants, and initial settings.
