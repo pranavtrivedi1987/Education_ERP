@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/bootstrap/app.php';
 use EducationERP\Installer\InstallerPreflight;
+use EducationERP\Installer\InstallerService;
 $passed = 0; $failed = 0;
 $test = static function (string $name, callable $callback) use (&$passed, &$failed): void {
     try { $callback(); $passed++; fwrite(STDOUT, "[PASS] {$name}\n"); }
@@ -75,5 +76,50 @@ $test('storage must remain outside the public directory and reject exposed symli
         rmdir($root);
     }
 });
+
+$validInstallerInput = static function (): array {
+    return [
+        'db_host' => '127.0.0.1', 'db_port' => '3306', 'db_database' => 'education_erp',
+        'db_username' => 'erp_user', 'db_password' => 'safe-db-password',
+        'deployment_mode' => 'standalone', 'tenant_name' => 'Example Trust', 'tenant_code' => 'TRUST01',
+        'contact_person' => 'Admin Contact', 'contact_email' => 'contact@example.org', 'contact_phone' => '9999999999',
+        'institution_name' => 'Example School', 'institution_code' => 'SCH01', 'institution_type' => 'school',
+        'campus_name' => 'Main Campus', 'campus_code' => 'MAIN', 'address_line_1' => '1 Main Road',
+        'city' => 'Morbi', 'district' => 'Morbi', 'state_region' => 'Gujarat', 'postal_code' => '363641',
+        'admin_first_name' => 'School', 'admin_last_name' => 'Administrator', 'admin_username' => 'school.admin',
+        'admin_email' => 'admin@example.org', 'admin_password' => 'strong-password-123', 'admin_password_confirm' => 'strong-password-123',
+        'academic_year_code' => '2026-27', 'academic_year_name' => '2026–2027',
+        'academic_start_date' => '2026-04-01', 'academic_end_date' => '2027-03-31',
+        'language' => 'en', 'timezone' => 'Asia/Kolkata', 'app_url' => 'https://school.example.org',
+        'product_name' => 'Example ERP', 'primary_color' => '#1D4ED8',
+        'secondary_color' => '#0F172A', 'accent_color' => '#16A34A',
+    ];
+};
+$test('installer setup accepts a complete valid configuration', static function () use ($assert, $validInstallerInput): void {
+    $result = InstallerService::validateSetupInput($validInstallerInput());
+    $assert($result['errors'] === [], 'Valid installer configuration should pass: ' . implode(' ', $result['errors']));
+    $assert($result['data']['database']['settings']['database'] === 'education_erp', 'Validated database name should be retained.');
+});
+$test('installer setup rejects mismatched administrator passwords', static function () use ($assert, $validInstallerInput): void {
+    $input = $validInstallerInput();
+    $input['admin_password_confirm'] = 'a-different-password';
+    $result = InstallerService::validateSetupInput($input);
+    $assert(in_array('Administrator password and confirmation do not match.', $result['errors'], true), 'Password mismatch must be rejected.');
+});
+$test('installer setup rejects invalid academic dates and brand colors', static function () use ($assert, $validInstallerInput): void {
+    $input = $validInstallerInput();
+    $input['academic_end_date'] = '2026-03-31';
+    $input['primary_color'] = 'blue';
+    $result = InstallerService::validateSetupInput($input);
+    $assert(count($result['errors']) >= 2, 'Invalid date range and color must both be rejected.');
+});
+$test('installer setup restricts locale and institution type to supported values', static function () use ($assert, $validInstallerInput): void {
+    $input = $validInstallerInput();
+    $input['language'] = 'fr';
+    $input['institution_type'] = 'university';
+    $result = InstallerService::validateSetupInput($input);
+    $assert(count($result['errors']) >= 2, 'Unsupported locale and institution type must be rejected.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
