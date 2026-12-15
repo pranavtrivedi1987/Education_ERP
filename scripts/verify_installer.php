@@ -100,8 +100,8 @@ try {
         }
     };
 
-    $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 96, 'Migrated table count');
-    $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 13, 'Migration registry count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 98, 'Migrated table count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 14, 'Migration registry count');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.application.create','admission.application.edit','admission.application.assess')", 3, 'Admission application permissions');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.document.view','admission.document.upload','admission.document.verify','admission.document.download')", 4, 'Admission document permissions');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.finance.view','admission.finance.configure','admission.finance.demand','admission.finance.collect','admission.enrollment.create')", 5, 'Admission finance and enrollment permissions');
