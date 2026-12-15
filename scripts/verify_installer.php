@@ -103,6 +103,7 @@ try {
     $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 95, 'Migrated table count');
     $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 11, 'Migration registry count');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.application.create','admission.application.edit','admission.application.assess')", 3, 'Admission application permissions');
+    $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.document.view','admission.document.upload','admission.document.verify','admission.document.download')", 4, 'Admission document permissions');
     $assertCount($pdo, 'SELECT COUNT(*) FROM platform_tenants', 1, 'Tenant count');
     $assertCount($pdo, 'SELECT COUNT(*) FROM org_institutions', 1, 'Institution count');
     $assertCount($pdo, 'SELECT COUNT(*) FROM org_campuses WHERE is_main_campus = 1', 1, 'Main campus count');
