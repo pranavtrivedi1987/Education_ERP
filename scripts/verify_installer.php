@@ -27,8 +27,8 @@ try {
         $rootPassword,
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
     );
-    $root->exec("CREATE DATABASE IF NOT EXISTS \`{$databaseName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-    $root->exec("GRANT ALL PRIVILEGES ON \`{$databaseName}\`.* TO '{$databaseUser}'@'%' IDENTIFIED BY " . $root->quote($databasePassword));
+    $root->exec("CREATE DATABASE IF NOT EXISTS `{$databaseName}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    $root->exec("GRANT ALL PRIVILEGES ON `{$databaseName}`.* TO '{$databaseUser}'@'%' IDENTIFIED BY " . $root->quote($databasePassword));
 
     $input = [
         'db_host' => '127.0.0.1',
@@ -129,6 +129,6 @@ try {
         unlink($lockPath);
     }
     if ($root instanceof PDO) {
-        $root->exec("DROP DATABASE IF EXISTS \`{$databaseName}\`");
+        $root->exec("DROP DATABASE IF EXISTS `{$databaseName}`");
     }
 }
