@@ -30,7 +30,7 @@ The authenticated tenant context must come from the server-side session/token an
 
 | Migration | Tables | Purpose |
 |---|---:|---|
-| `001_create_platform_organization_auth.sql` | 11 | Tenants, institutions, campuses, users, roles, permissions, memberships, campus access, role assignments |
+| `000_create_migration_registry.sql` | 1 | Database-wide migration registry bootstrap |\n| `001_create_platform_organization_auth.sql` | 11 | Tenants, institutions, campuses, users, roles, permissions, memberships, campus access, role assignments |
 | `002_platform_tenant_settings_and_auth_security.sql` | 13 | Domains, plans, modules, subscriptions, licenses, tenant entitlements, institution profiles/settings/branding, sessions, login attempts, password resets |
 | `003_academic_foundation.sql` | 13 | Academic years/terms, levels, departments, programs, classes, mediums, streams, subjects, sections, offerings |
 | `004_student_identity_and_enrollment.sql` | 11 | Central student identity, profiles, addresses, guardians, documents, enrollment and status history, custom fields |
@@ -121,7 +121,7 @@ The 13 tables are:
 - `sys_file_registry`
 - `sys_notification_templates`, `sys_notifications`
 - `sys_audit_logs`, `sys_api_tokens`, `sys_webhook_events`
-- `sys_migrations`, `sys_backup_logs`, `sys_cron_logs`
+- `sys_backup_logs`, `sys_cron_logs`
 
 English (`en`), Gujarati (`gu`), and Hindi (`hi`) are seeded. Translation keys are used instead of hardcoded UI strings. Number allocation must be atomic. Audit logs must be append-only. API tokens are stored as hashes. File registry entries point to private storage. Backups and generated documents remain outside the public web root.
 
@@ -160,6 +160,6 @@ The following must be enforced by application services in addition to database c
 
 ## 12. Execution status and deployment safety
 
-All seven migrations are repository drafts. Static text checks have been performed on selected migrations, but **none has been executed on MariaDB 10.11+**. MariaDB syntax/runtime compatibility, foreign-key creation, generated-column behavior, and the negative tests remain release gates.
+All eight migrations (000–007) are repository drafts. Static text checks have been performed on selected migrations, but **none has been executed on MariaDB 10.11+**. MariaDB syntax/runtime compatibility, foreign-key creation, generated-column behavior, and the negative tests remain release gates.
 
 Use only a fresh disposable development database for first import. In phpMyAdmin use the **Structure** tab or `DESCRIBE table_name`; do not rely on `SHOW CREATE TABLE`. Do not import these drafts into production. No live database or hosting environment has been changed by this work.
