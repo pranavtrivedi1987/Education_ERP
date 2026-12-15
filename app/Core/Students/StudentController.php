@@ -149,7 +149,7 @@ final class StudentController
     private function scope(Request $request,string $permission,bool $post=false):array|Response
     {
         $user=(new AuthenticationGuard($this->db))->user();if(!$user)return Response::redirect('/login');
-        if($post&&!CsrfTokenManager::validate($this->input($request,'csrf_token')))return Response::html('Invalid or expired CSRF token.',419);
+        if($post&&!CsrfTokenManager::isValid($this->input($request,'csrf_token')))return Response::html('Invalid or expired CSRF token.',419);
         $institution=$this->id($request,'institution_id');if($institution<1)return Response::html('Choose an institution first.',400);
         try{$context=(new TenantContextResolver($this->db))->forInstitution($user,$institution);if(!(new AuthorizationService($this->db))->allows($user,$permission,$context))return Response::html('You do not have permission to access student records.',403);}
         catch(AuthorizationException){return Response::html('You are not authorized for this institution.',403);}
