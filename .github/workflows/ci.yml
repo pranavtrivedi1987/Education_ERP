@@ -11,6 +11,8 @@ on:
       - 'composer.json'
       - 'composer.lock'
       - '.github/workflows/ci.yml'
+      - 'database/migrations/**'
+      - 'scripts/**'
   pull_request:
     branches:
       - main
