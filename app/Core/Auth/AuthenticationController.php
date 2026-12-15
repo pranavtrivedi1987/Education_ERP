@@ -2,12 +2,11 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Auth;
+namespace EducationERP\Core\Auth;
 
-use EducationERP\\Core\\Http\\Request;
-use EducationERP\\Core\\Http\\Response;
-use EducationERP\\Core\\Security\\CsrfTokenManager;
-use EducationERP\\Core\\Security\\SessionManager;
+use EducationERP\Core\Http\Request;
+use EducationERP\Core\Http\Response;
+use EducationERP\Core\Security\CsrfTokenManager;
 use PDO;
 use Throwable;
 
@@ -52,10 +51,9 @@ final class AuthenticationController
                 throw new AuthenticationException('Invalid sign-in details.');
             }
 
-            $key = (string) config('app.key', '');
             $service = new AuthenticationService(
                 $this->connection,
-                new LoginRateLimiter($this->connection, $key),
+                new LoginRateLimiter($this->connection, (string) config('app.key', '')),
                 max(5, (int) env('SESSION_LIFETIME', 120))
             );
             $service->login(
