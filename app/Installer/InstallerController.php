@@ -42,7 +42,7 @@ final class InstallerController
         $result = InstallerPreflight::testMariaDbConnection($validated['settings']);
         CsrfTokenManager::rotate();
 
-        return $this->render($result, $result['ok'] ? 200 : 422);
+        return $this->render($result, $result['ok'] ? 200 : 422, 'connection');
     }
 
     public function complete(Request $request): Response
@@ -87,7 +87,7 @@ final class InstallerController
     /**
      * @param array<string,mixed>|null $result
      */
-    private function render(?array $result = null, int $status = 200): Response
+    private function render(?array $result = null, int $status = 200, string $resultType = 'installation'): Response
     {
         $checks = InstallerPreflight::runtimeChecks(base_path());
         $allPassed = !in_array(false, array_column($checks, 'passed'), true);
@@ -100,11 +100,17 @@ final class InstallerController
         }
 
         $notice = '';
-        $success = $result !== null && ($result['ok'] ?? false) === true;
+        $operationSucceeded = $result !== null && ($result['ok'] ?? false) === true;
+        $success = $resultType === 'installation' && $operationSucceeded;
         if ($result !== null) {
-            $notice = '<section class="notice ' . ($success ? 'success' : 'error') . '" aria-live="polite"><h2>' .
-                ($success ? 'Installation complete' : 'Installation not completed') . '</h2><p>' .
+            $notice = '<section class="notice ' . ($operationSucceeded ? 'success' : 'error') . '" aria-live="polite"><h2>' .
+                ($resultType === 'connection'
+                    ? ($operationSucceeded ? 'Database connection passed' : 'Database connection not verified')
+                    : ($success ? 'Installation complete' : 'Installation not completed')) . '</h2><p>' .
                 $this->escape((string) ($result['message'] ?? '')) . '</p>';
+            if ($resultType === 'connection' && isset($result['server_version'])) {
+                $notice .= '<p>Server version: <code>' . $this->escape((string) $result['server_version']) . '</code></p>';
+            }
             if ($success) {
                 $notice .= '<p><strong>Next:</strong> The initial administrator account is provisioned. The login interface is part of the next authentication milestone; keep this installation private until that milestone is complete.</p>';
             }
