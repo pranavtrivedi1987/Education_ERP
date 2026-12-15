@@ -242,3 +242,27 @@ CREATE TABLE stu_student_custom_fields (
         ON UPDATE RESTRICT ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   COMMENT='Institution-configurable student data field definitions';
+
+CREATE TABLE stu_student_custom_field_values (
+    custom_field_value_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    tenant_id BIGINT UNSIGNED NOT NULL,
+    institution_id BIGINT UNSIGNED NOT NULL,
+    student_id BIGINT UNSIGNED NOT NULL,
+    custom_field_id BIGINT UNSIGNED NOT NULL,
+    value_text LONGTEXT NULL,
+    updated_by_user_id BIGINT UNSIGNED NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (custom_field_value_id),
+    UNIQUE KEY uq_stu_custom_field_value (tenant_id, institution_id, student_id, custom_field_id),
+    CONSTRAINT fk_stu_custom_field_values_student FOREIGN KEY (tenant_id, student_id)
+        REFERENCES stu_students (tenant_id, student_id)
+        ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT fk_stu_custom_field_values_definition FOREIGN KEY (tenant_id, institution_id, custom_field_id)
+        REFERENCES stu_student_custom_fields (tenant_id, institution_id, custom_field_id)
+        ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT fk_stu_custom_field_values_user FOREIGN KEY (tenant_id, updated_by_user_id)
+        REFERENCES auth_users (tenant_id, user_id)
+        ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  COMMENT='Institution-specific student custom field values';
