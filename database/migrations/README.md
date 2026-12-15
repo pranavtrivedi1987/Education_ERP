@@ -5,7 +5,7 @@
 - MariaDB 10.11+ with InnoDB.
 - A fresh, disposable development database using `utf8mb4` / `utf8mb4_unicode_ci`.
 - A database user allowed to create tables, indexes, constraints, and seed rows.
-- Import migrations in numeric order. They are drafts and have not yet been executed against MariaDB.
+- Import migrations in numeric order. GitHub Actions verifies the complete sequence against a fresh MariaDB 10.11 database; this does not authorize production deployment.
 - Do not run migrations from a normal public web request.
 - Do not import these draft migrations into production. Production migration execution requires explicit deployment authorization and a verified backup.
 
@@ -22,10 +22,11 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `004_student_identity_and_enrollment.sql` | 11 | Student identity, profiles, addresses, guardians, documents, enrollments/history, custom fields | Draft; not MariaDB-tested |
 | `005_admission_management.sql` | 22 | Inquiry-to-enrollment workflow, contacts, prospective students, assignments, applications, documents, checks, assessments, approvals, waiting list | Draft; not MariaDB-tested |
 | `006_fees_and_financial_transactions.sql` | 12 | Fee structures/demands, payments, allocations, receipts, refunds, concessions | Draft; not MariaDB-tested |
-| `007_system_infrastructure.sql` | 12 | Settings, numbering, languages/translations, file registry, notifications, audit, API tokens, webhooks, backup and cron logs | Draft; not MariaDB-tested |
-| `008_admin_academic_permissions.sql` | 0 | Institution academic setup permission catalogue and administrator grants | Draft; not MariaDB-tested |
-| `009_admission_application_permissions.sql` | 0 | Application creation, editing, assessment, and approval permissions for existing administrator roles | Draft; not MariaDB-tested |
-| **Total** | **95** | Initial foundation and first-release admission/fees data model; two permission-only migrations follow | **Draft** |
+| `007_system_infrastructure.sql` | 12 | Settings, numbering, languages/translations, file registry, notifications, audit, API tokens, webhooks, backup and cron logs | CI-verified; not production-deployed |
+| `008_admin_academic_permissions.sql` | 0 | Institution academic setup permission catalogue and administrator grants | CI-verified; not production-deployed |
+| `009_admission_application_permissions.sql` | 0 | Application creation, editing, assessment, and approval permissions for existing administrator roles | CI-verified; not production-deployed |
+| `010_admission_document_permissions.sql` | 0 | Private admission document view, upload, verification, and download permissions | CI-verified; not production-deployed |
+| **Total** | **95** | Initial foundation and first-release admission/fees data model; three permission-only migrations follow | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -41,6 +42,7 @@ For each migration, select the same disposable database in phpMyAdmin, open **Im
 8. `007_system_infrastructure.sql`
 9. `008_admin_academic_permissions.sql`
 10. `009_admission_application_permissions.sql`
+11. `010_admission_document_permissions.sql`
 
 After each import, use the phpMyAdmin **Structure** tab or `SHOW TABLES LIKE 'prefix_%'` to inspect the created tables. Use `DESCRIBE table_name` to inspect columns. Do not rely on `SHOW CREATE TABLE`.
 
@@ -111,7 +113,7 @@ After each import, use the phpMyAdmin **Structure** tab or `SHOW TABLES LIKE 'pr
 
 Database constraints do not replace application security and transaction logic. The application must enforce tenant/institution authorization, active membership and campus access, role and module entitlements, atomic numbering, session rotation, login rate limiting, CSRF/XSS protections, private file access, append-only audit logging, payment allocation/refund integrity, webhook idempotency, and backup restoration.
 
-Sensitive settings and webhook payloads must be encrypted where appropriate. Token values are generated securely, displayed only when issued, and stored only as hashes. File type, size, content, and malware scanning must be validated before files become available.
+Sensitive settings and webhook payloads must be encrypted where appropriate. Token values are generated securely, displayed only when issued, and stored only as hashes. File type and size are validated at upload. Admission files stay quarantined until ClamAV marks them clean; the CLI scanner is `scripts/scan_admission_documents.php`.
 
 ### 009 — Admission application permissions
 
@@ -119,6 +121,13 @@ Sensitive settings and webhook payloads must be encrypted where appropriate. Tok
 - Confirm existing system tenant/institution administrators receive the new application workflow permissions.
 - Verify application workflow routes still require the admissions module entitlement and institution-scoped permissions.
 
+### 010 — Admission document permissions
+
+- Confirm the four document workflow permissions are active and granted to existing system tenant/institution administrators.
+- Confirm private uploads are written outside `public/` and only PDF, JPEG, PNG, and WEBP are accepted (10 MB maximum).
+- Configure ClamAV and schedule `php scripts/scan_admission_documents.php`; verify only clean files can be downloaded or manually verified.
+- Test cross-tenant and cross-institution document access denial, CSRF rejection, resubmission replacement, and audit logging.
+
 ## Verification status
 
-No migration in this sequence has been executed on MariaDB 10.11+. Static text checks are not proof of SQL syntax or runtime compatibility. Record the exact MariaDB server version, import output, table/constraint checks, and negative test results before calling any migration verified.
+The current sequence is executed by CI against a fresh MariaDB 10.11 service, with migration registry, schema/seed, installer, and tenant-isolation checks. This is not a production deployment test. Before release, record the customer environment's exact MariaDB version, backup, import output, private-storage permissions, ClamAV operation, and negative access-test results.
