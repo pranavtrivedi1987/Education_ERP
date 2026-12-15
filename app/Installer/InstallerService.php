@@ -303,7 +303,7 @@ final class InstallerService
 
         $statement = $pdo->prepare(
             'INSERT INTO org_institutions (tenant_id, institution_code, institution_name, institution_type, email, phone, timezone, currency_code, default_language, status) '
-            . 'VALUES (:tenant, :code, :name, :type, :email, :phone, :timezone, :currency, :language, \'active\')
+            . 'VALUES (:tenant, :code, :name, :type, :email, :phone, :timezone, :currency, :language, \'active\')'
         );
         $statement->execute([
             'tenant' => $tenantId,
@@ -320,7 +320,7 @@ final class InstallerService
 
         $statement = $pdo->prepare(
             'INSERT INTO org_campuses (tenant_id, institution_id, campus_code, campus_name, address_line_1, city, district, state_region, postal_code, country_code, is_main_campus, status) '
-            . 'VALUES (:tenant, :institution, :code, :name, :address, :city, :district, :state, :postal, :country, 1, \'active\')
+            . 'VALUES (:tenant, :institution, :code, :name, :address, :city, :district, :state, :postal, :country, 1, \'active\')'
         );
         $statement->execute([
             'tenant' => $tenantId,
