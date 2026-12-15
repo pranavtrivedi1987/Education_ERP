@@ -7,6 +7,7 @@ use EducationERP\Core\Admin\AdministrationController;
 use EducationERP\Core\Admin\AcademicStructureController;
 use EducationERP\Core\Admissions\InquiryController;
 use EducationERP\Core\Admissions\ApplicationController;
+use EducationERP\Core\Admissions\AdmissionDocumentController;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
@@ -56,6 +57,12 @@ return static function (Router $router): void {
     $router->post('/admissions/applications/eligibility', static fn (Request $request): Response => $applications()->eligibility($request));
     $router->post('/admissions/applications/assessment', static fn (Request $request): Response => $applications()->assessment($request));
     $router->post('/admissions/applications/decision', static fn (Request $request): Response => $applications()->decision($request));
+
+    $documents = static fn (): AdmissionDocumentController => new AdmissionDocumentController(Connection::connect());
+    $router->get('/admissions/documents', static fn (Request $request): Response => $documents()->index($request));
+    $router->post('/admissions/documents/upload', static fn (Request $request): Response => $documents()->upload($request));
+    $router->post('/admissions/documents/verify', static fn (Request $request): Response => $documents()->verify($request));
+    $router->get('/admissions/documents/download', static fn (Request $request): Response => $documents()->download($request));
 
     $installer = new InstallerController();
     $router->get('/install', static fn (Request $request): Response => $installer->show());
