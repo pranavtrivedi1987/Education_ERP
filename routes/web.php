@@ -25,4 +25,5 @@ return static function (Router $router): void {
     $installer = new InstallerController();
     $router->get('/install', static fn (Request $request): Response => $installer->show());
     $router->post('/install/database-check', static fn (Request $request): Response => $installer->testDatabase($request));
+    $router->post('/install/complete', static fn (Request $request): Response => $installer->complete($request));
 };
