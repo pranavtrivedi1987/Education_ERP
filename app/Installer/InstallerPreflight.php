@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Installer;
+namespace EducationERP\Installer;
 
 use PDO;
 use Throwable;
@@ -101,7 +101,7 @@ final class InstallerPreflight
     {
         $path = rtrim($path, DIRECTORY_SEPARATOR);
 
-        return DIRECTORY_SEPARATOR === '\\\\' ? strtolower($path) : $path;
+        return DIRECTORY_SEPARATOR === '\\' ? strtolower($path) : $path;
     }
 
     private static function isPathWithin(string $path, string $directory): bool
@@ -131,11 +131,11 @@ final class InstallerPreflight
             $errors[] = 'Database name must contain 1–64 letters, numbers, or underscores.';
         }
 
-        if ($username === '' || strlen($username) > 128 || preg_match('/[\\x00-\\x1F\\x7F]/', $username)) {
+        if ($username === '' || strlen($username) > 128 || preg_match('/[\x00-\x1F\x7F]/', $username)) {
             $errors[] = 'Enter a valid database username.';
         }
 
-        if (strlen($password) > 1024 || str_contains($password, "\\0")) {
+        if (strlen($password) > 1024 || str_contains($password, "\0")) {
             $errors[] = 'The database password is too long or contains an invalid character.';
         }
 
@@ -186,7 +186,7 @@ final class InstallerPreflight
 
             $version = (string) $pdo->query('SELECT VERSION()')->fetchColumn();
 
-            if (!preg_match('/(\\d+\\.\\d+\\.\\d+)-MariaDB/i', $version, $matches)) {
+            if (!preg_match('/(\d+\.\d+\.\d+)-MariaDB/i', $version, $matches)) {
                 return [
                     'ok' => false,
                     'message' => 'The server responded, but it is not identified as MariaDB. MariaDB 10.11 or newer is required.',
