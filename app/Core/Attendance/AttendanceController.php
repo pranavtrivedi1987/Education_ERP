@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Attendance;
+namespace EducationERP\Core\Attendance;
 
-use EducationERP\\Core\\Auth\\AuthenticationGuard;
-use EducationERP\\Core\\Auth\\AuthorizationException;
-use EducationERP\\Core\\Auth\\AuthorizationService;
-use EducationERP\\Core\\Http\\Request;
-use EducationERP\\Core\\Http\\Response;
-use EducationERP\\Core\\MultiTenancy\\TenantContext;
-use EducationERP\\Core\\MultiTenancy\\TenantContextResolver;
-use EducationERP\\Core\\Security\\CsrfTokenManager;
+use EducationERP\Core\Auth\AuthenticationGuard;
+use EducationERP\Core\Auth\AuthorizationException;
+use EducationERP\Core\Auth\AuthorizationService;
+use EducationERP\Core\Http\Request;
+use EducationERP\Core\Http\Response;
+use EducationERP\Core\MultiTenancy\TenantContext;
+use EducationERP\Core\MultiTenancy\TenantContextResolver;
+use EducationERP\Core\Security\CsrfTokenManager;
 use PDO;
 use Throwable;
 
@@ -141,7 +141,7 @@ final class AttendanceController
             $statusQuery=$this->db->prepare('SELECT status FROM att_attendance_sessions WHERE tenant_id=? AND institution_id=? AND attendance_session_id=? FOR UPDATE');
             $statusQuery->execute([$tenant,$institution,$sessionId]);
             if ($statusQuery->fetchColumn()==='finalized') throw new RuntimeException('This attendance session has been finalized.');
-            $save=$this->db->prepare("INSERT INTO att_student_attendance (tenant_id,institution_id,attendance_session_id,enrollment_id,student_id,attendance_status,note,marked_by_user_id) VALUES (?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE attendance_status=VALUES(attendance_status),note=VALUES(note),marked_by_user_id=VALUES(marked_by_user_id),updated_at=CURRENT_TIMESTAMP(6)");
+            $save=$this->db->prepare("INSERT INTO att_student_attendance (tenant_id,institution_id,attendance_session_id,enrollment_id,student_id,attendance_status,note,marked_by_user_id) VALUES (?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE attendance_status=VALUES(attendance_status),note=VALUES(note),marked_by_user_id=VALUES(marked_by_user_id),updated_at=CURRENT_TIMESTAMP(6)");
             foreach ($clean as $enrollmentId) {
                 $student=$this->one('SELECT student_id FROM stu_student_enrollments WHERE tenant_id=? AND institution_id=? AND enrollment_id=? AND academic_year_id=? AND offering_id=? AND status=\'active\'',[$tenant,$institution,$enrollmentId,(int)$offering['academic_year_id'],$offeringId]);
                 if (!$student) throw new RuntimeException('An enrollment is no longer active.');
