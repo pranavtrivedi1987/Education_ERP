@@ -38,7 +38,7 @@ The development branch `phase-0a/database-foundation` contains migrations 000–
 - Fee structures, demands, payments, receipts, refunds, and concessions
 - Multilingual catalogue, numbering, files, notifications, audit logs, API tokens, webhooks, backups, and cron records
 
-These SQL files are drafts. They have passed static text-structure checks, but **have not been executed against MariaDB 10.11+**. They must be imported and tested in a fresh disposable development database before release.
+The complete migration set (migrations 000–007; 95 tables) has now passed an automated clean-database run on MariaDB 10.11 in GitHub Actions, including schema/seed checks and tenant-isolation constraint tests. This is CI verification only; it does not modify any customer or production database. A separate customer-environment installation and restore test is still required before release.
 
 ### PHP foundation
 
@@ -55,7 +55,7 @@ The branch `phase-1/php-foundation` adds:
 - SQL migration statement parser and checksum-aware CLI migration runner
 - Initial PHPUnit tests and GitHub Actions CI workflow
 
-The PHP foundation is a starting layer, not a completed production application. Authentication, installer, repositories, policies, APIs, and admission screens/services are still to be implemented and tested.
+The PHP foundation is a starting layer, not a completed production application. Phase 2A adds an installer preflight screen for server requirements and a read-only MariaDB connection test. It does not yet save database credentials, run migrations from the web, provision the tenant/institution/campus/admin account, or lock the installer. Those are subsequent installer steps.
 
 ## Repository branches
 
@@ -75,7 +75,7 @@ Requirements: PHP 8.3+, Composer, MariaDB 10.11+, and the PHP extensions listed 
 5. Run `composer install`.
 6. Run `composer validate`, `composer lint`, and `composer test`.
 
-The CLI migration runner is `php bin/migrate.php migrate`. It is intended for explicit CLI use only. Do not run it against production. The current migration set is not marked MariaDB-verified and should not be applied to a live database.
+The CLI migration runner is `php bin/migrate.php migrate`. It is intended for explicit CLI use only. Do not run it against production. The installer preflight currently checks requirements and database connectivity only; it does not install or modify a database.
 
 ## Security and deployment rules
 
