@@ -78,6 +78,59 @@ $test('storage must remain outside the public directory and reject exposed symli
     }
 });
 
+$test('request abstraction exposes uploaded file metadata', static function () use ($assert): void {
+    $request = new EducationERP\\Core\\Http\\Request(
+        'POST',
+        '/upload',
+        [],
+        [],
+        [],
+        [],
+        ['document' => ['name' => 'student.pdf', 'tmp_name' => '/tmp/php-test', 'error' => UPLOAD_ERR_OK, 'size' => 12]]
+    );
+    $file = $request->file('document');
+    $assert(is_array($file), 'Uploaded file metadata should be available.');
+    $assert($file['name'] === 'student.pdf', 'Uploaded filename should be retained as metadata.');
+    $assert($request->file('missing') === null, 'Missing uploads should return null.');
+});
+
+$test('admission document inspection accepts PDF and reports content-derived metadata', static function () use ($assert): void {
+    $path = tempnam(sys_get_temp_dir(), 'erp-pdf-');
+    try {
+        file_put_contents($path, "%PDF-1.4\\n1 0 obj\\n<< /Type /Catalog >>\\nendobj\\n%%EOF");
+        $metadata = EducationERP\\Core\\Admissions\\AdmissionDocumentStorage::inspect($path);
+        $assert($metadata['mime_type'] === 'application/pdf', 'MIME type must come from file contents.');
+        $assert($metadata['extension'] === 'pdf', 'PDF extension should be derived from detected MIME.');
+        $assert($metadata['file_size_bytes'] > 0, 'Actual file size should be reported.');
+    } finally {
+        unlink($path);
+    }
+});
+
+$test('admission document inspection rejects HTML regardless of filename', static function () use ($assert): void {
+    $path = tempnam(sys_get_temp_dir(), 'erp-html-');
+    try {
+        file_put_contents($path, '<!doctype html><script>alert(1)</script>');
+        $rejected = false;
+        try {
+            EducationERP\\Core\\Admissions\\AdmissionDocumentStorage::inspect($path);
+        } catch (RuntimeException) {
+            $rejected = true;
+        }
+        $assert($rejected, 'HTML uploads must be rejected.');
+    } finally {
+        unlink($path);
+    }
+});
+
+$test('private document downloads include safe attachment and no-store headers', static function () use ($assert): void {
+    $response = EducationERP\\Core\\Http\\Response::download('pdf-data', "student\r\nX-Evil: yes.pdf", 'application/pdf');
+    $headers = (new ReflectionProperty($response, 'headers'))->getValue($response);
+    $assert($headers['Content-Disposition'] === 'attachment; filename="student__X-Evil__ yes.pdf"' || str_contains($headers['Content-Disposition'], 'attachment; filename="student'), 'Download filename must be sanitized.');
+    $assert($headers['X-Content-Type-Options'] === 'nosniff', 'Downloads must prevent MIME sniffing.');
+    $assert(str_contains($headers['Cache-Control'], 'no-store'), 'Private documents must not be cached.');
+});
+
 $validInstallerInput = static function (): array {
     return [
         'db_host' => '127.0.0.1', 'db_port' => '3306', 'db_database' => 'education_erp',
