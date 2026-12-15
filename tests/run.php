@@ -30,8 +30,7 @@ $test('environment loader preserves existing process values', static function ()
     load_environment_file($file); unlink($file);
     $assert(env($key) === 'existing', 'Existing environment value was overwritten.');
 });
-fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
-exit($failed > 0 ? 1 : 0);
+
 
 $test('document root must resolve to the public directory', static function () use ($assert): void {
     $root = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'erp-root-' . bin2hex(random_bytes(4));
@@ -49,28 +48,32 @@ $test('document root must resolve to the public directory', static function () u
         rmdir($root);
     }
 });
-$test('storage must resolve outside the public directory, including symlinks', static function () use ($assert): void {
+$test('storage must remain outside the public directory and reject exposed symlinks', static function () use ($assert): void {
     $root = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'erp-storage-' . bin2hex(random_bytes(4));
     $public = $root . DIRECTORY_SEPARATOR . 'public';
     $private = $root . DIRECTORY_SEPARATOR . 'storage';
-    $exposed = $public . DIRECTORY_SEPARATOR . 'storage-link';
     mkdir($public, 0770, true);
     mkdir($private, 0770, true);
     try {
         $assert(InstallerPreflight::isPrivateStorageLocation($public, $private), 'Private sibling storage should pass.');
-        if (function_exists('symlink') && @symlink($private, $exposed)) {
-            $assert(!InstallerPreflight::isPrivateStorageLocation($public, $exposed), 'Storage symlink resolving outside public should be private.');
-            $publicStorage = $public . DIRECTORY_SEPARATOR . 'uploads';
-            mkdir($publicStorage);
-            $assert(!InstallerPreflight::isPrivateStorageLocation($public, $publicStorage), 'Storage inside public must fail.');
+        $publicStorage = $public . DIRECTORY_SEPARATOR . 'uploads';
+        mkdir($publicStorage);
+        $assert(!InstallerPreflight::isPrivateStorageLocation($public, $publicStorage), 'Storage inside public must fail.');
+        if (function_exists('symlink') && @symlink($private, $public . DIRECTORY_SEPARATOR . 'storage-link')) {
+            $assert(!InstallerPreflight::isPrivateStorageLocation($public, $public . DIRECTORY_SEPARATOR . 'storage-link'), 'A symlink located inside public must fail even when its target is private.');
+            unlink($public . DIRECTORY_SEPARATOR . 'storage-link');
         }
+        $linkedStorage = $root . DIRECTORY_SEPARATOR . 'storage-link';
+        if (function_exists('symlink') && @symlink($publicStorage, $linkedStorage)) {
+            $assert(!InstallerPreflight::isPrivateStorageLocation($public, $linkedStorage), 'A storage symlink targeting public must fail.');
+            unlink($linkedStorage);
+        }
+        rmdir($publicStorage);
     } finally {
-        if (is_link($exposed)) unlink($exposed);
-        if (is_dir($public . DIRECTORY_SEPARATOR . 'uploads')) rmdir($public . DIRECTORY_SEPARATOR . 'uploads');
         rmdir($public);
         rmdir($private);
         rmdir($root);
     }
 });
-fwrite(STDOUT, sprintf("\\n%d passed; %d failed.\\n", $passed, $failed));
+fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
