@@ -63,7 +63,7 @@ The PHP foundation is a starting layer, not a completed production application. 
 - [Phase 0A database foundation](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-0a/database-foundation)
 - [Phase 1 PHP foundation](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-1/php-foundation)
 - [Phase 2A installer preflight](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-2a/installer-preflight)
-- [Phase 2B installer wizard](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-2b/installer-wizard)
+- [Phase 2B installer wizard](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-2b/installer-wizard)\n- [Phase 3A authentication entry](https://github.com/pranavtrivedi1987/Education_ERP/pull/6)\n- [Phase 3B administration and academic setup](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-3b/admin-academic-setup)
 - [Phase 0A draft pull request](https://github.com/pranavtrivedi1987/Education_ERP/pull/1)
 
 ## Local development
@@ -96,7 +96,7 @@ The CLI migration runner is `php bin/migrate.php migrate`. It is intended for ex
 1. Complete and MariaDB-test the database foundation.
 2. Finish PHP core, configuration, routing, logging, security, and migration tooling.
 3. Build the white-label installation wizard and tenant/institution/campus provisioning.
-4. Build authentication, roles, permissions, and academic setup.
+4. Build authentication, roles, permissions, and academic setup. Phase 3A authentication entry is merged; Phase 3B adds institution-scoped user creation, custom role creation with permission delegation limits, and initial academic-year/catalogue management.
 5. Deliver the complete Admission Management workflow, including fee demand/payment and student enrollment.
 6. Implement the remaining ERP modules: student/parent portal, fees/accounts, academics, timetable, attendance, examinations, staff/HR/payroll, library, transport, inventory, canteen, hostel, certificates, communication, reports/analytics, mobile apps, and integrations.
 
