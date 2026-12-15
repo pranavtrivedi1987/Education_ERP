@@ -11,7 +11,7 @@
 
 | File | Purpose | Status |
 |---|---|---|
-| `001_create_platform_organization_auth.sql` | Tenant, institution, campus, users, roles, permissions, memberships, and role assignments | Draft; not yet executed against MariaDB |\n| `002_platform_tenant_settings_and_auth_security.sql` | SaaS plans, modules, subscriptions, licenses, tenant domains, institution profiles/settings/branding, sessions, login attempts, and password resets | Draft; depends on migration 001; not yet executed against MariaDB |\n| `003_academic_foundation.sql` | Academic years/terms, education levels, departments, programs, classes, mediums, streams, subjects, sections, and academic offerings | Draft; depends on migrations 001 and 002; not yet executed against MariaDB |\n| `004_student_identity_and_enrollment.sql` | Central student identities, profiles, addresses, guardians, documents, enrollment, enrollment/status history, and custom fields | Draft; depends on migrations 001–003; not yet executed against MariaDB |\n| `005_admission_management.sql` | Configurable inquiry-to-enrollment workflow, contacts, prospective students, assignments, follow-ups, applications, documents, checks, assessments, approvals, waiting list, and enrollment links | Draft; depends on migrations 001–004; not yet executed against MariaDB |\n| `006_fees_and_financial_transactions.sql` | Fee categories/structures/demands, payment methods, payments, allocations, receipts, refunds, concessions, and approvals | Draft; depends on migrations 001–005; not yet executed against MariaDB |
+| `001_create_platform_organization_auth.sql` | Tenant, institution, campus, users, roles, permissions, memberships, and role assignments | Draft; not yet executed against MariaDB |\n| `002_platform_tenant_settings_and_auth_security.sql` | SaaS plans, modules, subscriptions, licenses, tenant domains, institution profiles/settings/branding, sessions, login attempts, and password resets | Draft; depends on migration 001; not yet executed against MariaDB |\n| `003_academic_foundation.sql` | Academic years/terms, education levels, departments, programs, classes, mediums, streams, subjects, sections, and academic offerings | Draft; depends on migrations 001 and 002; not yet executed against MariaDB |\n| `004_student_identity_and_enrollment.sql` | Central student identities, profiles, addresses, guardians, documents, enrollment, enrollment/status history, and custom fields | Draft; depends on migrations 001–003; not yet executed against MariaDB |\n| `005_admission_management.sql` | Configurable inquiry-to-enrollment workflow, contacts, prospective students, assignments, follow-ups, applications, documents, checks, assessments, approvals, waiting list, and enrollment links | Draft; depends on migrations 001–004; not yet executed against MariaDB |\n| `006_fees_and_financial_transactions.sql` | Fee categories/structures/demands, payment methods, payments, allocations, receipts, refunds, concessions, and approvals | Draft; depends on migrations 001–005; not yet executed against MariaDB |\n| `007_system_infrastructure.sql` | Tenant settings, number sequences, languages/translations, file registry, notifications, audit logs, API tokens, webhook events, migration registry, backup and cron logs | Draft; depends on migrations 001–006; not yet executed against MariaDB |
 
 ## Importing migration 001 in a development database
 
@@ -93,3 +93,15 @@ The first institution setup should seed configurable default business statuses m
 8. In application integration tests, verify payment allocation totals, duplicate gateway transaction handling, receipt issuance, refund limits, and concession approval are atomic transactions.
 
 The database stores financial transaction records but does not connect to a payment gateway yet. Gateway integrations, idempotency handling, reconciliation, and accounting ledger posting are separate application/service milestones.
+
+## Importing migration 007
+
+1. Confirm migrations 001 through 006 completed successfully in the same disposable development database.
+2. Import `007_system_infrastructure.sql`.
+3. Confirm the 13 `sys_` tables exist using phpMyAdmin **Structure** or `SHOW TABLES LIKE 'sys_%'`.
+4. Inspect `sys_number_sequences`, `sys_translations`, `sys_file_registry`, `sys_audit_logs`, and `sys_api_tokens` with `DESCRIBE`.
+5. Confirm language seeds for English (`en`), Gujarati (`gu`), and Hindi (`hi`).
+6. Test tenant-scoped API tokens, notification templates, and file metadata.
+7. Verify the storage backend keeps documents, backups, and generated files outside the public web root.
+
+Number allocation must use row-level locking/atomic updates. Audit logs must be append-only. Token values must be shown only once and stored as hashes. File upload validation, malware scanning, private storage access, and encryption are application/service responsibilities.
