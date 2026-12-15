@@ -109,6 +109,7 @@ CREATE TABLE sys_notification_templates (
     template_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     tenant_id BIGINT UNSIGNED NOT NULL,
     institution_id BIGINT UNSIGNED NULL,
+    institution_scope_id BIGINT UNSIGNED GENERATED ALWAYS AS (COALESCE(institution_id, 0)) PERSISTENT,
     template_key VARCHAR(120) NOT NULL,
     channel ENUM('in_app','email','sms','whatsapp','push') NOT NULL,
     language_code VARCHAR(10) NOT NULL DEFAULT 'en',
@@ -118,7 +119,8 @@ CREATE TABLE sys_notification_templates (
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
     PRIMARY KEY (template_id),
-    UNIQUE KEY uq_sys_notification_templates_scope (tenant_id, institution_id, template_key, channel, language_code),
+    UNIQUE KEY uq_sys_notification_templates_scope (tenant_id, institution_scope_id, template_key, channel, language_code),
+    UNIQUE KEY uq_sys_notification_templates_tenant_id (tenant_id, template_id),
     CONSTRAINT ck_sys_notification_templates_active CHECK (is_active IN (0,1)),
     CONSTRAINT fk_sys_notification_templates_tenant FOREIGN KEY (tenant_id)
         REFERENCES platform_tenants (tenant_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -147,8 +149,8 @@ CREATE TABLE sys_notifications (
     KEY idx_sys_notifications_user_status (tenant_id, user_id, status, created_at),
     CONSTRAINT fk_sys_notifications_user FOREIGN KEY (tenant_id, user_id)
         REFERENCES auth_users (tenant_id, user_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT fk_sys_notifications_template FOREIGN KEY (template_id)
-        REFERENCES sys_notification_templates (template_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT fk_sys_notifications_template FOREIGN KEY (tenant_id, template_id)
+        REFERENCES sys_notification_templates (tenant_id, template_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT fk_sys_notifications_institution FOREIGN KEY (tenant_id, institution_id)
         REFERENCES org_institutions (tenant_id, institution_id) ON UPDATE RESTRICT ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
