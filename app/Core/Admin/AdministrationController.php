@@ -274,7 +274,7 @@ final class AdministrationController
                 }
             }
             $this->connection->commit();
-        } catch (\\InvalidArgumentException $exception) {
+        } catch (\InvalidArgumentException $exception) {
             if ($this->connection->inTransaction()) {
                 $this->connection->rollBack();
             }
