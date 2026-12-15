@@ -338,7 +338,7 @@ final class InstallerService
 
         $statement = $pdo->prepare(
             'INSERT INTO org_institution_profiles (tenant_id, institution_id, address_line_1, city, district, state_region, postal_code, country_code, phone, email) '
-            . 'VALUES (:tenant, :institution, :address, :city, :district, :state, :postal, \'IN\', :phone, :email)'
+            . 'VALUES (:tenant, :institution, :address, :city, :district, :state, :postal, :country, :phone, :email)'
         );
         $statement->execute([
             'tenant' => $tenantId,
