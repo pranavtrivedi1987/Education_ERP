@@ -104,10 +104,8 @@ final class AdmissionFinanceController
 
         $demands = $this->rows(
             'SELECT d.fee_demand_id,d.demand_number,d.demand_date,d.due_date,d.currency_code,d.gross_amount,d.concession_amount,d.net_amount,d.status,'
-            . 'COALESCE(SUM(CASE WHEN p.status=\'posted\' THEN pa.allocated_amount ELSE 0 END),0.00) AS paid_amount '
-            . 'FROM fin_fee_demands d LEFT JOIN fin_payment_allocations pa ON pa.tenant_id=d.tenant_id AND pa.institution_id=d.institution_id AND pa.fee_demand_id=d.fee_demand_id '
-            . 'LEFT JOIN fin_payments p ON p.tenant_id=pa.tenant_id AND p.institution_id=pa.institution_id AND p.payment_id=pa.payment_id '
-            . 'WHERE d.tenant_id=? AND d.institution_id=? AND d.application_id=? GROUP BY d.fee_demand_id ORDER BY d.created_at',
+            . '(SELECT COALESCE(SUM(pa.allocated_amount),0.00) FROM fin_payment_allocations pa INNER JOIN fin_payments p ON p.tenant_id=pa.tenant_id AND p.institution_id=pa.institution_id AND p.payment_id=pa.payment_id WHERE pa.tenant_id=d.tenant_id AND pa.institution_id=d.institution_id AND pa.fee_demand_id=d.fee_demand_id AND p.status=\'posted\') AS paid_amount '
+            . 'FROM fin_fee_demands d WHERE d.tenant_id=? AND d.institution_id=? AND d.application_id=? ORDER BY d.created_at',
             [$tenant, $institution, $applicationId]
         );
 
@@ -236,8 +234,11 @@ final class AdmissionFinanceController
             $q = $this->db->prepare('SELECT COUNT(*) FROM fin_fee_structure_items WHERE tenant_id=? AND institution_id=? AND fee_structure_id=? AND is_mandatory=1');
             $q->execute([$user['tenant'], $context->institutionId, $id]);
             if ((int) $q->fetchColumn() < 1) throw new \InvalidArgumentException('Add at least one mandatory fee item before activation.');
-            $q = $this->db->prepare('UPDATE fin_fee_structures SET status=\'inactive\' WHERE tenant_id=? AND institution_id=? AND offering_id=(SELECT offering_id FROM (SELECT offering_id FROM fin_fee_structures WHERE tenant_id=? AND institution_id=? AND fee_structure_id=?) x) AND status=\'active\'');
-            $q->execute([$user['tenant'], $context->institutionId, $user['tenant'], $context->institutionId, $id]);
+            $q = $this->db->prepare('SELECT offering_id FROM fin_fee_structures WHERE tenant_id=? AND institution_id=? AND fee_structure_id=? FOR UPDATE');
+            $q->execute([$user['tenant'], $context->institutionId, $id]);
+            $offeringId = (int) $q->fetchColumn();
+            $q = $this->db->prepare('UPDATE fin_fee_structures SET status=\'inactive\' WHERE tenant_id=? AND institution_id=? AND offering_id=? AND status=\'active\'');
+            $q->execute([$user['tenant'], $context->institutionId, $offeringId]);
             $q = $this->db->prepare('UPDATE fin_fee_structures SET status=\'active\' WHERE tenant_id=? AND institution_id=? AND fee_structure_id=?');
             $q->execute([$user['tenant'], $context->institutionId, $id]);
             $this->db->commit();
@@ -246,7 +247,7 @@ final class AdmissionFinanceController
 
     public function createDemand(Request $request): Response
     {
-        return $this->mutateApplication($request, 'admission.finance.demand', function (array $user, TenantContext $context, int $applicationId): void {
+        return $this->mutateApplication($request, 'admission.finance.demand', function (array $user, TenantContext $context, int $applicationId) use ($request): void {
             $tenant = $user['tenant'];
             $institution = (int) $context->institutionId;
             $this->db->beginTransaction();
@@ -280,7 +281,7 @@ final class AdmissionFinanceController
 
     public function recordPayment(Request $request): Response
     {
-        return $this->mutateDemand($request, 'admission.finance.collect', function (array $user, TenantContext $context, int $demandId): int {
+        return $this->mutateDemand($request, 'admission.finance.collect', function (array $user, TenantContext $context, int $demandId) use ($request): int {
             $tenant = $user['tenant'];
             $institution = (int) $context->institutionId;
             $this->db->beginTransaction();
@@ -407,7 +408,7 @@ final class AdmissionFinanceController
             $enrollmentNumber = 'ENR-' . gmdate('Y') . '-' . str_pad((string) $enrollmentId, 7, '0', STR_PAD_LEFT);
             $q = $this->db->prepare('UPDATE stu_student_enrollments SET enrollment_number=? WHERE tenant_id=? AND institution_id=? AND enrollment_id=?');
             $q->execute([$enrollmentNumber, $tenant, $institution, $enrollmentId]);
-            $q = $this->db->prepare('INSERT INTO stu_student_enrollment_history (tenant_id,institution_id,enrollment_id,event_type,new_status,event_notes,changed_by_user_id) VALUES (?,?,?,\'created\',\'active\',?,?,?)');
+            $q = $this->db->prepare('INSERT INTO stu_student_enrollment_history (tenant_id,institution_id,enrollment_id,event_type,new_status,event_notes,changed_by_user_id) VALUES (?,?,?,\'created\',\'active\',?,?)');
             $q->execute([$tenant, $institution, $enrollmentId, 'Admission confirmed from application ' . $application['application_number'], $user['id']]);
             $q = $this->db->prepare('UPDATE adm_applications SET application_status=\'enrolled\' WHERE tenant_id=? AND institution_id=? AND application_id=?');
             $q->execute([$tenant, $institution, $applicationId]);
@@ -640,7 +641,8 @@ final class AdmissionFinanceController
     {
         $value = trim($this->input($request, $key));
         if (!preg_match('/^\d{1,11}(?:\.\d{1,2})?$/', $value)) throw new \InvalidArgumentException('Enter a valid amount with up to two decimal places.');
-        return number_format((float) $value, 2, '.', '');
+        preg_match('/^(\\d{1,11})(?:\\.(\\d{1,2}))?$/', $value, $parts);
+        return $parts[1] . '.' . str_pad($parts[2] ?? '', 2, '0');
     }
 
     private function toCents(string $value): int
