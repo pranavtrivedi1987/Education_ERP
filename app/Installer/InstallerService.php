@@ -66,6 +66,19 @@ final class InstallerService
         $errors = $data['database']['errors'];
         unset($data['database']['errors']);
 
+        $maximumLengths = [
+            'tenant_name' => 190, 'contact_person' => 150, 'contact_email' => 190,
+            'contact_phone' => 40, 'institution_name' => 190, 'campus_name' => 190,
+            'address_line_1' => 190, 'city' => 120, 'district' => 120,
+            'state_region' => 120, 'postal_code' => 20, 'admin_first_name' => 100,
+            'admin_last_name' => 100, 'admin_email' => 190, 'admin_username' => 100,
+        ];
+        foreach ($maximumLengths as $field => $maximum) {
+            if (mb_strlen($data[$field], 'UTF-8') > $maximum) {
+                $errors[] = ucfirst(str_replace('_', ' ', $field)) . ' exceeds the maximum length of ' . $maximum . ' characters.';
+            }
+        }
+
         if (!in_array($data['deployment_mode'], ['standalone', 'saas'], true)) {
             $errors[] = 'Choose a valid deployment mode.';
         }
@@ -103,8 +116,16 @@ final class InstallerService
         if (!in_array($data['timezone'], \DateTimeZone::listIdentifiers(), true)) {
             $errors[] = 'Choose a valid PHP timezone identifier.';
         }
-        if (!filter_var($data['app_url'], FILTER_VALIDATE_URL) || !in_array(parse_url($data['app_url'], PHP_URL_SCHEME), ['http', 'https'], true)) {
-            $errors[] = 'Enter a valid application URL beginning with http:// or https://.';
+        $urlParts = parse_url($data['app_url']);
+        if (!filter_var($data['app_url'], FILTER_VALIDATE_URL)
+            || !is_array($urlParts)
+            || !in_array($urlParts['scheme'] ?? '', ['http', 'https'], true)
+            || empty($urlParts['host'])
+            || isset($urlParts['user'])
+            || isset($urlParts['pass'])
+            || isset($urlParts['query'])
+            || isset($urlParts['fragment'])) {
+            $errors[] = 'Enter a base application URL (http:// or https://) without credentials, query parameters, or a fragment.';
         }
         if ($data['product_name'] === '' || strlen($data['product_name']) > 120) {
             $errors[] = 'Product name is required and must not exceed 120 characters.';
