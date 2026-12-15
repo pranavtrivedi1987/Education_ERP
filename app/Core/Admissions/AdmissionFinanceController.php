@@ -641,7 +641,7 @@ final class AdmissionFinanceController
     {
         $value = trim($this->input($request, $key));
         if (!preg_match('/^\d{1,11}(?:\.\d{1,2})?$/', $value)) throw new \InvalidArgumentException('Enter a valid amount with up to two decimal places.');
-        preg_match('/^(\\d{1,11})(?:\\.(\\d{1,2}))?$/', $value, $parts);
+        preg_match('/^(\d{1,11})(?:\.(\d{1,2}))?$/', $value, $parts);
         return $parts[1] . '.' . str_pad($parts[2] ?? '', 2, '0');
     }
 
