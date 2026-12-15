@@ -12,7 +12,14 @@ A standalone, multi-tenant, white-label School & College ERP platform.
 
 ## Development status
 
-The repository has been initialized. Database architecture and migration design are the first milestone. SQL migrations are intended for review and local testing before any production deployment.
+Phase 0A core tenant/organization/auth database foundation is drafted on branch `phase-0a/database-foundation`. The migration has passed basic text-structure checks, but has **not** yet been executed against MariaDB. Review and local database testing are required before production use.
+
+## Project documentation
+
+- [Database architecture draft](docs/architecture/database-architecture-draft.md)
+- [Phase 0A core schema specification](docs/architecture/phase-0a-core-schema.md)
+- [Database migration instructions](database/migrations/README.md)
+- [Migration 001: tenant, organization, and authentication foundation](database/migrations/001_create_platform_organization_auth.sql)
 
 ## Planned structure
 
