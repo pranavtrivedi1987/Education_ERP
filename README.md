@@ -1,46 +1,103 @@
 # Education ERP
 
-A standalone, multi-tenant, white-label School & College ERP platform.
+Independent, commercially sellable, white-label School & College ERP.
 
-## Project goals
+The product is designed for schools, colleges, educational trusts, and multi-campus organizations. It is independent of Navyug ERP and does not reuse its database, login/session code, user tables, permission framework, layouts, or institution-specific code.
 
-- Support multiple customer tenants, institutions, and campuses.
-- Provide secure tenant isolation and institution-scoped access control.
-- Build modular workflows for admissions, students, academics, attendance, examinations, fees, staff, library, transport, and reporting.
-- Use PHP 8.3+, MariaDB 10.11+, and PDO with prepared statements.
-- Keep configuration, branding, and institutional data tenant-aware.
+## Technology and deployment
+
+- PHP 8.3+
+- MariaDB 10.11+
+- PDO with native prepared statements
+- HTML5, CSS3, JavaScript, Bootstrap 5 (local assets; no mandatory CDN dependency)
+- REST-style APIs
+- Modular monolith
+- Standalone installations and multi-tenant SaaS
+- Initial languages: English, Gujarati, Hindi
+- Configurable product name, institution identity, logo, favicon, colors, language, currency, timezone, and numbering
+
+## Ownership model
+
+- **Tenant:** customer account / educational trust
+- **Institution:** school or college
+- **Campus:** physical branch
+
+Tenant-owned records are scoped by `tenant_id`. Institution-owned records use tenant and institution composite relationships. Authorization must be enforced server-side, not merely by hiding UI elements.
 
 ## Development status
 
-Phase 0A core tenant/organization/auth database foundation is drafted on branch `phase-0a/database-foundation`. The migration has passed basic text-structure checks, but has **not** yet been executed against MariaDB. Review and local database testing are required before production use.
+### Database foundation
 
-## Project documentation
+The development branch `phase-0a/database-foundation` contains migrations 000–007, covering 95 tables:
 
-- [Database architecture draft](docs/architecture/database-architecture-draft.md)
-- [Phase 0A core schema specification](docs/architecture/phase-0a-core-schema.md)
-- [Database migration instructions](database/migrations/README.md)
-- [Migration 001: tenant, organization, and authentication foundation](database/migrations/001_create_platform_organization_auth.sql)
+- Tenant, institution, campus, authentication, roles, permissions, and assignments
+- SaaS plans, licenses, subscriptions, module entitlements, institution settings, and branding
+- School/college academic years, programs, classes, departments, subjects, mediums, streams, sections, and offerings
+- Central student identity, guardians, documents, enrollment, and history
+- Admission inquiry-to-enrollment workflow
+- Fee structures, demands, payments, receipts, refunds, and concessions
+- Multilingual catalogue, numbering, files, notifications, audit logs, API tokens, webhooks, backups, and cron records
 
-## Planned structure
+These SQL files are drafts. They have passed static text-structure checks, but **have not been executed against MariaDB 10.11+**. They must be imported and tested in a fresh disposable development database before release.
 
-```text
-database/
-  migrations/
-  seeds/
-docs/
-  architecture/
-  development/
-app/
-  (application code will be added after the foundation is approved)
-```
+### PHP foundation
 
-## Safety and deployment
+The branch `phase-1/php-foundation` adds:
 
-- Never commit production credentials, API keys, or personal data.
-- Back up databases before applying migrations.
-- Review and test migrations against a disposable MariaDB database first.
-- Do not run migrations against production without explicit authorization.
+- Composer PSR-4 project setup and environment template
+- Configuration registry and bootstrap
+- PDO connection factory with native prepared statements
+- HTTP request/response/router foundation
+- Structured logging
+- Hardened PHP sessions stored under private `storage/`
+- CSRF token manager and security response headers
+- Immutable tenant/campus authorization context
+- SQL migration statement parser and checksum-aware CLI migration runner
+- Initial PHPUnit tests and GitHub Actions CI workflow
 
-## License
+The PHP foundation is a starting layer, not a completed production application. Authentication, installer, repositories, policies, APIs, and admission screens/services are still to be implemented and tested.
 
-License selection is pending. Do not assume this project is open source or grant redistribution rights until a license is chosen.
+## Repository branches
+
+- Stable branch: `main`
+- [Phase 0A database foundation](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-0a/database-foundation)
+- [Phase 1 PHP foundation](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-1/php-foundation)
+- [Phase 0A draft pull request](https://github.com/pranavtrivedi1987/Education_ERP/pull/1)
+
+## Local development
+
+Requirements: PHP 8.3+, Composer, MariaDB 10.11+, and the PHP extensions listed in `composer.json`.
+
+1. Clone the repository and check out the development branch.
+2. Copy `.env.example` to `.env`.
+3. Create a fresh, disposable development database and a least-privilege database user.
+4. Set the database connection values in `.env`.
+5. Run `composer install`.
+6. Run `composer validate`, `composer lint`, and `composer test`.
+
+The CLI migration runner is `php bin/migrate.php migrate`. It is intended for explicit CLI use only. Do not run it against production. The current migration set is not marked MariaDB-verified and should not be applied to a live database.
+
+## Security and deployment rules
+
+- Never commit `.env`, passwords, API keys, production credentials, or personal data.
+- Only `public/` may be configured as the web document root.
+- Keep source, configuration, sessions, logs, documents, generated files, and backups outside the public web root.
+- Use private storage and validate file type, size, content, and malware scan status.
+- Keep tenant and institution authorization server-side on every request.
+- Use password hashing, session rotation, CSRF protection, output escaping, rate limiting, and audit logging.
+- License expiry must never delete customer data.
+- Backups must be tested by restoration.
+- Do not change live hosting or production databases without explicit deployment instruction.
+
+## Product roadmap
+
+1. Complete and MariaDB-test the database foundation.
+2. Finish PHP core, configuration, routing, logging, security, and migration tooling.
+3. Build the white-label installation wizard and tenant/institution/campus provisioning.
+4. Build authentication, roles, permissions, and academic setup.
+5. Deliver the complete Admission Management workflow, including fee demand/payment and student enrollment.
+6. Implement the remaining ERP modules: student/parent portal, fees/accounts, academics, timetable, attendance, examinations, staff/HR/payroll, library, transport, inventory, canteen, hostel, certificates, communication, reports/analytics, mobile apps, and integrations.
+
+## Licensing
+
+This repository is marked `UNLICENSED` until a commercial distribution and customer licensing policy is finalized. Do not assume the code is open source.
