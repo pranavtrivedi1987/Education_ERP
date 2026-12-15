@@ -76,6 +76,12 @@ final class AdmissionFinanceController
                 if ($structure['status'] === 'draft') {
                     $body .= '<form method="post" action="/admissions/finance/structure/activate">' . $this->hidden($context) . '<input type="hidden" name="fee_structure_id" value="' . (int) $structure['fee_structure_id'] . '"><button>Activate structure</button></form>';
                 }
+                $structureItems = $this->rows('SELECT item_name,amount,frequency,is_mandatory FROM fin_fee_structure_items WHERE tenant_id=? AND institution_id=? AND fee_structure_id=? ORDER BY sort_order,fee_structure_item_id', [$tenant, $institution, (int) $structure['fee_structure_id']]);
+                if ($structureItems !== []) {
+                    $body .= '<small>Items: ';
+                    foreach ($structureItems as $structureItem) $body .= $this->e($structureItem['item_name'] . ' ' . $structure['currency_code'] . ' ' . $structureItem['amount'] . ((int) $structureItem['is_mandatory'] === 1 ? ' (mandatory)' : ' (optional)')) . '; ';
+                    $body .= '</small>';
+                }
                 $body .= '</td></tr>';
             }
             $body .= '</table><form method="post" action="/admissions/finance/structure/create">' . $this->hidden($context)
@@ -95,6 +101,7 @@ final class AdmissionFinanceController
         $tenant = $user->tenantId;
         $institution = (int) $context->institutionId;
         $applicationId = $this->queryId($request, 'application_id');
+        $this->seedPaymentMethods($tenant, $institution);
         $application = $this->applicationRow($tenant, $institution, $applicationId);
         if (!$application) return Response::html('Application not found.', 404);
 
@@ -380,6 +387,8 @@ final class AdmissionFinanceController
                 $studentNumber = 'STU-' . gmdate('Y') . '-' . str_pad((string) $studentId, 7, '0', STR_PAD_LEFT);
                 $q = $this->db->prepare('UPDATE stu_students SET student_number=? WHERE tenant_id=? AND student_id=?');
                 $q->execute([$studentNumber, $tenant, $studentId]);
+                $q = $this->db->prepare('INSERT INTO stu_student_status_history (tenant_id,student_id,old_status,new_status,reason,changed_by_user_id) VALUES (?, ?, \'prospective\', \'active\', ?, ?)');
+                $q->execute([$tenant, $studentId, 'Admission confirmed from application ' . $application['application_number'], $user['id']]);
                 $q = $this->db->prepare('UPDATE adm_inquiry_students SET student_id=? WHERE tenant_id=? AND institution_id=? AND inquiry_id=? AND inquiry_student_id=?');
                 $q->execute([$studentId, $tenant, $institution, (int) $application['inquiry_id'], (int) $application['inquiry_student_id']]);
                 if ($contact !== []) {
@@ -395,6 +404,8 @@ final class AdmissionFinanceController
                 $q->execute([$tenant, $studentId]);
             }
 
+            $paidRows = $this->rows('SELECT COALESCE(SUM(pa.allocated_amount),0.00) AS paid FROM fin_payment_allocations pa INNER JOIN fin_payments p ON p.tenant_id=pa.tenant_id AND p.institution_id=pa.institution_id AND p.payment_id=pa.payment_id WHERE pa.tenant_id=? AND pa.institution_id=? AND pa.fee_demand_id=? AND p.status=\'posted\'', [$tenant, $institution, (int) $demand[0]['fee_demand_id']]);
+            if ($this->toCents((string) $paidRows[0]['paid']) < $this->toCents((string) $demand[0]['net_amount'])) throw new \\InvalidArgumentException('The recorded posted payments do not cover the full admission demand.');
             $offeringId = (int) $demand[0]['offering_id'];
             $q = $this->db->prepare('SELECT offering_id FROM acad_academic_offerings WHERE tenant_id=? AND institution_id=? AND academic_year_id=? AND offering_id=? AND status=\'active\'');
             $q->execute([$tenant, $institution, (int) $application['academic_year_id'], $offeringId]);
@@ -425,7 +436,7 @@ final class AdmissionFinanceController
         $sql = 'SELECT f.fee_structure_id,f.structure_name,f.currency_code,o.offering_name FROM fin_fee_structures f '
             . 'INNER JOIN acad_academic_offerings o ON o.tenant_id=f.tenant_id AND o.institution_id=f.institution_id AND o.academic_year_id=f.academic_year_id AND o.offering_id=f.offering_id '
             . 'INNER JOIN adm_inquiry_students s ON s.tenant_id=? AND s.institution_id=? AND s.inquiry_student_id=? '
-            . 'WHERE f.tenant_id=? AND f.institution_id=? AND f.academic_year_id=? AND f.status=\'active\' AND o.status=\'active\' AND ' . $target;
+            . 'WHERE f.tenant_id=? AND f.institution_id=? AND f.academic_year_id=? AND f.status=\'active\' AND o.status=\'active\' AND (f.effective_from IS NULL OR f.effective_from<=UTC_DATE()) AND (f.effective_to IS NULL OR f.effective_to>=UTC_DATE()) AND (s.target_medium_id IS NULL OR o.medium_id=s.target_medium_id) AND (s.target_stream_id IS NULL OR o.stream_id=s.target_stream_id) AND ' . $target;
         $params = [$tenant, $institution, (int) $application['inquiry_student_id'], $tenant, $institution, (int) $application['academic_year_id']];
         if ($structureId !== null) {
             $sql .= ' AND f.fee_structure_id=?';
