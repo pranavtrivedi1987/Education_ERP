@@ -133,5 +133,20 @@ $test('installer setup rejects overlong names, unsafe base URLs, and array input
     $assert(count($result['errors']) >= 3, 'Overlong fields, URL credentials, and array inputs must be rejected.');
 });
 
+
+$test('successful database connection check does not report installation complete', static function () use ($assert): void {
+    $controller = new InstallerController();
+    $method = new ReflectionMethod(InstallerController::class, 'render');
+    $response = $method->invoke($controller, [
+        'ok' => true,
+        'message' => 'Database connection verified.',
+        'server_version' => '10.11.11-MariaDB',
+    ], 200, 'connection');
+    $content = (new ReflectionProperty($response, 'content'))->getValue($response);
+    $assert(str_contains($content, 'Database connection passed'), 'Connection result should be clearly identified.');
+    $assert(str_contains($content, '<form'), 'The installer form must remain visible after a connection test.');
+    $assert(!str_contains($content, 'Education ERP is ready'), 'A connection test must not show the installation completion screen.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
