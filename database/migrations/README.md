@@ -26,8 +26,8 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `008_admin_academic_permissions.sql` | 0 | Institution academic setup permission catalogue and administrator grants | CI-verified; not production-deployed |
 | `009_admission_application_permissions.sql` | 0 | Application creation, editing, assessment, and approval permissions for existing administrator roles | CI-verified; not production-deployed |
 | `010_admission_document_permissions.sql` | 0 | Private admission document view, upload, verification, and download permissions | CI-verified; not production-deployed |
-| `011_admission_finance_and_enrollment.sql` | 0 | Link prospective students to central student identity; add admission fee, payment, and enrollment permissions | CI pending; not production-deployed |
-| **Total** | **95** | Initial foundation and first-release admission/fees data model; four workflow/permission migrations follow | **CI pending; not production-deployed** |
+| `011_admission_finance_and_enrollment.sql` | 0 | Link prospective students to central student identity; add admission fee, payment, and enrollment permissions | CI-verified; not production-deployed |
+| **Total** | **95** | Initial foundation and first-release admission/fees data model; four workflow/permission migrations follow | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -111,7 +111,7 @@ After each import, use the phpMyAdmin **Structure** tab or `SHOW TABLES LIKE 'pr
 - Verify only active fee structures matching the application target and academic year can create a demand.
 - Verify demand line items snapshot mandatory structure items and amounts; optional items are not automatically charged.
 - Verify posted payment allocations cannot exceed the outstanding demand, partial payments keep the demand open, and full payment changes it to paid.
-- Verify each posted manual payment issues exactly one receipt and that duplicate external references are rejected.
+- Verify each posted manual payment issues exactly one receipt, requires a unique bank/UPI/card/cheque/cash-voucher reference, and rejects duplicate external references.
 - Verify enrollment requires an approved application and posted payments covering the full admission demand; student identity, guardian link, enrollment, history, application status, and inquiry business milestone are committed together.
 - Online payment gateways, refund processing UI, concession approvals, and PDF receipt generation are not included in this milestone.
 
