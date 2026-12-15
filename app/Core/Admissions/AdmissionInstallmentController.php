@@ -116,7 +116,7 @@ final class AdmissionInstallmentController
 
                 $periodStart = match ($frequency) {
                     'annual', 'one_time' => $yearStart,
-                    default => $monthStart,
+                    default => ($monthStart < $yearStart ? $yearStart : $monthStart),
                 };
                 $periodEnd = match ($frequency) {
                     'monthly' => $monthEnd,
