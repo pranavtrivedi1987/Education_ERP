@@ -89,8 +89,12 @@ final class InstallerPreflight
 
         $public = self::normalizePath($realPublic);
         $storage = self::normalizePath($realStorage);
+        $configuredStorage = self::normalizePath($storagePath);
 
-        return !self::isPathWithin($storage, $public);
+        // Reject a storage path located under public/, even if it is a symlink
+        // whose target happens to be outside the web root.
+        return !self::isPathWithin($configuredStorage, $public)
+            && !self::isPathWithin($storage, $public);
     }
 
     private static function normalizePath(string $path): string
