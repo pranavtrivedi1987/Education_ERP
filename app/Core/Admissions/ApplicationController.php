@@ -28,8 +28,7 @@ final class ApplicationController
         $students=$this->rows(
             'SELECT s.inquiry_student_id,s.inquiry_id,s.first_name,s.middle_name,s.last_name,i.inquiry_number,i.inquiry_date '
             .'FROM adm_inquiry_students s INNER JOIN adm_inquiries i ON i.tenant_id=s.tenant_id AND i.institution_id=s.institution_id AND i.inquiry_id=s.inquiry_id '
-            .'LEFT JOIN adm_applications a ON a.tenant_id=s.tenant_id AND a.institution_id=s.institution_id AND a.inquiry_student_id=s.inquiry_student_id '
-            .'WHERE s.tenant_id=? AND s.institution_id=? AND i.deleted_at IS NULL AND a.application_id IS NULL ORDER BY i.inquiry_date DESC LIMIT 200',
+            .'WHERE s.tenant_id=? AND s.institution_id=? AND i.deleted_at IS NULL ORDER BY i.inquiry_date DESC LIMIT 200',
             [$tenant,$inst]
         );
         $body='<h1>Admission applications</h1><p>Create a separate formal application for each prospective student and academic year.</p>';
