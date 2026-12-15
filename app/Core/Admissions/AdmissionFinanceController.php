@@ -383,7 +383,7 @@ final class AdmissionFinanceController
             . 'LEFT JOIN stu_student_enrollments e ON e.tenant_id=d.tenant_id AND e.institution_id=d.institution_id AND e.enrollment_id=d.enrollment_id '
             . 'LEFT JOIN stu_students st ON st.tenant_id=e.tenant_id AND st.student_id=e.student_id '
             . 'INNER JOIN org_institutions i ON i.tenant_id=r.tenant_id AND i.institution_id=r.institution_id '
-            . 'WHERE r.tenant_id=? AND r.institution_id=? AND r.receipt_id=? AND r.status=\\'issued\\' AND p.status=\\'posted\\'',
+            . 'WHERE r.tenant_id=? AND r.institution_id=? AND r.receipt_id=? AND r.status=\'issued\' AND p.status=\'posted\'',
             [$user->tenantId, $context->institutionId, $receiptId]
         );
         if ($rows === []) return Response::html('Receipt not found.', 404);
