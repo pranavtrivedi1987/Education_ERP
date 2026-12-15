@@ -292,7 +292,7 @@ final class AdmissionFinanceController
             $tenant = $user['tenant'];
             $institution = (int) $context->institutionId;
             $this->db->beginTransaction();
-            $q = $this->db->prepare('SELECT d.*,a.application_id FROM fin_fee_demands d INNER JOIN adm_applications a ON a.tenant_id=d.tenant_id AND a.institution_id=d.institution_id AND a.application_id=d.application_id WHERE d.tenant_id=? AND d.institution_id=? AND d.fee_demand_id=? FOR UPDATE');
+            $q = $this->db->prepare('SELECT d.* FROM fin_fee_demands d WHERE d.tenant_id=? AND d.institution_id=? AND d.fee_demand_id=? FOR UPDATE');
             $q->execute([$tenant, $institution, $demandId]);
             $demand = $q->fetch(PDO::FETCH_ASSOC);
             if (!$demand || !in_array($demand['status'], ['issued', 'partially_paid', 'overdue'], true)) throw new \InvalidArgumentException('This fee demand is not open for payment.');
@@ -340,13 +340,15 @@ final class AdmissionFinanceController
         [$user, $context] = $scope;
         $receiptId = $this->queryId($request, 'receipt_id');
         $rows = $this->rows(
-            'SELECT r.receipt_id,r.receipt_number,r.issued_at,r.status,p.payment_number,p.amount,p.currency_code,p.paid_at,p.payer_name,p.payer_phone,p.external_transaction_reference,m.method_name,d.demand_number,a.application_number,s.first_name,s.middle_name,s.last_name,i.institution_name '
+            'SELECT r.receipt_id,r.receipt_number,r.issued_at,r.status,p.payment_number,p.amount,p.currency_code,p.paid_at,p.payer_name,p.payer_phone,p.external_transaction_reference,m.method_name,d.demand_number,a.application_number,e.enrollment_number,COALESCE(s.first_name,st.first_name) AS first_name,COALESCE(s.middle_name,st.middle_name) AS middle_name,COALESCE(s.last_name,st.last_name) AS last_name,i.institution_name '
             . 'FROM fin_receipts r INNER JOIN fin_payments p ON p.tenant_id=r.tenant_id AND p.institution_id=r.institution_id AND p.payment_id=r.payment_id '
             . 'INNER JOIN fin_payment_methods m ON m.tenant_id=p.tenant_id AND m.institution_id=p.institution_id AND m.payment_method_id=p.payment_method_id '
             . 'INNER JOIN fin_payment_allocations pa ON pa.tenant_id=p.tenant_id AND pa.institution_id=p.institution_id AND pa.payment_id=p.payment_id '
             . 'INNER JOIN fin_fee_demands d ON d.tenant_id=pa.tenant_id AND d.institution_id=pa.institution_id AND d.fee_demand_id=pa.fee_demand_id '
-            . 'INNER JOIN adm_applications a ON a.tenant_id=d.tenant_id AND a.institution_id=d.institution_id AND a.application_id=d.application_id '
-            . 'INNER JOIN adm_inquiry_students s ON s.tenant_id=a.tenant_id AND s.institution_id=a.institution_id AND s.inquiry_id=a.inquiry_id AND s.inquiry_student_id=a.inquiry_student_id '
+            . 'LEFT JOIN adm_applications a ON a.tenant_id=d.tenant_id AND a.institution_id=d.institution_id AND a.application_id=d.application_id '
+            . 'LEFT JOIN adm_inquiry_students s ON s.tenant_id=a.tenant_id AND s.institution_id=a.institution_id AND s.inquiry_id=a.inquiry_id AND s.inquiry_student_id=a.inquiry_student_id '
+            . 'LEFT JOIN stu_student_enrollments e ON e.tenant_id=d.tenant_id AND e.institution_id=d.institution_id AND e.enrollment_id=d.enrollment_id '
+            . 'LEFT JOIN stu_students st ON st.tenant_id=e.tenant_id AND st.student_id=e.student_id '
             . 'INNER JOIN org_institutions i ON i.tenant_id=r.tenant_id AND i.institution_id=r.institution_id '
             . 'WHERE r.tenant_id=? AND r.institution_id=? AND r.receipt_id=? AND r.status=\'issued\' AND p.status=\'posted\'',
             [$user->tenantId, $context->institutionId, $receiptId]
@@ -355,7 +357,7 @@ final class AdmissionFinanceController
         $receipt = $rows[0];
         $body = '<article class="receipt"><h1>' . $this->e($receipt['institution_name']) . '</h1><h2>Fee receipt</h2><p><strong>Receipt:</strong> ' . $this->e($receipt['receipt_number']) . ' · <strong>Date:</strong> ' . $this->e($receipt['issued_at']) . '</p>'
             . '<p><strong>Student:</strong> ' . $this->e(trim($receipt['first_name'] . ' ' . ($receipt['middle_name'] ?? '') . ' ' . ($receipt['last_name'] ?? ''))) . '</p>'
-            . '<p><strong>Application:</strong> ' . $this->e($receipt['application_number']) . ' · <strong>Demand:</strong> ' . $this->e($receipt['demand_number']) . '</p>'
+            . '<p><strong>Application:</strong> ' . $this->e((string) ($receipt['application_number'] ?? '—')) . ' · <strong>Enrollment:</strong> ' . $this->e((string) ($receipt['enrollment_number'] ?? '—')) . ' · <strong>Demand:</strong> ' . $this->e($receipt['demand_number']) . '</p>'
             . '<p><strong>Payment no.:</strong> ' . $this->e($receipt['payment_number']) . ' · <strong>Method:</strong> ' . $this->e($receipt['method_name']) . '</p>'
             . '<p><strong>Payer:</strong> ' . $this->e((string) ($receipt['payer_name'] ?? '—')) . ' · <strong>Phone:</strong> ' . $this->e((string) ($receipt['payer_phone'] ?? '—')) . '</p>'
             . '<p><strong>Reference:</strong> ' . $this->e((string) ($receipt['external_transaction_reference'] ?? '—')) . '</p>'
