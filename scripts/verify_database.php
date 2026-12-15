@@ -51,6 +51,8 @@ $installmentTable = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.t
 assertSameValue(1, $installmentTable, 'The recurring installment ledger is missing.');
 $installmentUnique = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='fin_fee_installment_schedule' AND index_name='uq_fin_installment_period' AND non_unique=0")->fetchColumn();
 assertSameValue(1, $installmentUnique, 'Recurring installment periods must be unique per enrollment and fee item.');
+$installmentItemForeignKey = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='fin_fee_installment_schedule' AND CONSTRAINT_NAME='fk_fin_installment_item' AND COLUMN_NAME IN ('tenant_id','institution_id','fee_structure_item_id')")->fetchColumn();
+assertSameValue(3, $installmentItemForeignKey, 'Installment fee item references must enforce tenant and institution scope.');
 $studentLinkColumn = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'adm_inquiry_students' AND column_name = 'student_id'"
 )->fetchColumn();
