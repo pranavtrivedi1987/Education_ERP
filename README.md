@@ -55,7 +55,7 @@ The branch `phase-1/php-foundation` adds:
 - SQL migration statement parser and checksum-aware CLI migration runner
 - Native PHP checks and GitHub Actions CI workflow (no PHPUnit or Composer required)
 
-The PHP foundation is a starting layer, not a completed production application. Phase 2A adds an installer preflight screen for server requirements and a read-only MariaDB connection test. It does not yet save database credentials, run migrations from the web, provision the tenant/institution/campus/admin account, or lock the installer. Those are subsequent installer steps.
+The PHP foundation is a starting layer, not a completed production application. Phase 2A adds installer preflight and a read-only MariaDB connection test. Phase 2B adds the first-run installer workflow: database migrations on a new/empty database, initial tenant/institution/main-campus creation, administrator account and role provisioning, initial academic year, institution profile and white-label colors, private `.env` generation, and an installation lock. The installer refuses non-empty or partially migrated databases and does not automatically overwrite existing data. Authentication screens, full academic setup (classes/programs/mediums/streams), and admission/fee configuration remain later milestones. The installer must still pass its disposable MariaDB end-to-end CI test and a separate customer-environment review before production use.
 
 ## Repository branches
 
@@ -63,6 +63,7 @@ The PHP foundation is a starting layer, not a completed production application. 
 - [Phase 0A database foundation](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-0a/database-foundation)
 - [Phase 1 PHP foundation](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-1/php-foundation)
 - [Phase 2A installer preflight](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-2a/installer-preflight)
+- [Phase 2B installer wizard](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-2b/installer-wizard)
 - [Phase 0A draft pull request](https://github.com/pranavtrivedi1987/Education_ERP/pull/1)
 
 ## Local development
@@ -76,7 +77,7 @@ Requirements: PHP 8.3+, MariaDB 10.11+, and the PHP extensions listed in the CI 
 5. Run `php scripts/lint.php` to check PHP syntax.
 6. Run `php tests/run.php` to execute the native PHP tests.
 
-The CLI migration runner is `php bin/migrate.php migrate`. It is intended for explicit CLI use only. Do not run it against production. The installer preflight currently checks requirements and database connectivity only; it does not install or modify a database.
+The CLI migration runner is `php bin/migrate.php migrate`. It is intended for explicit CLI use only. Do not run it against production. The web installer at `/install` is a first-install workflow and must only be used against a new, empty MariaDB database after all preflight checks pass. It runs migrations and creates the initial organization and administrator records. Never test it against a live/customer database; CI uses a disposable database for end-to-end verification.
 
 ## Security and deployment rules
 
