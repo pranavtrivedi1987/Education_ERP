@@ -51,6 +51,16 @@ $studentLinkColumn = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'adm_inquiry_students' AND column_name = 'student_id'"
 )->fetchColumn();
 assertSameValue(1, $studentLinkColumn, 'Prospective students must support central student identity linking.');
+$studentLinkForeignKey = (int) $pdo->query(
+    "SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'adm_inquiry_students' AND CONSTRAINT_NAME = 'fk_adm_inquiry_students_student' AND REFERENCED_TABLE_NAME = 'stu_students'"
+)->fetchColumn();
+assertSameValue(1, $studentLinkForeignKey, 'Prospective student identity linkage must be tenant constrained.');
+
+$financeAdminGrantCount = (int) $pdo->query(
+    "SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key IN ('admission.finance.view','admission.finance.configure','admission.finance.demand','admission.finance.collect','admission.enrollment.create') AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL"
+)->fetchColumn();
+assertSameValue(5, $financeAdminGrantCount, 'Existing system administrators must receive admission finance and enrollment permissions.');
+
 
 $documentPermissionCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.document.view','admission.document.upload','admission.document.verify','admission.document.download')"
