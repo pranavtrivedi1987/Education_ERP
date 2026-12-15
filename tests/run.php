@@ -117,6 +117,8 @@ $test('installer setup restricts locale and institution type to supported values
     $input = $validInstallerInput();
     $input['language'] = 'fr';
     $input['institution_type'] = 'university';
+    $input['country_code'] = 'IND';
+    $input['currency_code'] = 'INR1';
     $result = InstallerService::validateSetupInput($input);
     $assert(count($result['errors']) >= 2, 'Unsupported locale and institution type must be rejected.');
 });
