@@ -1,10 +1,11 @@
-name: PHP CI
+name: PHP and MariaDB CI
 
 on:
   push:
     branches:
       - main
       - phase-0a/**
+      - phase-0b/**
       - phase-1/**
     paths:
       - '**.php'
@@ -17,6 +18,8 @@ on:
     branches:
       - main
       - phase-0a/**
+      - phase-0b/**
+      - phase-1/**
     paths:
       - '**.php'
       - 'composer.json'
@@ -31,6 +34,23 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: education_erp_ci
+          MARIADB_USER: education_erp_ci
+          MARIADB_PASSWORD: ci-only-password
+          MARIADB_ROOT_PASSWORD: ci-only-root-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+          --health-start-period=10s
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -46,17 +66,39 @@ jobs:
         run: python scripts/check_migrations.py
 
       - name: Validate Composer configuration
-        if: hashFiles('composer.json') != ''
         run: composer validate --strict
 
       - name: Install dependencies
-        if: hashFiles('composer.json') != ''
         run: composer install --no-interaction --prefer-dist --no-progress
 
       - name: PHP syntax checks
-        if: hashFiles('composer.json') != ''
         run: composer lint
 
       - name: Unit tests
-        if: hashFiles('composer.json') != ''
         run: composer test
+
+      - name: Apply all migrations to a fresh MariaDB 10.11 database
+        env:
+          APP_ENV: test
+          APP_DEBUG: 'false'
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: education_erp_ci
+          DB_USERNAME: education_erp_ci
+          DB_PASSWORD: ci-only-password
+          DB_CHARSET: utf8mb4
+        run: php bin/migrate.php migrate
+
+      - name: Verify schema, seeds, and tenant-isolation constraints
+        env:
+          APP_ENV: test
+          APP_DEBUG: 'false'
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: education_erp_ci
+          DB_USERNAME: education_erp_ci
+          DB_PASSWORD: ci-only-password
+          DB_CHARSET: utf8mb4
+        run: php scripts/verify_database.php
