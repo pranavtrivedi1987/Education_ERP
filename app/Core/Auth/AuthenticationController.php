@@ -97,7 +97,11 @@ final class AuthenticationController
         foreach ($institutions as $institution) {
             $name = self::escape((string) $institution['institution_name']);
             $type = self::escape(ucfirst((string) $institution['institution_type']));
-            $items .= '<li><strong>' . $name . '</strong> <span>' . $type . '</span></li>';
+            $institutionId = (int) $institution['institution_id'];
+            $items .= '<li><strong>' . $name . '</strong> <span>' . $type . '</span> — '
+                . '<a href="/admin/users?institution_id=' . $institutionId . '">Users</a> · '
+                . '<a href="/admin/roles?institution_id=' . $institutionId . '">Roles</a> · '
+                . '<a href="/academics?institution_id=' . $institutionId . '">Academic setup</a></li>';
         }
         if ($items === '') {
             $items = '<li>No active institution access is assigned. Contact your tenant administrator.</li>';
@@ -110,7 +114,7 @@ final class AuthenticationController
             '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<title>Dashboard - ' . $product . '</title></head><body><main><header><h1>' . $product . '</h1>'
             . '<p>Signed in as ' . $name . '</p></header><h2>Your institutions</h2><ul>' . $items . '</ul>'
-            . '<p>Academic setup and admission workspace will appear here as those modules are enabled.</p>'
+            . '<p>Choose an institution to manage its users, roles, and academic configuration. Access is checked separately for every institution.</p>'
             . '<form method="post" action="/logout"><input type="hidden" name="_csrf" value="'
             . self::escape(CsrfTokenManager::token()) . '"><button type="submit">Sign out</button></form></main></body></html>'
         );
