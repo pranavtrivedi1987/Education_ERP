@@ -150,6 +150,21 @@ $test('admission finance rejects malformed stored monetary values', static funct
     $assert($rejected, 'Amounts with more than two decimal places must be rejected.');
 });
 
+$test('admission refunds convert decimal amounts to exact integer cents', static function () use ($assert): void {
+    $controller = (new ReflectionClass(EducationERP\Core\Admissions\AdmissionRefundController::class))->newInstanceWithoutConstructor();
+    $method = new ReflectionMethod(EducationERP\Core\Admissions\AdmissionRefundController::class, 'cents');
+    $assert($method->invoke($controller, '125.09') === 12509, 'Refund amounts must use integer cents.');
+    $assert($method->invoke($controller, '10') === 1000, 'Whole refund amounts must normalize to cents.');
+});
+
+$test('admission refunds reject malformed monetary values', static function () use ($assert): void {
+    $controller = (new ReflectionClass(EducationERP\Core\Admissions\AdmissionRefundController::class))->newInstanceWithoutConstructor();
+    $method = new ReflectionMethod(EducationERP\Core\Admissions\AdmissionRefundController::class, 'cents');
+    $rejected = false;
+    try { $method->invoke($controller, '1.999'); } catch (InvalidArgumentException) { $rejected = true; }
+    $assert($rejected, 'Refund values with more than two decimal places must be rejected.');
+});
+
 $validInstallerInput = static function (): array {
     return [
         'db_host' => '127.0.0.1', 'db_port' => '3306', 'db_database' => 'education_erp',

@@ -145,3 +145,12 @@ Sensitive settings and webhook payloads must be encrypted where appropriate. Tok
 ## Verification status
 
 The current sequence is executed by CI against a fresh MariaDB 10.11 service, with migration registry, schema/seed, installer, and tenant-isolation checks. This is not a production deployment test. Before release, record the customer environment's exact MariaDB version, backup, import output, private-storage permissions, ClamAV operation, and negative access-test results.
+
+ 
+### 012 — Admission refund workflow
+
+- Confirm refund requests are allowed only for posted payments and cannot exceed the remaining refundable amount (including pending and approved requests).
+- Confirm only authorized approvers can approve or reject requests, and only approved refunds can be marked processed.
+- Verify the original payment remains posted; refund events are appended to `fin_refund_history` with actor, status transition, comments, and external refund reference.
+- Test tenant/institution isolation, CSRF rejection, concurrent requests against one payment, duplicate processing, and over-refund rejection.
+- A processed status records an externally completed refund; the application does not initiate bank, UPI, card, or payment-gateway transfers.
