@@ -109,6 +109,12 @@ Database constraints do not replace application security and transaction logic. 
 
 Sensitive settings and webhook payloads must be encrypted where appropriate. Token values are generated securely, displayed only when issued, and stored only as hashes. File type, size, content, and malware scanning must be validated before files become available.
 
+### 009 — Admission application permissions
+
+- Confirm the three application workflow permissions are active.
+- Confirm existing system tenant/institution administrators receive the new application workflow permissions.
+- Verify application workflow routes still require the admissions module entitlement and institution-scoped permissions.
+
 ## Verification status
 
 No migration in this sequence has been executed on MariaDB 10.11+. Static text checks are not proof of SQL syntax or runtime compatibility. Record the exact MariaDB server version, import output, table/constraint checks, and negative test results before calling any migration verified.
