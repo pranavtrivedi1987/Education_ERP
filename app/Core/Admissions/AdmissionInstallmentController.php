@@ -44,7 +44,7 @@ final class AdmissionInstallmentController
             . '<p><a href="/admissions/finance?institution_id=' . $institution . '">Back to admission finance</a></p>';
         $recent = $this->rows(
             'SELECT s.period_start,s.period_end,s.due_date,s.frequency,d.fee_demand_id,d.status,d.currency_code,d.demand_number,d.net_amount,e.enrollment_number,'
-            . '(SELECT COALESCE(SUM(pa.allocated_amount),0.00) FROM fin_payment_allocations pa INNER JOIN fin_payments p ON p.tenant_id=pa.tenant_id AND p.institution_id=pa.institution_id AND p.payment_id=pa.payment_id WHERE pa.tenant_id=d.tenant_id AND pa.institution_id=d.institution_id AND pa.fee_demand_id=d.fee_demand_id AND p.status=\\'posted\\') AS paid_amount '
+            . '(SELECT COALESCE(SUM(pa.allocated_amount),0.00) FROM fin_payment_allocations pa INNER JOIN fin_payments p ON p.tenant_id=pa.tenant_id AND p.institution_id=pa.institution_id AND p.payment_id=pa.payment_id WHERE pa.tenant_id=d.tenant_id AND pa.institution_id=d.institution_id AND pa.fee_demand_id=d.fee_demand_id AND p.status=\'posted\') AS paid_amount '
             . 'FROM fin_fee_installment_schedule s '
             . 'INNER JOIN fin_fee_demands d ON d.tenant_id=s.tenant_id AND d.institution_id=s.institution_id AND d.fee_demand_id=s.fee_demand_id '
             . 'INNER JOIN stu_student_enrollments e ON e.tenant_id=s.tenant_id AND e.institution_id=s.institution_id AND e.enrollment_id=s.enrollment_id '
