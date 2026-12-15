@@ -11,7 +11,7 @@
 
 | File | Purpose | Status |
 |---|---|---|
-| `001_create_platform_organization_auth.sql` | Tenant, institution, campus, users, roles, permissions, memberships, and role assignments | Draft; not yet executed against MariaDB |\n| `002_platform_tenant_settings_and_auth_security.sql` | SaaS plans, modules, subscriptions, licenses, tenant domains, institution profiles/settings/branding, sessions, login attempts, and password resets | Draft; depends on migration 001; not yet executed against MariaDB |\n| `003_academic_foundation.sql` | Academic years/terms, education levels, departments, programs, classes, mediums, streams, subjects, sections, and academic offerings | Draft; depends on migrations 001 and 002; not yet executed against MariaDB |\n| `004_student_identity_and_enrollment.sql` | Central student identities, profiles, addresses, guardians, documents, enrollment, enrollment/status history, and custom fields | Draft; depends on migrations 001–003; not yet executed against MariaDB |\n| `005_admission_management.sql` | Configurable inquiry-to-enrollment workflow, contacts, prospective students, assignments, follow-ups, applications, documents, checks, assessments, approvals, waiting list, and enrollment links | Draft; depends on migrations 001–004; not yet executed against MariaDB |
+| `001_create_platform_organization_auth.sql` | Tenant, institution, campus, users, roles, permissions, memberships, and role assignments | Draft; not yet executed against MariaDB |\n| `002_platform_tenant_settings_and_auth_security.sql` | SaaS plans, modules, subscriptions, licenses, tenant domains, institution profiles/settings/branding, sessions, login attempts, and password resets | Draft; depends on migration 001; not yet executed against MariaDB |\n| `003_academic_foundation.sql` | Academic years/terms, education levels, departments, programs, classes, mediums, streams, subjects, sections, and academic offerings | Draft; depends on migrations 001 and 002; not yet executed against MariaDB |\n| `004_student_identity_and_enrollment.sql` | Central student identities, profiles, addresses, guardians, documents, enrollment, enrollment/status history, and custom fields | Draft; depends on migrations 001–003; not yet executed against MariaDB |\n| `005_admission_management.sql` | Configurable inquiry-to-enrollment workflow, contacts, prospective students, assignments, follow-ups, applications, documents, checks, assessments, approvals, waiting list, and enrollment links | Draft; depends on migrations 001–004; not yet executed against MariaDB |\n| `006_fees_and_financial_transactions.sql` | Fee categories/structures/demands, payment methods, payments, allocations, receipts, refunds, concessions, and approvals | Draft; depends on migrations 001–005; not yet executed against MariaDB |
 
 ## Importing migration 001 in a development database
 
@@ -80,3 +80,16 @@ Student identity remains tenant-wide, while enrollments and custom fields are in
 7. Verify that stage transitions and business-status transitions are recorded separately in `adm_inquiry_status_history`.
 
 The first institution setup should seed configurable default business statuses matching the requested lifecycle (New, Contact Pending, Contacted, Interested, Follow-up Required, Visit Scheduled, Visit Completed, Application Pending, Application Submitted, Under Review, Approved, Fee Pending, Confirmed, Enrolled, Not Interested, Lost, and On Hold). Workflow stages remain separately configurable.
+
+## Importing migration 006
+
+1. Confirm migrations 001 through 005 completed successfully in the same disposable development database.
+2. Import `006_fees_and_financial_transactions.sql`.
+3. Confirm all 12 `fin_` tables exist using phpMyAdmin **Structure** or `SHOW TABLES LIKE 'fin_%'`.
+4. Inspect `fin_fee_demands`, `fin_payments`, `fin_payment_allocations`, `fin_receipts`, and `fin_refunds` with `DESCRIBE`.
+5. Seed institution-specific fee categories and payment methods through the installer or authorized finance administrator.
+6. Test that fee demands target exactly one application or enrollment.
+7. Test that payments and demands cannot be allocated across institutions.
+8. In application integration tests, verify payment allocation totals, duplicate gateway transaction handling, receipt issuance, refund limits, and concession approval are atomic transactions.
+
+The database stores financial transaction records but does not connect to a payment gateway yet. Gateway integrations, idempotency handling, reconciliation, and accounting ledger posting are separate application/service milestones.
