@@ -126,8 +126,8 @@ try {
     $createdEnv = false;
     $createdLock = false;
 
-    $root->exec("CREATE DATABASE IF NOT EXISTS \`{$existingDatabaseName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-    $root->exec("GRANT ALL PRIVILEGES ON \`{$existingDatabaseName}\`.* TO '{$databaseUser}'@'%'");
+    $root->exec("CREATE DATABASE IF NOT EXISTS `{$existingDatabaseName}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    $root->exec("GRANT ALL PRIVILEGES ON `{$existingDatabaseName}`.* TO '{$databaseUser}'@'%'");
     $existingPdo = new PDO(
         sprintf('mysql:host=127.0.0.1;port=3306;dbname=%s;charset=utf8mb4', $existingDatabaseName),
         $databaseUser,
