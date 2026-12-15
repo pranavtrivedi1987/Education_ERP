@@ -3,6 +3,7 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/bootstrap/app.php';
 use EducationERP\Installer\InstallerPreflight;
 use EducationERP\Installer\InstallerService;
+use EducationERP\Installer\InstallerController;
 $passed = 0; $failed = 0;
 $test = static function (string $name, callable $callback) use (&$passed, &$failed): void {
     try { $callback(); $passed++; fwrite(STDOUT, "[PASS] {$name}\n"); }
