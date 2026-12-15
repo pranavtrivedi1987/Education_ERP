@@ -37,7 +37,8 @@ final class AdmissionInstallmentController
             . '<button type="submit">Generate installments</button></form>'
             . '<p><a href="/admissions/finance?institution_id=' . $institution . '">Back to admission finance</a></p>';
         $recent = $this->rows(
-            'SELECT s.period_start,s.period_end,s.due_date,s.frequency,d.demand_number,d.net_amount,e.enrollment_number '
+            'SELECT s.period_start,s.period_end,s.due_date,s.frequency,d.fee_demand_id,d.status,d.currency_code,d.demand_number,d.net_amount,e.enrollment_number,'
+            . '(SELECT COALESCE(SUM(pa.allocated_amount),0.00) FROM fin_payment_allocations pa INNER JOIN fin_payments p ON p.tenant_id=pa.tenant_id AND p.institution_id=pa.institution_id AND p.payment_id=pa.payment_id WHERE pa.tenant_id=d.tenant_id AND pa.institution_id=d.institution_id AND pa.fee_demand_id=d.fee_demand_id AND p.status=\\'posted\\') AS paid_amount '
             . 'FROM fin_fee_installment_schedule s '
             . 'INNER JOIN fin_fee_demands d ON d.tenant_id=s.tenant_id AND d.institution_id=s.institution_id AND d.fee_demand_id=s.fee_demand_id '
             . 'INNER JOIN stu_student_enrollments e ON e.tenant_id=s.tenant_id AND e.institution_id=s.institution_id AND e.enrollment_id=s.enrollment_id '
@@ -46,7 +47,15 @@ final class AdmissionInstallmentController
         );
         $body .= '<section><h2>Recently generated installments</h2><table><tr><th>Enrollment</th><th>Frequency</th><th>Period</th><th>Due</th><th>Demand</th><th>Amount</th></tr>';
         foreach ($recent as $row) {
-            $body .= '<tr><td>' . $this->e($row['enrollment_number']) . '</td><td>' . $this->e($row['frequency']) . '</td><td>' . $this->e($row['period_start'] . ' – ' . $row['period_end']) . '</td><td>' . $this->e($row['due_date']) . '</td><td>' . $this->e($row['demand_number']) . '</td><td>' . $this->e($row['net_amount']) . '</td></tr>';
+            $paid = $this->cents((string) $row['paid_amount']);
+            $net = $this->cents((string) $row['net_amount']);
+            $outstanding = max(0, $net - $paid);
+            $body .= '<tr><td>' . $this->e($row['enrollment_number']) . '</td><td>' . $this->e($row['frequency']) . '</td><td>' . $this->e($row['period_start'] . ' – ' . $row['period_end']) . '</td><td>' . $this->e($row['due_date']) . '</td><td>' . $this->e($row['demand_number']) . '</td><td>' . $this->e($row['currency_code'] . ' ' . $row['net_amount'] . ' · outstanding ' . $this->money($outstanding)) . '</td></tr>';
+            if ($outstanding > 0 && in_array($row['status'], ['issued','partially_paid','overdue'], true)) {
+                $body .= '<tr><td colspan=\'6\'><form method=\'post\' action=\'/admissions/finance/payment\'>' . $this->hidden($context) . '<input type=\'hidden\' name=\'fee_demand_id\' value=\'' . (int) $row['fee_demand_id'] . '\'><label>Method <select name=\'payment_method_id\' required><option value=\'\'>Select</option>';
+                foreach ($methods as $method) $body .= '<option value=\'' . (int) $method['payment_method_id'] . '\'>' . $this->e($method['method_name']) . '</option>';
+                $body .= '</select></label> <label>Amount <input name=\'amount\' type=\'number\' min=\'0.01\' max=\'' . $this->money($outstanding) . '\' step=\'0.01\' required></label> <label>Reference <input name=\'external_transaction_reference\' maxlength=\'190\' required></label> <button>Record payment</button></form></td></tr>';
+            }
         }
         if ($recent === []) $body .= '<tr><td colspan="6">No recurring installments have been generated yet.</td></tr>';
         $body .= '</table></section>';
@@ -206,6 +215,17 @@ final class AdmissionInstallmentController
         if ($agent !== null) $agent = mb_substr($agent, 0, 500);
         $q = $this->db->prepare('INSERT INTO sys_audit_logs (tenant_id,institution_id,actor_user_id,event_key,module_key,entity_type,entity_id,ip_address,user_agent,after_data) VALUES (?,?,?,?,?,?,?,INET6_ATON(?),?,?)');
         $q->execute([$tenant, $institution, $userId, 'admission.finance.installment_generated', 'admissions', 'fee_demand', (string) $demandId, $ip, $agent, json_encode(['demand_number' => $number, 'amount' => $amount, 'frequency' => $frequency], JSON_THROW_ON_ERROR)]);
+    }
+
+    private function cents(string $value): int
+    {
+        if (!preg_match('/^(\\d{1,11})(?:\\.(\\d{1,2}))?$/', $value, $matches)) throw new \\InvalidArgumentException('A stored financial amount is invalid.');
+        return ((int) $matches[1]) * 100 + (int) str_pad($matches[2] ?? '', 2, '0');
+    }
+
+    private function money(int $cents): string
+    {
+        return intdiv($cents, 100) . '.' . str_pad((string) ($cents % 100), 2, '0', STR_PAD_LEFT);
     }
 
     private function e(string $value): string
