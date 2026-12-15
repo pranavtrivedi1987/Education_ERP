@@ -11,7 +11,7 @@
 
 | File | Purpose | Status |
 |---|---|---|
-| `001_create_platform_organization_auth.sql` | Tenant, institution, campus, users, roles, permissions, memberships, and role assignments | Draft; not yet executed against MariaDB |\n| `002_platform_tenant_settings_and_auth_security.sql` | SaaS plans, modules, subscriptions, licenses, tenant domains, institution profiles/settings/branding, sessions, login attempts, and password resets | Draft; depends on migration 001; not yet executed against MariaDB |\n| `003_academic_foundation.sql` | Academic years/terms, education levels, departments, programs, classes, mediums, streams, subjects, sections, and academic offerings | Draft; depends on migrations 001 and 002; not yet executed against MariaDB |\n| `004_student_identity_and_enrollment.sql` | Central student identities, profiles, addresses, guardians, documents, enrollment, enrollment/status history, and custom fields | Draft; depends on migrations 001–003; not yet executed against MariaDB |
+| `001_create_platform_organization_auth.sql` | Tenant, institution, campus, users, roles, permissions, memberships, and role assignments | Draft; not yet executed against MariaDB |\n| `002_platform_tenant_settings_and_auth_security.sql` | SaaS plans, modules, subscriptions, licenses, tenant domains, institution profiles/settings/branding, sessions, login attempts, and password resets | Draft; depends on migration 001; not yet executed against MariaDB |\n| `003_academic_foundation.sql` | Academic years/terms, education levels, departments, programs, classes, mediums, streams, subjects, sections, and academic offerings | Draft; depends on migrations 001 and 002; not yet executed against MariaDB |\n| `004_student_identity_and_enrollment.sql` | Central student identities, profiles, addresses, guardians, documents, enrollment, enrollment/status history, and custom fields | Draft; depends on migrations 001–003; not yet executed against MariaDB |\n| `005_admission_management.sql` | Configurable inquiry-to-enrollment workflow, contacts, prospective students, assignments, follow-ups, applications, documents, checks, assessments, approvals, waiting list, and enrollment links | Draft; depends on migrations 001–004; not yet executed against MariaDB |
 
 ## Importing migration 001 in a development database
 
@@ -68,3 +68,15 @@ Academic values such as Nursery, LKG, UKG, Standards 1–12, English/Gujarati/Hi
 7. Test that custom field values cannot reference a field definition from another institution.
 
 Student identity remains tenant-wide, while enrollments and custom fields are institution-scoped. Admission application history will be stored separately in the admission module.
+
+## Importing migration 005
+
+1. Confirm migrations 001 through 004 completed successfully in the same disposable development database.
+2. Import `005_admission_management.sql`.
+3. Confirm the admission tables exist using phpMyAdmin **Structure** or `SHOW TABLES LIKE 'adm_%'`.
+4. Inspect `adm_inquiries`, `adm_inquiry_students`, `adm_applications`, `adm_approvals`, and `adm_enrollment_links` with `DESCRIBE`.
+5. Provision institution-specific inquiry sources, workflow stages, business statuses, and document types through the installer or an authorized institution administrator. The schema intentionally does not hardcode tenant-specific rows.
+6. Test cross-institution references, current counsellor uniqueness, application uniqueness by academic year, and application-to-student/enrollment identity matching.
+7. Verify that stage transitions and business-status transitions are recorded separately in `adm_inquiry_status_history`.
+
+The first institution setup should seed configurable default business statuses matching the requested lifecycle (New, Contact Pending, Contacted, Interested, Follow-up Required, Visit Scheduled, Visit Completed, Application Pending, Application Submitted, Under Review, Approved, Fee Pending, Confirmed, Enrolled, Not Interested, Lost, and On Hold). Workflow stages remain separately configurable.
