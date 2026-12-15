@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\Installer;
+namespace EducationERP\\Installer;
 
 use PDO;
 use Throwable;
@@ -21,10 +21,12 @@ final class InstallerPreflight
             $extensionsPassed[] = extension_loaded($extension);
         }
 
-        $storagePath = rtrim($rootPath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'storage';
-        $storageWritable = is_dir($storagePath)
-            ? is_writable($storagePath)
-            : is_writable(dirname($storagePath));
+        $publicPath = $rootPath . DIRECTORY_SEPARATOR . 'public';
+        $documentRoot = (string) ($_SERVER['DOCUMENT_ROOT'] ?? '');
+        $documentRootPassed = self::isCorrectDocumentRoot($publicPath, $documentRoot);
+        $storagePath = $rootPath . DIRECTORY_SEPARATOR . 'storage';
+        $storagePrivate = self::isPrivateStorageLocation($publicPath, $storagePath);
+        $storageWritable = $storagePrivate && is_writable($storagePath);
 
         return [
             [
@@ -42,14 +44,18 @@ final class InstallerPreflight
             [
                 'key' => 'public',
                 'label' => 'Public web directory',
-                'passed' => is_dir($rootPath . DIRECTORY_SEPARATOR . 'public'),
-                'detail' => 'The web document root must point only to the public directory.',
+                'passed' => is_dir($publicPath) && $documentRootPassed,
+                'detail' => $documentRootPassed
+                    ? 'The web document root resolves to the application public directory.'
+                    : 'Configure the web server document root to the real public/ directory. The application root must not be web-accessible.',
             ],
             [
                 'key' => 'storage',
                 'label' => 'Private storage writable',
                 'passed' => $storageWritable,
-                'detail' => 'The storage directory must be outside public/ and writable by PHP.',
+                'detail' => $storagePrivate
+                    ? 'Storage resolves outside public/ and is writable by PHP.'
+                    : 'Storage must exist, be writable, and resolve outside the public web directory. Symlinks into public/ are not allowed.',
             ],
             [
                 'key' => 'environment',
@@ -58,6 +64,46 @@ final class InstallerPreflight
                 'detail' => 'The installer will need to create a private .env file in the application root.',
             ],
         ];
+    }
+
+    public static function isCorrectDocumentRoot(string $publicPath, string $documentRoot): bool
+    {
+        $realPublic = realpath($publicPath);
+        $realDocumentRoot = $documentRoot !== '' ? realpath($documentRoot) : false;
+
+        if ($realPublic === false || $realDocumentRoot === false) {
+            return false;
+        }
+
+        return self::normalizePath($realPublic) === self::normalizePath($realDocumentRoot);
+    }
+
+    public static function isPrivateStorageLocation(string $publicPath, string $storagePath): bool
+    {
+        $realPublic = realpath($publicPath);
+        $realStorage = realpath($storagePath);
+
+        if ($realPublic === false || $realStorage === false || !is_dir($realStorage)) {
+            return false;
+        }
+
+        $public = self::normalizePath($realPublic);
+        $storage = self::normalizePath($realStorage);
+
+        return !self::isPathWithin($storage, $public);
+    }
+
+    private static function normalizePath(string $path): string
+    {
+        $path = rtrim($path, DIRECTORY_SEPARATOR);
+
+        return DIRECTORY_SEPARATOR === '\\\\' ? strtolower($path) : $path;
+    }
+
+    private static function isPathWithin(string $path, string $directory): bool
+    {
+        return $path === $directory
+            || str_starts_with($path, $directory . DIRECTORY_SEPARATOR);
     }
 
     /**
@@ -81,11 +127,11 @@ final class InstallerPreflight
             $errors[] = 'Database name must contain 1–64 letters, numbers, or underscores.';
         }
 
-        if ($username === '' || strlen($username) > 128 || preg_match('/[\x00-\x1F\x7F]/', $username)) {
+        if ($username === '' || strlen($username) > 128 || preg_match('/[\\x00-\\x1F\\x7F]/', $username)) {
             $errors[] = 'Enter a valid database username.';
         }
 
-        if (strlen($password) > 1024 || str_contains($password, "\0")) {
+        if (strlen($password) > 1024 || str_contains($password, "\\0")) {
             $errors[] = 'The database password is too long or contains an invalid character.';
         }
 
@@ -136,7 +182,7 @@ final class InstallerPreflight
 
             $version = (string) $pdo->query('SELECT VERSION()')->fetchColumn();
 
-            if (!preg_match('/(\d+\.\d+\.\d+)-MariaDB/i', $version, $matches)) {
+            if (!preg_match('/(\\d+\\.\\d+\\.\\d+)-MariaDB/i', $version, $matches)) {
                 return [
                     'ok' => false,
                     'message' => 'The server responded, but it is not identified as MariaDB. MariaDB 10.11 or newer is required.',
