@@ -400,8 +400,18 @@ final class AdmissionFinanceController
                     $q->execute([$tenant, $studentId, $guardianId, mb_substr((string) $relationship, 0, 50)]);
                 }
             } else {
-                $q = $this->db->prepare('UPDATE stu_students SET status=\'active\' WHERE tenant_id=? AND student_id=?');
+                $q = $this->db->prepare('SELECT status FROM stu_students WHERE tenant_id=? AND student_id=? AND deleted_at IS NULL FOR UPDATE');
                 $q->execute([$tenant, $studentId]);
+                $oldStudentStatus = $q->fetchColumn();
+                if ($oldStudentStatus === false || in_array($oldStudentStatus, ['archived', 'graduated', 'withdrawn'], true)) {
+                    throw new \InvalidArgumentException('The linked student identity is not eligible for reactivation.');
+                }
+                if ($oldStudentStatus !== 'active') {
+                    $q = $this->db->prepare('UPDATE stu_students SET status=\'active\' WHERE tenant_id=? AND student_id=?');
+                    $q->execute([$tenant, $studentId]);
+                    $q = $this->db->prepare('INSERT INTO stu_student_status_history (tenant_id,student_id,old_status,new_status,reason,changed_by_user_id) VALUES (?,?,?,?,?,?)');
+                    $q->execute([$tenant, $studentId, $oldStudentStatus, 'active', 'Admission confirmed from application ' . $application['application_number'], $user['id']]);
+                }
             }
 
             $paidRows = $this->rows('SELECT COALESCE(SUM(pa.allocated_amount),0.00) AS paid FROM fin_payment_allocations pa INNER JOIN fin_payments p ON p.tenant_id=pa.tenant_id AND p.institution_id=pa.institution_id AND p.payment_id=pa.payment_id WHERE pa.tenant_id=? AND pa.institution_id=? AND pa.fee_demand_id=? AND p.status=\'posted\'', [$tenant, $institution, (int) $demand[0]['fee_demand_id']]);
