@@ -14,7 +14,7 @@ use Throwable;
 
 final class AuthenticationService
 {
-    private const DUMMY_PASSWORD_HASH = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
+    private static ?string $dummyPasswordHash = null;
 
     public function __construct(
         private readonly PDO $connection,
@@ -58,7 +58,7 @@ final class AuthenticationService
         ]);
         $row = $statement->fetch(PDO::FETCH_ASSOC);
 
-        $storedHash = is_array($row) ? (string) $row['password_hash'] : self::DUMMY_PASSWORD_HASH;
+        $storedHash = is_array($row) ? (string) $row['password_hash'] : self::dummyPasswordHash();
         $passwordMatches = PasswordHasher::verify($password, $storedHash);
         $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $lockedUntil = is_array($row) && $row['locked_until'] !== null
@@ -194,6 +194,13 @@ final class AuthenticationService
         }
 
         SessionManager::destroy();
+    }
+
+    private static function dummyPasswordHash(): string
+    {
+        self::$dummyPasswordHash ??= PasswordHasher::hash(bin2hex(random_bytes(32)));
+
+        return self::$dummyPasswordHash;
     }
 
     private function incrementFailedLoginCount(int $tenantId, int $userId): void
