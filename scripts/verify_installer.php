@@ -101,9 +101,11 @@ try {
     };
 
     $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 95, 'Migrated table count');
-    $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 11, 'Migration registry count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 12, 'Migration registry count');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.application.create','admission.application.edit','admission.application.assess')", 3, 'Admission application permissions');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.document.view','admission.document.upload','admission.document.verify','admission.document.download')", 4, 'Admission document permissions');
+    $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.finance.view','admission.finance.configure','admission.finance.demand','admission.finance.collect','admission.enrollment.create')", 5, 'Admission finance and enrollment permissions');
+    $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'adm_inquiry_students' AND column_name = 'student_id'", 1, 'Prospective student identity link');
     $assertCount($pdo, 'SELECT COUNT(*) FROM platform_tenants', 1, 'Tenant count');
     $assertCount($pdo, 'SELECT COUNT(*) FROM org_institutions', 1, 'Institution count');
     $assertCount($pdo, 'SELECT COUNT(*) FROM org_campuses WHERE is_main_campus = 1', 1, 'Main campus count');
