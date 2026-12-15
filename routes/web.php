@@ -5,6 +5,7 @@ declare(strict_types=1);
 use EducationERP\Core\Auth\AuthenticationController;
 use EducationERP\Core\Admin\AdministrationController;
 use EducationERP\Core\Admin\AcademicStructureController;
+use EducationERP\Core\Admissions\InquiryController;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
@@ -37,6 +38,14 @@ return static function (Router $router): void {
     $academicStructure = static fn (): AcademicStructureController => new AcademicStructureController(Connection::connect());
     $router->get('/academics/structure', static fn (Request $request): Response => $academicStructure()->index($request));
     $router->post('/academics/structure/create', static fn (Request $request): Response => $academicStructure()->create($request));
+
+    $inquiries = static fn (): InquiryController => new InquiryController(Connection::connect());
+    $router->get('/admissions/inquiries', static fn (Request $request): Response => $inquiries()->index($request));
+    $router->post('/admissions/inquiries/create', static fn (Request $request): Response => $inquiries()->create($request));
+    $router->get('/admissions/inquiries/view', static fn (Request $request): Response => $inquiries()->view($request));
+    $router->post('/admissions/inquiries/status', static fn (Request $request): Response => $inquiries()->updateStatus($request));
+    $router->post('/admissions/inquiries/note', static fn (Request $request): Response => $inquiries()->addNote($request));
+    $router->post('/admissions/inquiries/followup', static fn (Request $request): Response => $inquiries()->addFollowup($request));
 
     $installer = new InstallerController();
     $router->get('/install', static fn (Request $request): Response => $installer->show());
