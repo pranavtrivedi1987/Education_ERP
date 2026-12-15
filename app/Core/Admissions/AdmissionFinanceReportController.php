@@ -22,7 +22,8 @@ final class AdmissionFinanceReportController
         $scope = $this->scope($request);
         if ($scope instanceof Response) return $scope;
         [$user, $context] = $scope;
-        [$from, $to] = $this->dateRange($request);\n        if ($from === 'invalid') return Response::html('Enter a valid date range. The start date must not be after the end date, and future dates are not allowed.', 422);
+        [$from, $to] = $this->dateRange($request);
+        if ($from === 'invalid') return Response::html('Enter a valid date range. The start date must not be after the end date, and future dates are not allowed.', 422);
         $tenant = $user->tenantId;
         $institution = (int) $context->institutionId;
         $params = [$tenant, $institution, $from . ' 00:00:00', $to . ' 23:59:59'];
