@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use EducationERP\Core\Auth\AuthenticationController;
 use EducationERP\Core\Admin\AdministrationController;
+use EducationERP\Core\Admin\AcademicStructureController;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
@@ -32,6 +33,10 @@ return static function (Router $router): void {
     $router->post('/admin/roles/create', static fn (Request $request): Response => $admin()->createRole($request));
     $router->get('/academics', static fn (Request $request): Response => $admin()->academics($request));
     $router->post('/academics/create', static fn (Request $request): Response => $admin()->createAcademic($request));
+
+    $academicStructure = static fn (): AcademicStructureController => new AcademicStructureController(Connection::connect());
+    $router->get('/academics/structure', static fn (Request $request): Response => $academicStructure()->index($request));
+    $router->post('/academics/structure/create', static fn (Request $request): Response => $academicStructure()->create($request));
 
     $installer = new InstallerController();
     $router->get('/install', static fn (Request $request): Response => $installer->show());
