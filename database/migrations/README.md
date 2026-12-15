@@ -11,7 +11,7 @@
 
 | File | Purpose | Status |
 |---|---|---|
-| `001_create_platform_organization_auth.sql` | Tenant, institution, campus, users, roles, permissions, memberships, and role assignments | Draft; not yet executed against MariaDB |\n| `002_platform_tenant_settings_and_auth_security.sql` | SaaS plans, modules, subscriptions, licenses, tenant domains, institution profiles/settings/branding, sessions, login attempts, and password resets | Draft; depends on migration 001; not yet executed against MariaDB |
+| `001_create_platform_organization_auth.sql` | Tenant, institution, campus, users, roles, permissions, memberships, and role assignments | Draft; not yet executed against MariaDB |\n| `002_platform_tenant_settings_and_auth_security.sql` | SaaS plans, modules, subscriptions, licenses, tenant domains, institution profiles/settings/branding, sessions, login attempts, and password resets | Draft; depends on migration 001; not yet executed against MariaDB |\n| `003_academic_foundation.sql` | Academic years/terms, education levels, departments, programs, classes, mediums, streams, subjects, sections, and academic offerings | Draft; depends on migrations 001 and 002; not yet executed against MariaDB |
 
 ## Importing migration 001 in a development database
 
@@ -45,3 +45,14 @@ Do not import this draft into a production database.
 6. Verify module seed rows with `SELECT module_key, module_name FROM platform_modules ORDER BY module_key;`.
 
 Migration 002 is also a draft until executed and verified on MariaDB 10.11+. It does not provision a real customer subscription or activate modules for a tenant. Application services must calculate effective entitlements from the tenant's plan, subscription, license, and explicit tenant-module overrides.
+
+## Importing migration 003
+
+1. Confirm migrations 001 and 002 completed successfully in the same disposable development database.
+2. Import `003_academic_foundation.sql`.
+3. Confirm the 12 `acad_` tables exist using phpMyAdmin **Structure** or `SHOW TABLES LIKE 'acad_%'`.
+4. Inspect key tables with `DESCRIBE acad_academic_years`, `DESCRIBE acad_programs`, `DESCRIBE acad_classes`, and `DESCRIBE acad_academic_offerings`.
+5. Verify tenant/institution ownership by attempting cross-institution foreign-key assignments in a disposable test database.
+6. Verify the offering CHECK constraint rejects rows with both or neither `program_id` and `class_id`.
+
+Academic values such as Nursery, LKG, UKG, Standards 1–12, English/Gujarati/Hindi mediums, Science/Commerce/Arts streams, programs, semesters, batches, and divisions are configuration data, not hardcoded schema values.
