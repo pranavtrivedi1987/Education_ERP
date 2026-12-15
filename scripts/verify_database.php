@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+use EducationERP\\Infrastructure\\Database\\Connection;
+
+require dirname(__DIR__) . '/bootstrap/app.php';
+
+$pdo = Connection::connect();
+
+function assertSameValue(mixed $expected, mixed $actual, string $message): void
+{
+    if ($expected !== $actual) {
+        throw new RuntimeException(sprintf(
+            '%s Expected %s, received %s.',
+            $message,
+            var_export($expected, true),
+            var_export($actual, true)
+        ));
+    }
+}
+
+$tableCount = (int) $pdo->query(
+    "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
+)->fetchColumn();
+assertSameValue(95, $tableCount, 'Unexpected number of migrated tables.');
+
+$migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
+assertSameValue(8, $migrationCount, 'All eight numbered migrations must be recorded.');
+
+$languageCodes = $pdo->query('SELECT language_code FROM sys_languages ORDER BY language_code')->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['en', 'gu', 'hi'], $languageCodes, 'The initial language catalogue is incomplete.');
+
+$pdo->beginTransaction();
+
+try {
+    $tenantInsert = $pdo->prepare(
+        'INSERT INTO platform_tenants (tenant_code, tenant_name, tenant_slug) VALUES (:code, :name, :slug)'
+    );
+
+    $tenantInsert->execute(['code' => 'ci-tenant-a', 'name' => 'CI Tenant A', 'slug' => 'ci-tenant-a']);
+    $tenantA = (int) $pdo->lastInsertId();
+    $tenantInsert->execute(['code' => 'ci-tenant-b', 'name' => 'CI Tenant B', 'slug' => 'ci-tenant-b']);
+    $tenantB = (int) $pdo->lastInsertId();
+
+    $institutionInsert = $pdo->prepare(
+        "INSERT INTO org_institutions (tenant_id, institution_code, institution_name, institution_type)
+         VALUES (:tenant_id, 'CI-SCHOOL', 'CI School', 'school')"
+    );
+    $institutionInsert->execute(['tenant_id' => $tenantA]);
+    $institutionId = (int) $pdo->lastInsertId();
+
+    $campusInsert = $pdo->prepare(
+        'INSERT INTO org_campuses (tenant_id, institution_id, campus_code, campus_name, is_main_campus)
+         VALUES (:tenant_id, :institution_id, :campus_code, :campus_name, :is_main)'
+    );
+
+    $crossTenantRejected = false;
+    try {
+        $campusInsert->execute([
+            'tenant_id' => $tenantB,
+            'institution_id' => $institutionId,
+            'campus_code' => 'CROSS-TENANT',
+            'campus_name' => 'Invalid Cross Tenant Campus',
+            'is_main' => 0,
+        ]);
+    } catch (PDOException $exception) {
+        $crossTenantRejected = ($exception->getCode() === '23000');
+    }
+
+    if (!$crossTenantRejected) {
+        throw new RuntimeException('Cross-tenant campus-to-institution assignment was not rejected.');
+    }
+
+    $campusInsert->execute([
+        'tenant_id' => $tenantA,
+        'institution_id' => $institutionId,
+        'campus_code' => 'MAIN-1',
+        'campus_name' => 'Main Campus',
+        'is_main' => 1,
+    ]);
+
+    $duplicateMainRejected = false;
+    try {
+        $campusInsert->execute([
+            'tenant_id' => $tenantA,
+            'institution_id' => $institutionId,
+            'campus_code' => 'MAIN-2',
+            'campus_name' => 'Second Main Campus',
+            'is_main' => 1,
+        ]);
+    } catch (PDOException $exception) {
+        $duplicateMainRejected = ($exception->getCode() === '23000');
+    }
+
+    if (!$duplicateMainRejected) {
+        throw new RuntimeException('The one-main-campus-per-institution constraint was not enforced.');
+    }
+
+    $pdo->rollBack();
+} catch (Throwable $exception) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+
+    throw $exception;
+}
+
+printf(
+    "MariaDB verification passed: %d tables, %d migrations, en/gu/hi seeds, cross-tenant FK rejection, and main-campus uniqueness.\\n",
+    $tableCount,
+    $migrationCount
+);
