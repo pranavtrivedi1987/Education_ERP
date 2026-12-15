@@ -28,7 +28,7 @@ try {
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
     );
     $root->exec("CREATE DATABASE IF NOT EXISTS `{$databaseName}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-    $root->exec("GRANT ALL PRIVILEGES ON `{$databaseName}`.* TO '{$databaseUser}'@'%' IDENTIFIED BY " . $root->quote($databasePassword));
+    $root->exec("GRANT ALL PRIVILEGES ON `{$databaseName}`.* TO '{$databaseUser}'@'%'");
 
     $input = [
         'db_host' => '127.0.0.1',
