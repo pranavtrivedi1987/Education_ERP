@@ -58,6 +58,18 @@ return static function (Router $router): void {
     $router->post('/admissions/applications/assessment', static fn (Request $request): Response => $applications()->assessment($request));
     $router->post('/admissions/applications/decision', static fn (Request $request): Response => $applications()->decision($request));
 
+    $finance = static fn (): AdmissionFinanceController => new AdmissionFinanceController(Connection::connect());
+    $router->get('/admissions/finance', static fn (Request $request): Response => $finance()->index($request));
+    $router->get('/admissions/finance/application', static fn (Request $request): Response => $finance()->application($request));
+    $router->post('/admissions/finance/category/create', static fn (Request $request): Response => $finance()->createCategory($request));
+    $router->post('/admissions/finance/structure/create', static fn (Request $request): Response => $finance()->createStructure($request));
+    $router->post('/admissions/finance/structure/item', static fn (Request $request): Response => $finance()->createStructureItem($request));
+    $router->post('/admissions/finance/structure/activate', static fn (Request $request): Response => $finance()->activateStructure($request));
+    $router->post('/admissions/finance/demand/create', static fn (Request $request): Response => $finance()->createDemand($request));
+    $router->post('/admissions/finance/payment', static fn (Request $request): Response => $finance()->recordPayment($request));
+    $router->get('/admissions/finance/receipt', static fn (Request $request): Response => $finance()->receipt($request));
+    $router->post('/admissions/enrollment/confirm', static fn (Request $request): Response => $finance()->confirmEnrollment($request));
+
     $documents = static fn (): AdmissionDocumentController => new AdmissionDocumentController(Connection::connect());
     $router->get('/admissions/documents', static fn (Request $request): Response => $documents()->index($request));
     $router->post('/admissions/documents/upload', static fn (Request $request): Response => $documents()->upload($request));
