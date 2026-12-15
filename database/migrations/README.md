@@ -23,7 +23,9 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `005_admission_management.sql` | 22 | Inquiry-to-enrollment workflow, contacts, prospective students, assignments, applications, documents, checks, assessments, approvals, waiting list | Draft; not MariaDB-tested |
 | `006_fees_and_financial_transactions.sql` | 12 | Fee structures/demands, payments, allocations, receipts, refunds, concessions | Draft; not MariaDB-tested |
 | `007_system_infrastructure.sql` | 12 | Settings, numbering, languages/translations, file registry, notifications, audit, API tokens, webhooks, backup and cron logs | Draft; not MariaDB-tested |
-| **Total** | **95** | Initial foundation and first-release admission/fees data model | **Draft** |
+| `008_admin_academic_permissions.sql` | 0 | Institution academic setup permission catalogue and administrator grants | Draft; not MariaDB-tested |
+| `009_admission_application_permissions.sql` | 0 | Application creation, editing, assessment, and approval permissions for existing administrator roles | Draft; not MariaDB-tested |
+| **Total** | **95** | Initial foundation and first-release admission/fees data model; two permission-only migrations follow | **Draft** |
 
 ## Import procedure
 
@@ -37,6 +39,8 @@ For each migration, select the same disposable database in phpMyAdmin, open **Im
 6. `005_admission_management.sql`
 7. `006_fees_and_financial_transactions.sql`
 8. `007_system_infrastructure.sql`
+9. `008_admin_academic_permissions.sql`
+10. `009_admission_application_permissions.sql`
 
 After each import, use the phpMyAdmin **Structure** tab or `SHOW TABLES LIKE 'prefix_%'` to inspect the created tables. Use `DESCRIBE table_name` to inspect columns. Do not rely on `SHOW CREATE TABLE`.
 
