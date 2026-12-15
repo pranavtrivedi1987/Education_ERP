@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use EducationERP\Core\Auth\AuthenticationController;
+use EducationERP\Core\Admin\AdministrationController;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
