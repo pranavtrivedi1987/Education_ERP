@@ -44,16 +44,16 @@ The complete migration set (migrations 000–007; 95 tables) has now passed an a
 
 The branch `phase-1/php-foundation` adds:
 
-- Composer PSR-4 project setup and environment template
+- Native PHP class autoloader and environment configuration loader (no Composer required)
 - Configuration registry and bootstrap
 - PDO connection factory with native prepared statements
 - HTTP request/response/router foundation
-- Structured logging
+- Native PHP structured file logging
 - Hardened PHP sessions stored under private `storage/`
 - CSRF token manager and security response headers
 - Immutable tenant/campus authorization context
 - SQL migration statement parser and checksum-aware CLI migration runner
-- Initial PHPUnit tests and GitHub Actions CI workflow
+- Native PHP checks and GitHub Actions CI workflow (no PHPUnit or Composer required)
 
 The PHP foundation is a starting layer, not a completed production application. Phase 2A adds an installer preflight screen for server requirements and a read-only MariaDB connection test. It does not yet save database credentials, run migrations from the web, provision the tenant/institution/campus/admin account, or lock the installer. Those are subsequent installer steps.
 
