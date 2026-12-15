@@ -1,0 +1,153 @@
+<?php
+declare(strict_types=1);
+require dirname(__DIR__) . '/bootstrap/app.php';
+use EducationERP\Installer\InstallerPreflight;
+use EducationERP\Installer\InstallerService;
+use EducationERP\Installer\InstallerController;
+$passed = 0; $failed = 0;
+$test = static function (string $name, callable $callback) use (&$passed, &$failed): void {
+    try { $callback(); $passed++; fwrite(STDOUT, "[PASS] {$name}\n"); }
+    catch (Throwable $exception) { $failed++; fwrite(STDERR, "[FAIL] {$name}: {$exception->getMessage()}\n"); }
+};
+$assert = static function (bool $condition, string $message = 'Assertion failed'): void {
+    if (!$condition) throw new RuntimeException($message);
+};
+$test('valid database settings are normalized', static function () use ($assert): void {
+    $r = InstallerPreflight::validateDatabaseSettings(['host'=>'localhost','port'=>'3307','database'=>'school_erp_dev','username'=>'erp_user','password'=>'secret']);
+    $assert($r['errors'] === [], 'Expected valid settings.');
+    $assert($r['settings']['port'] === 3307, 'Port should be an integer.');
+});
+$test('invalid database settings are rejected', static function () use ($assert): void {
+    $r = InstallerPreflight::validateDatabaseSettings(['host'=>'localhost;DROP TABLE users','port'=>'99999','database'=>'bad-name;','username'=>'','password'=>"bad\0password"]);
+    $assert($r['errors'] !== [], 'Invalid settings should produce validation errors.');
+});
+$test('database password is never copied into validation errors', static function () use ($assert): void {
+    $password = 'do-not-leak-this';
+    $r = InstallerPreflight::validateDatabaseSettings(['host'=>'','port'=>'3306','database'=>'school_erp','username'=>'erp_user','password'=>$password]);
+    $assert(!str_contains(implode(' ', $r['errors']), $password), 'Password leaked into error output.');
+});
+$test('environment loader preserves existing process values', static function () use ($assert): void {
+    $key = 'EDUCATION_ERP_NATIVE_TEST'; putenv($key . '=existing'); $_ENV[$key] = 'existing';
+    $file = tempnam(sys_get_temp_dir(), 'erp-env-'); file_put_contents($file, $key . "=from-file\n");
+    load_environment_file($file); unlink($file);
+    $assert(env($key) === 'existing', 'Existing environment value was overwritten.');
+});
+
+
+$test('document root must resolve to the public directory', static function () use ($assert): void {
+    $root = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'erp-root-' . bin2hex(random_bytes(4));
+    $public = $root . DIRECTORY_SEPARATOR . 'public';
+    $wrong = $root . DIRECTORY_SEPARATOR . 'wrong-root';
+    mkdir($public, 0770, true);
+    mkdir($wrong, 0770, true);
+    try {
+        $assert(InstallerPreflight::isCorrectDocumentRoot($public, $public), 'Matching document root should pass.');
+        $assert(!InstallerPreflight::isCorrectDocumentRoot($public, $wrong), 'Mismatched document root must fail.');
+        $assert(!InstallerPreflight::isCorrectDocumentRoot($public, ''), 'Missing document root must fail.');
+    } finally {
+        rmdir($public);
+        rmdir($wrong);
+        rmdir($root);
+    }
+});
+$test('storage must remain outside the public directory and reject exposed symlinks', static function () use ($assert): void {
+    $root = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'erp-storage-' . bin2hex(random_bytes(4));
+    $public = $root . DIRECTORY_SEPARATOR . 'public';
+    $private = $root . DIRECTORY_SEPARATOR . 'storage';
+    mkdir($public, 0770, true);
+    mkdir($private, 0770, true);
+    try {
+        $assert(InstallerPreflight::isPrivateStorageLocation($public, $private), 'Private sibling storage should pass.');
+        $publicStorage = $public . DIRECTORY_SEPARATOR . 'uploads';
+        mkdir($publicStorage);
+        $assert(!InstallerPreflight::isPrivateStorageLocation($public, $publicStorage), 'Storage inside public must fail.');
+        if (function_exists('symlink') && @symlink($private, $public . DIRECTORY_SEPARATOR . 'storage-link')) {
+            $assert(!InstallerPreflight::isPrivateStorageLocation($public, $public . DIRECTORY_SEPARATOR . 'storage-link'), 'A symlink located inside public must fail even when its target is private.');
+            unlink($public . DIRECTORY_SEPARATOR . 'storage-link');
+        }
+        $linkedStorage = $root . DIRECTORY_SEPARATOR . 'storage-link';
+        if (function_exists('symlink') && @symlink($publicStorage, $linkedStorage)) {
+            $assert(!InstallerPreflight::isPrivateStorageLocation($public, $linkedStorage), 'A storage symlink targeting public must fail.');
+            unlink($linkedStorage);
+        }
+        rmdir($publicStorage);
+    } finally {
+        rmdir($public);
+        rmdir($private);
+        rmdir($root);
+    }
+});
+
+$validInstallerInput = static function (): array {
+    return [
+        'db_host' => '127.0.0.1', 'db_port' => '3306', 'db_database' => 'education_erp',
+        'db_username' => 'erp_user', 'db_password' => 'safe-db-password',
+        'deployment_mode' => 'standalone', 'tenant_name' => 'Example Trust', 'tenant_code' => 'TRUST01',
+        'contact_person' => 'Admin Contact', 'contact_email' => 'contact@example.org', 'contact_phone' => '9999999999',
+        'institution_name' => 'Example School', 'institution_code' => 'SCH01', 'institution_type' => 'school',
+        'campus_name' => 'Main Campus', 'campus_code' => 'MAIN', 'address_line_1' => '1 Main Road',
+        'city' => 'Morbi', 'district' => 'Morbi', 'state_region' => 'Gujarat', 'postal_code' => '363641',
+        'admin_first_name' => 'School', 'admin_last_name' => 'Administrator', 'admin_username' => 'school.admin',
+        'admin_email' => 'admin@example.org', 'admin_password' => 'strong-password-123', 'admin_password_confirm' => 'strong-password-123',
+        'academic_year_code' => '2026-27', 'academic_year_name' => '2026–2027',
+        'academic_start_date' => '2026-04-01', 'academic_end_date' => '2027-03-31',
+        'language' => 'en', 'timezone' => 'Asia/Kolkata', 'app_url' => 'https://school.example.org',
+        'product_name' => 'Example ERP', 'primary_color' => '#1D4ED8',
+        'secondary_color' => '#0F172A', 'accent_color' => '#16A34A',
+    ];
+};
+$test('installer setup accepts a complete valid configuration', static function () use ($assert, $validInstallerInput): void {
+    $result = InstallerService::validateSetupInput($validInstallerInput());
+    $assert($result['errors'] === [], 'Valid installer configuration should pass: ' . implode(' ', $result['errors']));
+    $assert($result['data']['database']['settings']['database'] === 'education_erp', 'Validated database name should be retained.');
+});
+$test('installer setup rejects mismatched administrator passwords', static function () use ($assert, $validInstallerInput): void {
+    $input = $validInstallerInput();
+    $input['admin_password_confirm'] = 'a-different-password';
+    $result = InstallerService::validateSetupInput($input);
+    $assert(in_array('Administrator password and confirmation do not match.', $result['errors'], true), 'Password mismatch must be rejected.');
+});
+$test('installer setup rejects invalid academic dates and brand colors', static function () use ($assert, $validInstallerInput): void {
+    $input = $validInstallerInput();
+    $input['academic_end_date'] = '2026-03-31';
+    $input['primary_color'] = 'blue';
+    $result = InstallerService::validateSetupInput($input);
+    $assert(count($result['errors']) >= 2, 'Invalid date range and color must both be rejected.');
+});
+$test('installer setup restricts locale and institution type to supported values', static function () use ($assert, $validInstallerInput): void {
+    $input = $validInstallerInput();
+    $input['language'] = 'fr';
+    $input['institution_type'] = 'university';
+    $input['country_code'] = 'IND';
+    $input['currency_code'] = 'INR1';
+    $result = InstallerService::validateSetupInput($input);
+    $assert(count($result['errors']) >= 2, 'Unsupported locale and institution type must be rejected.');
+});
+
+
+$test('installer setup rejects overlong names, unsafe base URLs, and array inputs', static function () use ($assert, $validInstallerInput): void {
+    $input = $validInstallerInput();
+    $input['tenant_name'] = str_repeat('X', 191);
+    $input['app_url'] = 'https://user:secret@example.org/';
+    $input['campus_name'] = ['unexpected'];
+    $result = InstallerService::validateSetupInput($input);
+    $assert(count($result['errors']) >= 3, 'Overlong fields, URL credentials, and array inputs must be rejected.');
+});
+
+
+$test('successful database connection check does not report installation complete', static function () use ($assert): void {
+    $controller = new InstallerController();
+    $method = new ReflectionMethod(InstallerController::class, 'render');
+    $response = $method->invoke($controller, [
+        'ok' => true,
+        'message' => 'Database connection verified.',
+        'server_version' => '10.11.11-MariaDB',
+    ], 200, 'connection');
+    $content = (new ReflectionProperty($response, 'content'))->getValue($response);
+    $assert(str_contains($content, 'Database connection passed'), 'Connection result should be clearly identified.');
+    $assert(str_contains($content, '<form'), 'The installer form must remain visible after a connection test.');
+    $assert(!str_contains($content, 'Education ERP is ready'), 'A connection test must not show the installation completion screen.');
+});
+
+fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
+exit($failed > 0 ? 1 : 0);

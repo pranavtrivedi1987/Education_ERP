@@ -5,6 +5,7 @@ declare(strict_types=1);
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
+use EducationERP\Installer\InstallerController;
 
 return static function (Router $router): void {
     $router->get('/', static function (Request $request): Response {
@@ -20,4 +21,9 @@ return static function (Router $router): void {
     $router->get('/health', static function (Request $request): Response {
         return Response::json(['status' => 'ok']);
     });
+
+    $installer = new InstallerController();
+    $router->get('/install', static fn (Request $request): Response => $installer->show());
+    $router->post('/install/database-check', static fn (Request $request): Response => $installer->testDatabase($request));
+    $router->post('/install/complete', static fn (Request $request): Response => $installer->complete($request));
 };

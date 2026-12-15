@@ -237,6 +237,7 @@ CREATE TABLE stu_student_custom_fields (
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (custom_field_id),
     UNIQUE KEY uq_stu_custom_fields_key (tenant_id, institution_id, field_key),
+    UNIQUE KEY uq_stu_custom_fields_scope (tenant_id, institution_id, custom_field_id),
     CONSTRAINT ck_stu_custom_fields_flags CHECK (is_required IN (0,1) AND is_active IN (0,1)),
     CONSTRAINT fk_stu_custom_fields_institution FOREIGN KEY (tenant_id, institution_id)
         REFERENCES org_institutions (tenant_id, institution_id)

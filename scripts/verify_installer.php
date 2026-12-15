@@ -1,0 +1,166 @@
+<?php
+
+declare(strict_types=1);
+
+use EducationERP\Installer\InstallerService;
+
+require dirname(__DIR__) . '/bootstrap/app.php';
+
+$databaseName = 'education_erp_installer_ci';
+$existingDatabaseName = 'education_erp_installer_existing_ci';
+$databaseUser = (string) (getenv('CI_DB_USERNAME') ?: 'education_erp_ci');
+$databasePassword = (string) (getenv('CI_DB_PASSWORD') ?: '');
+$rootPassword = (string) (getenv('CI_DB_ROOT_PASSWORD') ?: '');
+$envPath = dirname(__DIR__) . '/.env';
+$lockPath = dirname(__DIR__) . '/storage/installed.lock';
+$root = null;
+$createdEnv = false;
+$createdLock = false;
+
+try {
+    if (is_file($envPath) || is_file($lockPath)) {
+        throw new RuntimeException('Installer integration test requires a clean checkout without .env or installed.lock.');
+    }
+
+    $root = new PDO(
+        'mysql:host=127.0.0.1;port=3306;charset=utf8mb4',
+        'root',
+        $rootPassword,
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+    );
+    $root->exec("CREATE DATABASE IF NOT EXISTS `{$databaseName}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    $root->exec("GRANT ALL PRIVILEGES ON `{$databaseName}`.* TO '{$databaseUser}'@'%'");
+
+    $input = [
+        'db_host' => '127.0.0.1',
+        'db_port' => '3306',
+        'db_database' => $databaseName,
+        'db_username' => $databaseUser,
+        'db_password' => $databasePassword,
+        'deployment_mode' => 'standalone',
+        'tenant_name' => 'CI Example Trust',
+        'tenant_code' => 'CITRUST01',
+        'contact_person' => 'CI Contact',
+        'contact_email' => 'contact@example.org',
+        'contact_phone' => '9999999999',
+        'institution_name' => 'CI Example School',
+        'institution_code' => 'CISCH01',
+        'institution_type' => 'school',
+        'campus_name' => 'Main Campus',
+        'campus_code' => 'MAIN',
+        'address_line_1' => '1 CI Road',
+        'city' => 'Morbi',
+        'district' => 'Morbi',
+        'state_region' => 'Gujarat',
+        'postal_code' => '363641',
+        'admin_first_name' => 'CI',
+        'admin_last_name' => 'Administrator',
+        'admin_username' => 'ci.admin',
+        'admin_email' => 'admin@example.org',
+        'admin_password' => 'ci-installer-password-123',
+        'admin_password_confirm' => 'ci-installer-password-123',
+        'academic_year_code' => '2026-27',
+        'academic_year_name' => '2026–2027',
+        'academic_start_date' => '2026-04-01',
+        'academic_end_date' => '2027-03-31',
+        'language' => 'gu',
+        'timezone' => 'Asia/Kolkata',
+        'app_url' => 'https://ci.example.org',
+        'product_name' => 'CI Education ERP',
+        'primary_color' => '#1D4ED8',
+        'secondary_color' => '#0F172A',
+        'accent_color' => '#16A34A',
+    ];
+
+    $result = (new InstallerService())->install($input);
+    if (($result['ok'] ?? false) !== true) {
+        throw new RuntimeException('Installer service failed: ' . (string) ($result['message'] ?? 'Unknown failure.'));
+    }
+    $createdEnv = is_file($envPath);
+    $createdLock = is_file($lockPath);
+
+    if (!$createdEnv || !$createdLock) {
+        throw new RuntimeException('Installer did not create both private completion files.');
+    }
+    if ((fileperms($envPath) & 0777) !== 0600 || (fileperms($lockPath) & 0777) !== 0600) {
+        throw new RuntimeException('Installer files do not have private 0600 permissions.');
+    }
+
+    $pdo = new PDO(
+        sprintf('mysql:host=127.0.0.1;port=3306;dbname=%s;charset=utf8mb4', $databaseName),
+        $databaseUser,
+        $databasePassword,
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
+    );
+
+    $assertCount = static function (PDO $pdo, string $sql, int $expected, string $label): void {
+        $actual = (int) $pdo->query($sql)->fetchColumn();
+        if ($actual !== $expected) {
+            throw new RuntimeException(sprintf('%s expected %d but found %d.', $label, $expected, $actual));
+        }
+    };
+
+    $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 95, 'Migrated table count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 8, 'Migration registry count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM platform_tenants', 1, 'Tenant count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM org_institutions', 1, 'Institution count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM org_campuses WHERE is_main_campus = 1', 1, 'Main campus count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM auth_users WHERE status = \'active\'', 1, 'Administrator count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM auth_roles', 2, 'Initial administrator role count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM acad_academic_years WHERE is_current = 1', 1, 'Current academic year count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM org_institution_branding', 1, 'Institution branding count');
+    $assertCount($pdo, "SELECT COUNT(*) FROM org_institutions WHERE currency_code = 'INR'", 1, 'Institution currency count');
+    $assertCount($pdo, "SELECT COUNT(*) FROM org_campuses WHERE country_code = 'IN'", 1, 'Campus country count');
+    $assertCount($pdo, "SELECT COUNT(*) FROM org_institution_profiles WHERE country_code = 'IN'", 1, 'Institution profile country count');
+    $assertCount($pdo, "SELECT COUNT(*) FROM sys_settings WHERE setting_key IN ('deployment.mode','app.locale','app.timezone')", 3, 'Initial system settings count');
+
+    $admin = $pdo->query("SELECT password_hash FROM auth_users WHERE username = 'ci.admin'")->fetchColumn();
+    if (!is_string($admin) || !password_verify('ci-installer-password-123', $admin)) {
+        throw new RuntimeException('Administrator password was not securely hashed.');
+    }
+
+    $retry = (new InstallerService())->install($input);
+    if (($retry['ok'] ?? true) !== false) {
+        throw new RuntimeException('A second installation attempt was not blocked by the installation lock.');
+    }
+
+    @unlink($envPath);
+    @unlink($lockPath);
+    $createdEnv = false;
+    $createdLock = false;
+
+    $root->exec("CREATE DATABASE IF NOT EXISTS `{$existingDatabaseName}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    $root->exec("GRANT ALL PRIVILEGES ON `{$existingDatabaseName}`.* TO '{$databaseUser}'@'%'");
+    $existingPdo = new PDO(
+        sprintf('mysql:host=127.0.0.1;port=3306;dbname=%s;charset=utf8mb4', $existingDatabaseName),
+        $databaseUser,
+        $databasePassword,
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+    );
+    $existingPdo->exec('CREATE TABLE sentinel_data (id INT NOT NULL PRIMARY KEY, value_text VARCHAR(50) NOT NULL)');
+    $existingPdo->exec("INSERT INTO sentinel_data (id, value_text) VALUES (1, 'keep-this-row')");
+
+    $existingInput = $input;
+    $existingInput['db_database'] = $existingDatabaseName;
+    $existingResult = (new InstallerService())->install($existingInput);
+    if (($existingResult['ok'] ?? true) !== false) {
+        throw new RuntimeException('Installer did not refuse a non-empty database.');
+    }
+    $sentinelCount = (int) $existingPdo->query('SELECT COUNT(*) FROM sentinel_data')->fetchColumn();
+    if ($sentinelCount !== 1 || is_file($envPath) || is_file($lockPath)) {
+        throw new RuntimeException('The non-empty database rejection modified existing data or created installation files.');
+    }
+
+    fwrite(STDOUT, "Installer integration verification passed: fresh install, provisioning, private files, lock, repeat-install block, and non-empty database protection.\n");
+} finally {
+    if ($createdEnv && is_file($envPath)) {
+        unlink($envPath);
+    }
+    if ($createdLock && is_file($lockPath)) {
+        unlink($lockPath);
+    }
+    if ($root instanceof PDO) {
+        $root->exec("DROP DATABASE IF EXISTS `{$databaseName}`");
+        $root->exec("DROP DATABASE IF EXISTS `{$existingDatabaseName}`");
+    }
+}
