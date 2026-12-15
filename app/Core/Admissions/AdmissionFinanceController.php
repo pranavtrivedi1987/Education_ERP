@@ -158,7 +158,7 @@ final class AdmissionFinanceController
                 $body .= '<form method="post" action="/admissions/finance/payment">' . $this->hidden($context) . '<input type="hidden" name="fee_demand_id" value="' . (int) $demand['fee_demand_id'] . '">'
                     . '<div class="grid"><label>Payment method<select name="payment_method_id" required><option value="">Select method</option>';
                 foreach ($methods as $method) $body .= '<option value="' . (int) $method['payment_method_id'] . '">' . $this->e($method['method_name'] . ((int) $method['requires_reference'] === 1 ? ' (reference required)' : '')) . '</option>';
-                $body .= '</select></label><label>Amount<input name="amount" type="number" min="0.01" max="' . $this->e($this->money($outstanding)) . '" step="0.01" required></label><label>Transaction / cheque reference<input name="external_transaction_reference" maxlength="190"></label><label>Payer name<input name="payer_name" maxlength="190"></label><label>Payer phone<input name="payer_phone" maxlength="40"></label><label>Notes<input name="notes" maxlength="1000"></label></div><p>Record only funds actually received. Online gateway payments are not enabled in this milestone.</p><button>Record payment and issue receipt</button></form>';
+                $body .= '</select></label><label>Amount<input name="amount" type="number" min="0.01" max="' . $this->e($this->money($outstanding)) . '" step="0.01" required></label><label>Transaction / cash voucher reference (required)<input name="external_transaction_reference" maxlength="190" required></label><label>Payer name<input name="payer_name" maxlength="190"></label><label>Payer phone<input name="payer_phone" maxlength="40"></label><label>Notes<input name="notes" maxlength="1000"></label></div><p>Record only funds actually received. Online gateway payments are not enabled in this milestone.</p><button>Record payment and issue receipt</button></form>';
             }
         }
         if ($demands === []) $body .= '<p>No fee demand has been issued for this application.</p>';
@@ -573,9 +573,11 @@ final class AdmissionFinanceController
         $q->execute([$tenant, $institution]);
         if ((int) $q->fetchColumn() > 0) return;
         $insert = $this->db->prepare('INSERT IGNORE INTO fin_payment_methods (tenant_id,institution_id,method_code,method_name,requires_reference,is_active) VALUES (?,?,?,?,?,1)');
-        foreach ([['CASH','Cash',0],['BANK','Bank transfer',1],['CHEQUE','Cheque',1],['CARD','Card terminal',1],['UPI','UPI',1]] as [$code,$name,$reference]) {
+        foreach ([['CASH','Cash',1],['BANK','Bank transfer',1],['CHEQUE','Cheque',1],['CARD','Card terminal',1],['UPI','UPI',1]] as [$code,$name,$reference]) {
             $insert->execute([$tenant, $institution, $code, $name, $reference]);
         }
+        $requiredReference = $this->db->prepare('UPDATE fin_payment_methods SET requires_reference=1 WHERE tenant_id=? AND institution_id=? AND is_active=1');
+        $requiredReference->execute([$tenant, $institution]);
     }
 
     private function audit(Request $request, int $tenant, int $institution, int $userId, string $event, string $entity, int $entityId, array $after): void
