@@ -67,7 +67,7 @@ final class InstallerController
             'deployment_mode', 'tenant_name', 'tenant_code', 'contact_person',
             'contact_email', 'contact_phone', 'institution_name', 'institution_code',
             'institution_type', 'campus_name', 'campus_code', 'address_line_1',
-            'city', 'district', 'state_region', 'postal_code', 'admin_first_name',
+            'city', 'district', 'state_region', 'postal_code', 'country_code', 'currency_code', 'admin_first_name',
             'admin_last_name', 'admin_username', 'admin_email', 'admin_password',
             'admin_password_confirm', 'academic_year_code', 'academic_year_name',
             'academic_start_date', 'academic_end_date', 'language', 'timezone',
@@ -145,6 +145,8 @@ final class InstallerController
             . $this->input('district', 'District', '', 'text')
             . $this->input('state_region', 'State', 'Gujarat', 'text')
             . $this->input('postal_code', 'Postal code', '', 'text')
+            . $this->input('country_code', 'Country code (ISO 3166-1 alpha-2)', 'IN', 'text', true)
+            . $this->input('currency_code', 'Currency code (ISO 4217)', 'INR', 'text', true)
             . '</fieldset>'
             . '<fieldset><legend>4. Initial administrator</legend>'
             . $this->input('admin_first_name', 'First name', '', 'text', true)
