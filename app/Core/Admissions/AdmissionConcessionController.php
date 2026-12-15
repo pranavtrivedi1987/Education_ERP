@@ -29,7 +29,7 @@ final class AdmissionConcessionController
 
         $demands = $this->rows(
             'SELECT d.fee_demand_id,d.demand_number,d.currency_code,d.gross_amount,d.concession_amount,d.net_amount,d.status,'
-            . '(SELECT COUNT(*) FROM fin_concession_requests cr WHERE cr.tenant_id=d.tenant_id AND cr.institution_id=d.institution_id AND cr.fee_demand_id=d.fee_demand_id AND cr.status=\\'requested\\') AS pending_concession_count,'
+            . '(SELECT COUNT(*) FROM fin_concession_requests cr WHERE cr.tenant_id=d.tenant_id AND cr.institution_id=d.institution_id AND cr.fee_demand_id=d.fee_demand_id AND cr.status=\'requested\') AS pending_concession_count,'
             . '(SELECT COALESCE(SUM(pa.allocated_amount),0.00) FROM fin_payment_allocations pa INNER JOIN fin_payments p ON p.tenant_id=pa.tenant_id AND p.institution_id=pa.institution_id AND p.payment_id=pa.payment_id WHERE pa.tenant_id=d.tenant_id AND pa.institution_id=d.institution_id AND pa.fee_demand_id=d.fee_demand_id AND p.status=\'posted\') AS paid_amount '
             . 'FROM fin_fee_demands d WHERE d.tenant_id=? AND d.institution_id=? ORDER BY d.created_at DESC LIMIT 300',
             [$tenant, $institution]
