@@ -6,6 +6,7 @@ use EducationERP\Core\Auth\AuthenticationController;
 use EducationERP\Core\Admin\AdministrationController;
 use EducationERP\Core\Admin\AcademicStructureController;
 use EducationERP\Core\Admissions\InquiryController;
+use EducationERP\Core\Admissions\ApplicationController;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
@@ -46,6 +47,15 @@ return static function (Router $router): void {
     $router->post('/admissions/inquiries/status', static fn (Request $request): Response => $inquiries()->updateStatus($request));
     $router->post('/admissions/inquiries/note', static fn (Request $request): Response => $inquiries()->addNote($request));
     $router->post('/admissions/inquiries/followup', static fn (Request $request): Response => $inquiries()->addFollowup($request));
+
+    $applications = static fn (): ApplicationController => new ApplicationController(Connection::connect());
+    $router->get('/admissions/applications', static fn (Request $request): Response => $applications()->index($request));
+    $router->post('/admissions/applications/create', static fn (Request $request): Response => $applications()->create($request));
+    $router->get('/admissions/applications/view', static fn (Request $request): Response => $applications()->view($request));
+    $router->post('/admissions/applications/status', static fn (Request $request): Response => $applications()->updateStatus($request));
+    $router->post('/admissions/applications/eligibility', static fn (Request $request): Response => $applications()->eligibility($request));
+    $router->post('/admissions/applications/assessment', static fn (Request $request): Response => $applications()->assessment($request));
+    $router->post('/admissions/applications/decision', static fn (Request $request): Response => $applications()->decision($request));
 
     $installer = new InstallerController();
     $router->get('/install', static fn (Request $request): Response => $installer->show());
