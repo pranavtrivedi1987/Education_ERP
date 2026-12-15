@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Tests\\Unit;
+namespace EducationERP\Tests\Unit;
 
-use EducationERP\\Installer\\InstallerPreflight;
-use PHPUnit\\Framework\\TestCase;
+use EducationERP\Installer\InstallerPreflight;
+use PHPUnit\Framework\TestCase;
 
 final class InstallerPreflightTest extends TestCase
 {
