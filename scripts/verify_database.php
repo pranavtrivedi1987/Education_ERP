@@ -26,7 +26,7 @@ $tableCount = (int) $pdo->query(
 assertSameValue(95, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(12, $migrationCount, 'All twelve numbered migrations must be recorded.');
+assertSameValue(13, $migrationCount, 'All thirteen numbered migrations must be recorded.');
 
 $languageCodes = $pdo->query('SELECT language_code FROM sys_languages ORDER BY language_code')->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['en', 'gu', 'hi'], $languageCodes, 'The initial language catalogue is incomplete.');
@@ -60,6 +60,24 @@ $documentPermissionCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.document.view','admission.document.upload','admission.document.verify','admission.document.download')"
 )->fetchColumn();
 assertSameValue(4, $documentPermissionCount, 'The admission document permission catalogue is incomplete.');
+
+
+$refundPermissions = $pdo->query(
+    "SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'admission.refund.%' ORDER BY permission_key"
+)->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(
+    ['admission.refund.approve', 'admission.refund.process', 'admission.refund.request', 'admission.refund.view'],
+    $refundPermissions,
+    'The admission refund permission catalogue is incomplete.'
+);
+$refundApprovalColumn = (int) $pdo->query(
+    "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'fin_refunds' AND column_name IN ('approved_by_user_id','decision_notes','updated_at')"
+)->fetchColumn();
+assertSameValue(3, $refundApprovalColumn, 'Refund approval metadata columns are incomplete.');
+$refundHistoryTable = (int) $pdo->query(
+    "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'fin_refund_history'"
+)->fetchColumn();
+assertSameValue(1, $refundHistoryTable, 'The append-only refund history table is missing.');
 
 $pdo->beginTransaction();
 
