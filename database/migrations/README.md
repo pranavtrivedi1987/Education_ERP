@@ -1,107 +1,107 @@
 # Database migrations
 
-## Requirements
+## Requirements and safety
 
-- MariaDB 10.11 or newer.
-- InnoDB support.
-- A fresh disposable development database for initial testing.
-- A database account allowed to create tables, indexes, constraints, and insert seed rows.
+- MariaDB 10.11+ with InnoDB.
+- A fresh, disposable development database using `utf8mb4` / `utf8mb4_unicode_ci`.
+- A database user allowed to create tables, indexes, constraints, and seed rows.
+- Import migrations in numeric order. They are drafts and have not yet been executed against MariaDB.
+- Do not run migrations from a normal public web request.
+- Do not import these draft migrations into production. Production migration execution requires explicit deployment authorization and a verified backup.
 
-## Current migration sequence
+MariaDB DDL statements cause implicit commits; the migrations are not wrapped in a transaction. If an import fails partway through, inspect the tables already created before retrying. Do not blindly rerun CREATE TABLE statements against a partially migrated database.
 
-| File | Purpose | Status |
-|---|---|---|
-| `001_create_platform_organization_auth.sql` | Tenant, institution, campus, users, roles, permissions, memberships, and role assignments | Draft; not yet executed against MariaDB |\n| `002_platform_tenant_settings_and_auth_security.sql` | SaaS plans, modules, subscriptions, licenses, tenant domains, institution profiles/settings/branding, sessions, login attempts, and password resets | Draft; depends on migration 001; not yet executed against MariaDB |\n| `003_academic_foundation.sql` | Academic years/terms, education levels, departments, programs, classes, mediums, streams, subjects, sections, and academic offerings | Draft; depends on migrations 001 and 002; not yet executed against MariaDB |\n| `004_student_identity_and_enrollment.sql` | Central student identities, profiles, addresses, guardians, documents, enrollment, enrollment/status history, and custom fields | Draft; depends on migrations 001–003; not yet executed against MariaDB |\n| `005_admission_management.sql` | Configurable inquiry-to-enrollment workflow, contacts, prospective students, assignments, follow-ups, applications, documents, checks, assessments, approvals, waiting list, and enrollment links | Draft; depends on migrations 001–004; not yet executed against MariaDB |\n| `006_fees_and_financial_transactions.sql` | Fee categories/structures/demands, payment methods, payments, allocations, receipts, refunds, concessions, and approvals | Draft; depends on migrations 001–005; not yet executed against MariaDB |\n| `007_system_infrastructure.sql` | Tenant settings, number sequences, languages/translations, file registry, notifications, audit logs, API tokens, webhook events, migration registry, backup and cron logs | Draft; depends on migrations 001–006; not yet executed against MariaDB |
+## Migration sequence
 
-## Importing migration 001 in a development database
+| File | Tables | Purpose | Status |
+|---|---:|---|---|
+| `001_create_platform_organization_auth.sql` | 11 | Tenant, institution, campus, users, roles, permissions, memberships, campus access, role assignments | Draft; not MariaDB-tested |
+| `002_platform_tenant_settings_and_auth_security.sql` | 13 | SaaS domains/plans/modules/subscriptions/licenses, branding/settings, sessions, login attempts, password resets | Draft; not MariaDB-tested |
+| `003_academic_foundation.sql` | 13 | Academic years/terms, levels, departments, programs, classes, mediums, streams, subjects, sections, offerings | Draft; not MariaDB-tested |
+| `004_student_identity_and_enrollment.sql` | 11 | Student identity, profiles, addresses, guardians, documents, enrollments/history, custom fields | Draft; not MariaDB-tested |
+| `005_admission_management.sql` | 22 | Inquiry-to-enrollment workflow, contacts, prospective students, assignments, applications, documents, checks, assessments, approvals, waiting list | Draft; not MariaDB-tested |
+| `006_fees_and_financial_transactions.sql` | 12 | Fee structures/demands, payments, allocations, receipts, refunds, concessions | Draft; not MariaDB-tested |
+| `007_system_infrastructure.sql` | 13 | Settings, numbering, languages/translations, file registry, notifications, audit, API tokens, webhooks, migration/backup/cron logs | Draft; not MariaDB-tested |
+| **Total** | **95** | Initial foundation and first-release admission/fees data model | **Draft** |
 
-1. Create a new empty database using `utf8mb4` and `utf8mb4_unicode_ci`.
-2. Select that database in phpMyAdmin.
-3. Open the **Import** tab.
-4. Select `001_create_platform_organization_auth.sql`.
-5. Start the import and inspect any error output.
-6. Open the **Structure** tab and confirm all 11 tables exist.
-7. Use phpMyAdmin **Structure** or `DESCRIBE table_name` to inspect columns.
+## Import procedure
 
-Do not import this draft into a production database.
+For each migration, select the same disposable database in phpMyAdmin, open **Import**, select the SQL file, and execute it. Import in this order:
 
-## Important notes
+1. `001_create_platform_organization_auth.sql`
+2. `002_platform_tenant_settings_and_auth_security.sql`
+3. `003_academic_foundation.sql`
+4. `004_student_identity_and_enrollment.sql`
+5. `005_admission_management.sql`
+6. `006_fees_and_financial_transactions.sql`
+7. `007_system_infrastructure.sql`
 
-- The migration uses foreign keys with RESTRICT deletion behavior to protect records.
-- Permission seed rows are idempotent by `permission_key`.
-- The migration is not wrapped in a transaction because MariaDB DDL statements cause implicit commits.
-- If a partial import fails, inspect the tables already created before retrying. Do not blindly rerun CREATE TABLE statements against a partially migrated database.
-- Record the exact MariaDB version and actual import/test results before marking this migration verified.
-- Do not run migrations automatically during a public web request.
-- Production migration execution requires a separate explicit deployment instruction and a verified backup.
+After each import, use the phpMyAdmin **Structure** tab or `SHOW TABLES LIKE 'prefix_%'` to inspect the created tables. Use `DESCRIBE table_name` to inspect columns. Do not rely on `SHOW CREATE TABLE`.
 
-## Importing migration 002
+## Migration-specific checks
 
-1. Confirm migration 001 completed successfully in the same disposable development database.
-2. Select that database in phpMyAdmin.
-3. Import `002_platform_tenant_settings_and_auth_security.sql`.
-4. Confirm the new tables exist using **Structure** or `SHOW TABLES LIKE 'platform_%'`, `SHOW TABLES LIKE 'org_%'`, and `SHOW TABLES LIKE 'auth_%'`.
-5. Inspect representative tables with `DESCRIBE platform_subscriptions`, `DESCRIBE org_institution_branding`, and `DESCRIBE auth_user_sessions`.
-6. Verify module seed rows with `SELECT module_key, module_name FROM platform_modules ORDER BY module_key;`.
+### 001 — Tenant, organization, and authorization
 
-Migration 002 is also a draft until executed and verified on MariaDB 10.11+. It does not provision a real customer subscription or activate modules for a tenant. Application services must calculate effective entitlements from the tenant's plan, subscription, license, and explicit tenant-module overrides.
+- Confirm 11 tables exist.
+- Inspect `platform_tenants`, `org_institutions`, `org_campuses`, `auth_users`, `auth_roles`, and `auth_user_institutions`.
+- Verify permission seed rows.
+- Test cross-tenant role and campus assignment rejection.
+- Test one main campus per institution and one primary institution membership per user.
 
-## Importing migration 003
+### 002 — SaaS, branding, and authentication security
 
-1. Confirm migrations 001 and 002 completed successfully in the same disposable development database.
-2. Import `003_academic_foundation.sql`.
-3. Confirm the 13 `acad_` tables exist using phpMyAdmin **Structure** or `SHOW TABLES LIKE 'acad_%'`.
-4. Inspect key tables with `DESCRIBE acad_academic_years`, `DESCRIBE acad_programs`, `DESCRIBE acad_classes`, and `DESCRIBE acad_academic_offerings`.
-5. Verify tenant/institution ownership by attempting cross-institution foreign-key assignments in a disposable test database.
-6. Verify the offering CHECK constraint rejects rows with both or neither `program_id` and `class_id`.
+- Confirm 13 tables exist.
+- Inspect `platform_subscriptions`, `platform_licenses`, `org_institution_branding`, and `auth_user_sessions`.
+- Verify module catalogue seed rows.
+- Test tenant-safe license/subscription references and institution-safe settings/branding references.
+- Verify session and password-reset values are token hashes. Verify license expiry never deletes tenant data.
 
-Academic values such as Nursery, LKG, UKG, Standards 1–12, English/Gujarati/Hindi mediums, Science/Commerce/Arts streams, programs, semesters, batches, and divisions are configuration data, not hardcoded schema values.
+### 003 — Academic foundation
 
-## Importing migration 004
+- Confirm 13 `acad_` tables exist.
+- Inspect `acad_academic_years`, `acad_programs`, `acad_classes`, and `acad_academic_offerings`.
+- Test cross-institution foreign-key rejection.
+- Test that an offering has exactly one target: a class or a program.
+- Configure Nursery, LKG, UKG, Standards 1–12, college programs, mediums, streams, subjects, semesters, batches, and divisions as institution data.
 
-1. Confirm migrations 001, 002, and 003 completed successfully in the same disposable development database.
-2. Import `004_student_identity_and_enrollment.sql`.
-3. Confirm 11 `stu_` tables exist using phpMyAdmin **Structure** or `SHOW TABLES LIKE 'stu_%'`.
-4. Inspect `stu_students`, `stu_student_guardians`, `stu_student_enrollments`, and `stu_student_custom_field_values` with `DESCRIBE`.
-5. Test that student/guardian links cannot cross tenant boundaries.
-6. Test that an active student cannot receive a second active enrollment in the same institution and academic year.
-7. Test that custom field values cannot reference a field definition from another institution.
+### 004 — Student identity and enrollment
 
-Student identity remains tenant-wide, while enrollments and custom fields are institution-scoped. Admission application history will be stored separately in the admission module.
+- Confirm 11 `stu_` tables exist.
+- Inspect `stu_students`, `stu_student_guardians`, `stu_student_enrollments`, and `stu_student_custom_field_values`.
+- Test cross-tenant guardian links and cross-institution offering references.
+- Test that a student cannot have two active enrollments in the same institution and academic year.
+- Confirm historical enrollments across different institutions in one tenant remain possible.
 
-## Importing migration 005
+### 005 — Admission management
 
-1. Confirm migrations 001 through 004 completed successfully in the same disposable development database.
-2. Import `005_admission_management.sql`.
-3. Confirm the admission tables exist using phpMyAdmin **Structure** or `SHOW TABLES LIKE 'adm_%'`.
-4. Inspect `adm_inquiries`, `adm_inquiry_students`, `adm_applications`, `adm_approvals`, and `adm_enrollment_links` with `DESCRIBE`.
-5. Provision institution-specific inquiry sources, workflow stages, business statuses, and document types through the installer or an authorized institution administrator. The schema intentionally does not hardcode tenant-specific rows.
-6. Test cross-institution references, current counsellor uniqueness, application uniqueness by academic year, and application-to-student/enrollment identity matching.
-7. Verify that stage transitions and business-status transitions are recorded separately in `adm_inquiry_status_history`.
+- Confirm 22 `adm_` tables exist.
+- Inspect `adm_inquiries`, `adm_inquiry_students`, `adm_applications`, `adm_approvals`, and `adm_enrollment_links`.
+- Configure inquiry sources, workflow stages, business statuses, and document types per institution.
+- Seed the requested business statuses: New, Contact Pending, Contacted, Interested, Follow-up Required, Visit Scheduled, Visit Completed, Application Pending, Application Submitted, Under Review, Approved, Fee Pending, Confirmed, Enrolled, Not Interested, Lost, and On Hold.
+- Test multiple prospective students/contacts per inquiry, one current counsellor, independent stage/status history, reapplication in a later academic year, and application-to-student-to-enrollment identity consistency.
 
-The first institution setup should seed configurable default business statuses matching the requested lifecycle (New, Contact Pending, Contacted, Interested, Follow-up Required, Visit Scheduled, Visit Completed, Application Pending, Application Submitted, Under Review, Approved, Fee Pending, Confirmed, Enrolled, Not Interested, Lost, and On Hold). Workflow stages remain separately configurable.
+### 006 — Fees and financial transactions
 
-## Importing migration 006
+- Confirm 12 `fin_` tables exist.
+- Inspect `fin_fee_demands`, `fin_payments`, `fin_payment_allocations`, `fin_receipts`, and `fin_refunds`.
+- Configure fee categories and payment methods per institution.
+- Test that each demand targets exactly one application or enrollment.
+- Application integration tests must verify payment allocation totals, gateway idempotency, receipt issuance, refund ceilings, and concession approval within transactions. Payment gateway connectivity is not included in this SQL migration.
 
-1. Confirm migrations 001 through 005 completed successfully in the same disposable development database.
-2. Import `006_fees_and_financial_transactions.sql`.
-3. Confirm all 12 `fin_` tables exist using phpMyAdmin **Structure** or `SHOW TABLES LIKE 'fin_%'`.
-4. Inspect `fin_fee_demands`, `fin_payments`, `fin_payment_allocations`, `fin_receipts`, and `fin_refunds` with `DESCRIBE`.
-5. Seed institution-specific fee categories and payment methods through the installer or authorized finance administrator.
-6. Test that fee demands target exactly one application or enrollment.
-7. Test that payments and demands cannot be allocated across institutions.
-8. In application integration tests, verify payment allocation totals, duplicate gateway transaction handling, receipt issuance, refund limits, and concession approval are atomic transactions.
+### 007 — System infrastructure
 
-The database stores financial transaction records but does not connect to a payment gateway yet. Gateway integrations, idempotency handling, reconciliation, and accounting ledger posting are separate application/service milestones.
+- Confirm 13 `sys_` tables exist.
+- Inspect `sys_number_sequences`, `sys_translations`, `sys_file_registry`, `sys_audit_logs`, and `sys_api_tokens`.
+- Verify language seeds for English (`en`), Gujarati (`gu`), and Hindi (`hi`).
+- Test tenant-scoped API tokens, notification templates, and file metadata.
+- Verify documents, backups, generated files, application source, and environment files are outside the public web root.
 
-## Importing migration 007
+## Service-layer responsibilities
 
-1. Confirm migrations 001 through 006 completed successfully in the same disposable development database.
-2. Import `007_system_infrastructure.sql`.
-3. Confirm the 13 `sys_` tables exist using phpMyAdmin **Structure** or `SHOW TABLES LIKE 'sys_%'`.
-4. Inspect `sys_number_sequences`, `sys_translations`, `sys_file_registry`, `sys_audit_logs`, and `sys_api_tokens` with `DESCRIBE`.
-5. Confirm language seeds for English (`en`), Gujarati (`gu`), and Hindi (`hi`).
-6. Test tenant-scoped API tokens, notification templates, and file metadata.
-7. Verify the storage backend keeps documents, backups, and generated files outside the public web root.
+Database constraints do not replace application security and transaction logic. The application must enforce tenant/institution authorization, active membership and campus access, role and module entitlements, atomic numbering, session rotation, login rate limiting, CSRF/XSS protections, private file access, append-only audit logging, payment allocation/refund integrity, webhook idempotency, and backup restoration.
 
-Number allocation must use row-level locking/atomic updates. Audit logs must be append-only. Token values must be shown only once and stored as hashes. File upload validation, malware scanning, private storage access, and encryption are application/service responsibilities.
+Sensitive settings and webhook payloads must be encrypted where appropriate. Token values are generated securely, displayed only when issued, and stored only as hashes. File type, size, content, and malware scanning must be validated before files become available.
+
+## Verification status
+
+No migration in this sequence has been executed on MariaDB 10.11+. Static text checks are not proof of SQL syntax or runtime compatibility. Record the exact MariaDB server version, import output, table/constraint checks, and negative test results before calling any migration verified.
