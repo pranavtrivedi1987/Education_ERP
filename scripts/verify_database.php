@@ -26,7 +26,7 @@ $tableCount = (int) $pdo->query(
 assertSameValue(99, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(15, $migrationCount, 'All fifteen numbered migrations must be recorded.');
+assertSameValue(16, $migrationCount, 'All sixteen numbered migrations must be recorded.');
 
 $languageCodes = $pdo->query('SELECT language_code FROM sys_languages ORDER BY language_code')->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['en', 'gu', 'hi'], $languageCodes, 'The initial language catalogue is incomplete.');
@@ -61,6 +61,15 @@ $studentLinkForeignKey = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'adm_inquiry_students' AND CONSTRAINT_NAME = 'fk_adm_inquiry_students_student' AND COLUMN_NAME = 'student_id' AND REFERENCED_TABLE_NAME = 'stu_students'"
 )->fetchColumn();
 assertSameValue(1, $studentLinkForeignKey, 'Prospective student identity linkage must be tenant constrained.');
+
+$studentPermissions = $pdo->query(
+    "SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'student.records.%' ORDER BY permission_key"
+)->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(
+    ['student.records.edit', 'student.records.status', 'student.records.view'],
+    $studentPermissions,
+    'The student records permission catalogue is incomplete.'
+);
 
 $documentPermissionCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.document.view','admission.document.upload','admission.document.verify','admission.document.download')"

@@ -13,6 +13,7 @@ use EducationERP\Core\Admissions\AdmissionRefundController;
 use EducationERP\Core\Admissions\AdmissionConcessionController;
 use EducationERP\Core\Admissions\AdmissionInstallmentController;
 use EducationERP\Core\Admissions\AdmissionFinanceReportController;
+use EducationERP\Core\Students\StudentController;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
@@ -99,6 +100,12 @@ return static function (Router $router): void {
     $router->post('/admissions/documents/upload', static fn (Request $request): Response => $documents()->upload($request));
     $router->post('/admissions/documents/verify', static fn (Request $request): Response => $documents()->verify($request));
     $router->get('/admissions/documents/download', static fn (Request $request): Response => $documents()->download($request));
+
+    $students = static fn (): StudentController => new StudentController(Connection::connect());
+    $router->get('/students', static fn (Request $request): Response => $students()->index($request));
+    $router->get('/students/view', static fn (Request $request): Response => $students()->view($request));
+    $router->post('/students/profile', static fn (Request $request): Response => $students()->updateProfile($request));
+    $router->post('/students/status', static fn (Request $request): Response => $students()->updateStatus($request));
 
     $installer = new InstallerController();
     $router->get('/install', static fn (Request $request): Response => $installer->show());
