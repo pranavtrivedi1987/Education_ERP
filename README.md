@@ -100,4 +100,4 @@ The CLI migration runner is `php bin/migrate.php migrate`. It is intended for ex
 
 ## Licensing
 
-This repository is marked `UNLICENSED` until a commercial distribution and customer licensing policy is finalized. Do not assume the code is open source.
+Composer metadata marks this project as proprietary. Commercial distribution, customer licensing, and redistribution terms still require a formal license agreement; do not assume the code is open source.
