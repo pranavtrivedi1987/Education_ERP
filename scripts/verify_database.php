@@ -31,6 +31,15 @@ assertSameValue(10, $migrationCount, 'All ten numbered migrations must be record
 $languageCodes = $pdo->query('SELECT language_code FROM sys_languages ORDER BY language_code')->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['en', 'gu', 'hi'], $languageCodes, 'The initial language catalogue is incomplete.');
 
+$applicationPermissions = $pdo->query(
+    "SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'admission.application.%' ORDER BY permission_key"
+)->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(
+    ['admission.application.approve', 'admission.application.assess', 'admission.application.create', 'admission.application.edit', 'admission.application.view'],
+    $applicationPermissions,
+    'The admission application permission catalogue is incomplete.'
+);
+
 $pdo->beginTransaction();
 
 try {
