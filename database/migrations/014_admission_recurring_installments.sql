@@ -5,6 +5,9 @@
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET time_zone = '+00:00';
 
+ALTER TABLE fin_fee_structure_items
+    ADD UNIQUE KEY uq_fin_fee_structure_items_scope (tenant_id,institution_id,fee_structure_item_id);
+
 CREATE TABLE fin_fee_installment_schedule (
     installment_schedule_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     tenant_id BIGINT UNSIGNED NOT NULL,
@@ -24,8 +27,8 @@ CREATE TABLE fin_fee_installment_schedule (
     CONSTRAINT fk_fin_installment_enrollment FOREIGN KEY (tenant_id,institution_id,enrollment_id)
         REFERENCES stu_student_enrollments (tenant_id,institution_id,enrollment_id)
         ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT fk_fin_installment_item FOREIGN KEY (fee_structure_item_id)
-        REFERENCES fin_fee_structure_items (fee_structure_item_id)
+    CONSTRAINT fk_fin_installment_item FOREIGN KEY (tenant_id,institution_id,fee_structure_item_id)
+        REFERENCES fin_fee_structure_items (tenant_id,institution_id,fee_structure_item_id)
         ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT fk_fin_installment_demand FOREIGN KEY (tenant_id,institution_id,fee_demand_id)
         REFERENCES fin_fee_demands (tenant_id,institution_id,fee_demand_id)
