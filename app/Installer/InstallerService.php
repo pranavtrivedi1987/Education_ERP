@@ -20,6 +20,12 @@ final class InstallerService
      */
     public static function validateSetupInput(array $input): array
     {
+        foreach ($input as $key => $value) {
+            if (!is_scalar($value) && $value !== null) {
+                $input[$key] = '';
+            }
+        }
+
         $data = [
             'database' => InstallerPreflight::validateDatabaseSettings([
                 'host' => $input['db_host'] ?? '',
