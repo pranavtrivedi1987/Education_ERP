@@ -37,7 +37,7 @@ The authenticated tenant context must come from the server-side session/token an
 | `004_student_identity_and_enrollment.sql` | 11 | Central student identity, profiles, addresses, guardians, documents, enrollment and status history, custom fields |
 | `005_admission_management.sql` | 22 | Inquiry-to-enrollment workflow, contacts, prospective students, assignments, follow-ups, applications, documents, checks, assessments, approvals, waiting list |
 | `006_fees_and_financial_transactions.sql` | 12 | Fee categories/structures/demands, payments, allocations, receipts, refunds, concessions |
-| `007_system_infrastructure.sql` | 12 | Settings, numbering, languages/translations, file registry, notifications, audit, API tokens, webhooks, migrations, backups, cron |
+| `007_system_infrastructure.sql` | 12 | Settings, numbering, languages/translations, file registry, notifications, audit, API tokens, webhooks, backups, cron |
 | **Total** | **95** | Initial database foundation plus first-release admission and fee schema |
 
 The SQL migration files are the executable source of truth for exact columns, types, nullability, indexes, unique keys, generated columns, checks, and foreign keys.
