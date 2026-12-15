@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(98, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(99, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(14, $migrationCount, 'All fourteen numbered migrations must be recorded.');
+assertSameValue(15, $migrationCount, 'All fifteen numbered migrations must be recorded.');
 
 $languageCodes = $pdo->query('SELECT language_code FROM sys_languages ORDER BY language_code')->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['en', 'gu', 'hi'], $languageCodes, 'The initial language catalogue is incomplete.');
@@ -43,10 +43,16 @@ $financePermissions = $pdo->query(
     "SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'admission.finance.%' OR permission_key = 'admission.enrollment.create' ORDER BY permission_key"
 )->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(
-    ['admission.enrollment.create', 'admission.finance.collect', 'admission.finance.configure', 'admission.finance.demand', 'admission.finance.view'],
+    ['admission.enrollment.create', 'admission.finance.collect', 'admission.finance.configure', 'admission.finance.demand', 'admission.finance.installments', 'admission.finance.view'],
     $financePermissions,
     'The admission finance and enrollment permission catalogue is incomplete.'
 );
+$installmentTable = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='fin_fee_installment_schedule'")->fetchColumn();
+assertSameValue(1, $installmentTable, 'The recurring installment ledger is missing.');
+$installmentUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='fin_fee_installment_schedule' AND index_name='uq_fin_installment_period' AND non_unique=0")->fetchColumn();
+assertSameValue(1, $installmentUnique, 'Recurring installment periods must be unique per enrollment and fee item.');
+$installmentItemForeignKey = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='fin_fee_installment_schedule' AND CONSTRAINT_NAME='fk_fin_installment_item' AND COLUMN_NAME IN ('tenant_id','institution_id','fee_structure_item_id')")->fetchColumn();
+assertSameValue(3, $installmentItemForeignKey, 'Installment fee item references must enforce tenant and institution scope.');
 $studentLinkColumn = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'adm_inquiry_students' AND column_name = 'student_id'"
 )->fetchColumn();

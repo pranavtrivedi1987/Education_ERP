@@ -11,6 +11,7 @@ use EducationERP\Core\Admissions\AdmissionDocumentController;
 use EducationERP\Core\Admissions\AdmissionFinanceController;
 use EducationERP\Core\Admissions\AdmissionRefundController;
 use EducationERP\Core\Admissions\AdmissionConcessionController;
+use EducationERP\Core\Admissions\AdmissionInstallmentController;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
@@ -83,6 +84,10 @@ return static function (Router $router): void {
     $router->post('/admissions/finance/payment', static fn (Request $request): Response => $finance()->recordPayment($request));
     $router->get('/admissions/finance/receipt', static fn (Request $request): Response => $finance()->receipt($request));
     $router->post('/admissions/enrollment/confirm', static fn (Request $request): Response => $finance()->confirmEnrollment($request));
+
+    $installments = static fn (): AdmissionInstallmentController => new AdmissionInstallmentController(Connection::connect());
+    $router->get('/admissions/finance/installments', static fn (Request $request): Response => $installments()->index($request));
+    $router->post('/admissions/finance/installments/generate', static fn (Request $request): Response => $installments()->generate($request));
 
     $documents = static fn (): AdmissionDocumentController => new AdmissionDocumentController(Connection::connect());
     $router->get('/admissions/documents', static fn (Request $request): Response => $documents()->index($request));

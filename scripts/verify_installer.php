@@ -100,11 +100,13 @@ try {
         }
     };
 
-    $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 98, 'Migrated table count');
-    $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 14, 'Migration registry count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 99, 'Migrated table count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 15, 'Migration registry count');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.application.create','admission.application.edit','admission.application.assess')", 3, 'Admission application permissions');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.document.view','admission.document.upload','admission.document.verify','admission.document.download')", 4, 'Admission document permissions');
-    $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.finance.view','admission.finance.configure','admission.finance.demand','admission.finance.collect','admission.enrollment.create')", 5, 'Admission finance and enrollment permissions');
+    $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.finance.view','admission.finance.configure','admission.finance.demand','admission.finance.collect','admission.enrollment.create','admission.finance.installments')", 6, 'Admission finance and enrollment permissions');
+    $assertCount($pdo, "SELECT COUNT(*) FROM fin_fee_installment_schedule", 0, 'Fresh installer installment ledger');
+    $assertCount($pdo, "SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key='admission.finance.installments' AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL", 1, 'Installment generation administrator grant');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.concession.view','admission.concession.request','admission.concession.approve')", 3, 'Admission concession permissions');
     $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('fin_concession_requests','fin_concession_history')", 2, 'Admission concession tables');
     $assertCount($pdo, "SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key IN ('admission.finance.view','admission.finance.configure','admission.finance.demand','admission.finance.collect','admission.enrollment.create') AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL", 5, 'Admission finance administrator grants');
@@ -159,7 +161,7 @@ try {
         throw new RuntimeException('The non-empty database rejection modified existing data or created installation files.');
     }
 
-    fwrite(STDOUT, "Installer integration verification passed: fresh install, provisioning, private files, lock, repeat-install block, and non-empty database protection.\n");
+    fwrite(STDOUT, "Installer integration verification passed: fresh install, 99 tables, 15 migrations, installment permission, provisioning, private files, lock, repeat-install block, and non-empty database protection.\n");
 } finally {
     if ($createdEnv && is_file($envPath)) {
         unlink($envPath);
