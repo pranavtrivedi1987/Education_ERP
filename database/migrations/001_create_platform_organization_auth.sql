@@ -89,7 +89,7 @@ CREATE TABLE org_campuses (
     is_main_campus TINYINT(1) NOT NULL DEFAULT 0,
     main_campus_institution_id BIGINT UNSIGNED
         GENERATED ALWAYS AS (
-            CASE WHEN is_main_campus = 1 THEN institution_id ELSE NULL END
+            CASE WHEN is_main_campus = 1 AND deleted_at IS NULL THEN institution_id ELSE NULL END
         ) PERSISTENT,
     status ENUM('active','inactive') NOT NULL DEFAULT 'active',
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
