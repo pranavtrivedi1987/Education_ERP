@@ -69,7 +69,7 @@ final class AcademicStructureController
             . $this->select('stream_id', $streams, 'Stream (optional)', true)
             . '<label>Offering code<input name="code" maxlength="80" required></label><label>Offering name<input name="name" maxlength="160" required></label>'
             . '<label>Batch name<input name="batch_name" maxlength="100"></label><label>Capacity<input name="capacity" type="number" min="1" max="4294967295"></label>'
-            . '</div><button>Create offering</button></form>' . $this->offeringList($tenant, $institution, $context) . '</section>';
+            . '</div><button>Create offering</button></form>' . $this->offeringList($tenant, $institution, $context, $this->allows($user, $context, 'academic.setup.manage')) . '</section>';
 
         $html .= '<section><h2>Subjects taught in an offering</h2><form method="post" action="/academics/structure/create">' . $this->hidden($context)
             . '<input type="hidden" name="kind" value="offering_subject"><div class="grid">' . $yearSelect
@@ -240,13 +240,13 @@ final class AcademicStructureController
         return $html.'</ul>';
     }
 
-    private function offeringList(int $tenant,int $institution,TenantContext $context): string
+    private function offeringList(int $tenant,int $institution,TenantContext $context,bool $canManage): string
     {
         $q=$this->db->prepare('SELECT o.offering_id,o.offering_code,o.offering_name,o.batch_name,o.status,y.year_name,COALESCE(p.program_name,c.class_name) AS target_name,t.term_name FROM acad_academic_offerings o INNER JOIN acad_academic_years y ON y.tenant_id=o.tenant_id AND y.institution_id=o.institution_id AND y.academic_year_id=o.academic_year_id LEFT JOIN acad_programs p ON p.tenant_id=o.tenant_id AND p.institution_id=o.institution_id AND p.program_id=o.program_id LEFT JOIN acad_classes c ON c.tenant_id=o.tenant_id AND c.institution_id=o.institution_id AND c.class_id=o.class_id LEFT JOIN acad_academic_terms t ON t.tenant_id=o.tenant_id AND t.institution_id=o.institution_id AND t.academic_year_id=o.academic_year_id AND t.term_id=o.term_id WHERE o.tenant_id=? AND o.institution_id=? ORDER BY y.start_date DESC,o.offering_name');
         $q->execute([$tenant,$institution]); $html='<table><thead><tr><th>Offering</th><th>Year</th><th>Class / program</th><th>Term</th><th>Batch</th><th>Status</th><th>Action</th></tr></thead><tbody>';
         foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
             $html.='<tr><td>'.$this->e($r['offering_name']).' ('.$this->e($r['offering_code']).')</td><td>'.$this->e($r['year_name']).'</td><td>'.$this->e((string)$r['target_name']).'</td><td>'.$this->e((string)($r['term_name']??'—')).'</td><td>'.$this->e((string)($r['batch_name']??'—')).'</td><td>'.$this->e($r['status']).'</td><td>';
-            if(in_array($r['status'],['planned','active','closed'],true)) {
+            if($canManage && in_array($r['status'],['planned','active','closed'],true)) {
                 $next=$r['status']==='active'?'closed':'active';
                 $label=$next==='active'?'Activate':'Close';
                 $html.='<form method="post" action="/academics/structure/create">'.$this->hidden($context).'<input type="hidden" name="kind" value="offering_status"><input type="hidden" name="offering_id" value="'.(int)$r['offering_id'].'"><input type="hidden" name="status" value="'.$next.'"><button>'.$label.'</button></form>';
