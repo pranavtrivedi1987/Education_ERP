@@ -100,7 +100,12 @@ final class MigrationRunner
                 }
             } catch (Throwable $exception) {
                 throw new RuntimeException(
-                    sprintf('Migration "%s" failed. Inspect the database for partially created objects before retrying.', $name),
+                    sprintf(
+                        'Migration "%s" failed (%s): %s. Inspect the database for partially created objects before retrying.',
+                        $name,
+                        (string) $exception->getCode(),
+                        $exception->getMessage()
+                    ),
                     previous: $exception
                 );
             }
