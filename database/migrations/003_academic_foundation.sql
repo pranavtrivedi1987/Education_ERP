@@ -238,7 +238,7 @@ CREATE TABLE acad_program_subjects (
     institution_id BIGINT UNSIGNED NOT NULL,
     program_id BIGINT UNSIGNED NOT NULL,
     subject_id BIGINT UNSIGNED NOT NULL,
-    term_sequence_no SMALLINT UNSIGNED NULL,
+    term_sequence_no SMALLINT UNSIGNED NOT NULL DEFAULT 0,
     is_mandatory TINYINT(1) NOT NULL DEFAULT 1,
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (program_subject_id),
