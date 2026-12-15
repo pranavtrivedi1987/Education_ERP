@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Admissions;
+namespace EducationERP\Core\Admissions;
 
-use EducationERP\\Core\\Auth\\AuthenticationGuard;
-use EducationERP\\Core\\Auth\\AuthorizationException;
-use EducationERP\\Core\\Auth\\AuthorizationService;
-use EducationERP\\Core\\Http\\Request;
-use EducationERP\\Core\\Http\\Response;
-use EducationERP\\Core\\MultiTenancy\\TenantContext;
-use EducationERP\\Core\\MultiTenancy\\TenantContextResolver;
-use EducationERP\\Core\\Security\\CsrfTokenManager;
+use EducationERP\Core\Auth\AuthenticationGuard;
+use EducationERP\Core\Auth\AuthorizationException;
+use EducationERP\Core\Auth\AuthorizationService;
+use EducationERP\Core\Http\Request;
+use EducationERP\Core\Http\Response;
+use EducationERP\Core\MultiTenancy\TenantContext;
+use EducationERP\Core\MultiTenancy\TenantContextResolver;
+use EducationERP\Core\Security\CsrfTokenManager;
 use PDO;
 use Throwable;
 
@@ -100,23 +100,23 @@ final class AdmissionConcessionController
             $institution = (int) $context->institutionId;
             $demandId = $this->positiveInt($request, 'fee_demand_id');
             $type = $this->input($request, 'calculation_type');
-            if (!in_array($type, ['fixed','percentage'], true)) throw new \\InvalidArgumentException('Choose a valid concession type.');
+            if (!in_array($type, ['fixed','percentage'], true)) throw new \InvalidArgumentException('Choose a valid concession type.');
             $value = $this->decimalInput($request, 'requested_value');
             $reason = $this->required($request, 'reason', 2000);
-            if ($type === 'percentage' && (float) $value > 100) throw new \\InvalidArgumentException('A concession percentage cannot exceed 100.');
+            if ($type === 'percentage' && (float) $value > 100) throw new \InvalidArgumentException('A concession percentage cannot exceed 100.');
             $this->db->beginTransaction();
             $q = $this->db->prepare('SELECT gross_amount,concession_amount,status FROM fin_fee_demands WHERE tenant_id=? AND institution_id=? AND fee_demand_id=? FOR UPDATE');
             $q->execute([$tenant, $institution, $demandId]);
             $demand = $q->fetch(PDO::FETCH_ASSOC);
-            if (!$demand || !in_array($demand['status'], ['issued','overdue'], true)) throw new \\InvalidArgumentException('Only open admission demands can receive concession requests.');
-            if ($this->hasPostedPayments($tenant, $institution, $demandId)) throw new \\InvalidArgumentException('A demand with posted payments cannot be changed by a concession.');
+            if (!$demand || !in_array($demand['status'], ['issued','overdue'], true)) throw new \InvalidArgumentException('Only open admission demands can receive concession requests.');
+            if ($this->hasPostedPayments($tenant, $institution, $demandId)) throw new \InvalidArgumentException('A demand with posted payments cannot be changed by a concession.');
             $q = $this->db->prepare('SELECT COUNT(*) FROM fin_concession_requests WHERE tenant_id=? AND institution_id=? AND fee_demand_id=? AND status=\'requested\'');
             $q->execute([$tenant, $institution, $demandId]);
-            if ((int) $q->fetchColumn() > 0) throw new \\InvalidArgumentException('A concession request is already awaiting a decision for this demand.');
+            if ((int) $q->fetchColumn() > 0) throw new \InvalidArgumentException('A concession request is already awaiting a decision for this demand.');
             $base = $this->cents((string) $demand['gross_amount']);
             $current = $this->cents((string) $demand['concession_amount']);
             $requested = $type === 'percentage' ? (int) round($base * (float) $value / 100) : $this->cents($value);
-            if ($requested < 1 || $current + $requested > $base) throw new \\InvalidArgumentException('The requested concession must be positive and cannot exceed the remaining gross amount.');
+            if ($requested < 1 || $current + $requested > $base) throw new \InvalidArgumentException('The requested concession must be positive and cannot exceed the remaining gross amount.');
             $q = $this->db->prepare('INSERT INTO fin_concession_requests (tenant_id,institution_id,fee_demand_id,request_number,calculation_type,requested_value,reason,status,requested_by_user_id) VALUES (?,?,?,?,?,?,?,\'requested\',?)');
             $q->execute([$tenant, $institution, $demandId, 'TMP-' . bin2hex(random_bytes(12)), $type, $value, $reason, $actor['id']]);
             $id = (int) $this->db->lastInsertId();
@@ -135,27 +135,27 @@ final class AdmissionConcessionController
             $institution = (int) $context->institutionId;
             $id = $this->positiveInt($request, 'concession_request_id');
             $decision = $this->input($request, 'decision');
-            if (!in_array($decision, ['approved','rejected'], true)) throw new \\InvalidArgumentException('Choose approve or reject.');
+            if (!in_array($decision, ['approved','rejected'], true)) throw new \InvalidArgumentException('Choose approve or reject.');
             $notes = $this->optional($request, 'decision_notes', 2000);
             $this->db->beginTransaction();
             $q = $this->db->prepare('SELECT c.*,d.fee_demand_id FROM fin_concession_requests c INNER JOIN fin_fee_demands d ON d.tenant_id=c.tenant_id AND d.institution_id=c.institution_id AND d.fee_demand_id=c.fee_demand_id WHERE c.tenant_id=? AND c.institution_id=? AND c.concession_request_id=? FOR UPDATE');
             $q->execute([$tenant, $institution, $id]);
             $item = $q->fetch(PDO::FETCH_ASSOC);
-            if (!$item || $item['status'] !== 'requested') throw new \\InvalidArgumentException('Only pending concession requests can receive a decision.');
+            if (!$item || $item['status'] !== 'requested') throw new \InvalidArgumentException('Only pending concession requests can receive a decision.');
             $approved = null;
             if ($decision === 'approved') {
                 $q = $this->db->prepare('SELECT gross_amount,concession_amount,status FROM fin_fee_demands WHERE tenant_id=? AND institution_id=? AND fee_demand_id=? FOR UPDATE');
                 $q->execute([$tenant, $institution, (int) $item['fee_demand_id']]);
                 $demand = $q->fetch(PDO::FETCH_ASSOC);
                 if (!$demand || !in_array($demand['status'], ['issued','overdue'], true) || $this->hasPostedPayments($tenant, $institution, (int) $item['fee_demand_id'])) {
-                    throw new \\InvalidArgumentException('The demand is no longer eligible for concession approval.');
+                    throw new \InvalidArgumentException('The demand is no longer eligible for concession approval.');
                 }
                 $gross = $this->cents((string) $demand['gross_amount']);
                 $current = $this->cents((string) $demand['concession_amount']);
                 $approved = $item['calculation_type'] === 'percentage'
                     ? (int) round($gross * (float) $item['requested_value'] / 100)
                     : $this->cents((string) $item['requested_value']);
-                if ($approved < 1 || $current + $approved > $gross) throw new \\InvalidArgumentException('The approved concession exceeds the remaining gross amount.');
+                if ($approved < 1 || $current + $approved > $gross) throw new \InvalidArgumentException('The approved concession exceeds the remaining gross amount.');
                 $newConcession = $current + $approved;
                 $newNet = $gross - $newConcession;
                 $q = $this->db->prepare('UPDATE fin_fee_demands SET concession_amount=?,net_amount=? WHERE tenant_id=? AND institution_id=? AND fee_demand_id=?');
@@ -163,7 +163,7 @@ final class AdmissionConcessionController
             }
             $q = $this->db->prepare('UPDATE fin_concession_requests SET status=?,approved_amount=?,decided_by_user_id=?,decision_notes=?,decided_at=UTC_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND concession_request_id=? AND status=\'requested\'');
             $q->execute([$decision, $approved === null ? null : $this->money($approved), $actor['id'], $notes, $tenant, $institution, $id]);
-            if ($q->rowCount() !== 1) throw new \\InvalidArgumentException('This concession request was already decided.');
+            if ($q->rowCount() !== 1) throw new \InvalidArgumentException('This concession request was already decided.');
             $this->history($tenant, $institution, $id, $actor['id'], $decision, 'requested', $decision, $notes, $approved === null ? null : $this->money($approved));
             $this->db->commit();
         });
@@ -215,7 +215,7 @@ final class AdmissionConcessionController
         [$user, $context] = $scope;
         try {
             $action(['tenant' => $user->tenantId, 'id' => $user->userId], $context);
-        } catch (\\InvalidArgumentException $exception) {
+        } catch (\InvalidArgumentException $exception) {
             if ($this->db->inTransaction()) $this->db->rollBack();
             return $this->error($context, $exception->getMessage(), 422);
         } catch (Throwable $exception) {
@@ -248,7 +248,7 @@ final class AdmissionConcessionController
     private function positiveInt(Request $request, string $key): int
     {
         $value = $request->input($key, '');
-        return is_scalar($value) && ctype_digit((string) $value) && (int) $value > 0 ? (int) $value : throw new \\InvalidArgumentException('Select a valid record.');
+        return is_scalar($value) && ctype_digit((string) $value) && (int) $value > 0 ? (int) $value : throw new \InvalidArgumentException('Select a valid record.');
     }
 
     private function queryId(Request $request, string $key): int
@@ -266,30 +266,30 @@ final class AdmissionConcessionController
     private function required(Request $request, string $key, int $max): string
     {
         $value = trim($this->input($request, $key));
-        if ($value === '' || mb_strlen($value) > $max) throw new \\InvalidArgumentException('Complete all required fields within the allowed length.');
+        if ($value === '' || mb_strlen($value) > $max) throw new \InvalidArgumentException('Complete all required fields within the allowed length.');
         return $value;
     }
 
     private function optional(Request $request, string $key, int $max): ?string
     {
         $value = trim($this->input($request, $key));
-        if (mb_strlen($value) > $max) throw new \\InvalidArgumentException('A field exceeds its allowed length.');
+        if (mb_strlen($value) > $max) throw new \InvalidArgumentException('A field exceeds its allowed length.');
         return $value === '' ? null : $value;
     }
 
     private function decimalInput(Request $request, string $key): string
     {
         $value = trim($this->input($request, $key));
-        if (!preg_match('/^\\d{1,11}(?:\\.\\d{1,2})?$/', $value)) throw new \\InvalidArgumentException('Enter a positive amount or percentage with up to two decimal places.');
-        preg_match('/^(\\d{1,11})(?:\\.(\\d{1,2}))?$/', $value, $parts);
+        if (!preg_match('/^\d{1,11}(?:\.\d{1,2})?$/', $value)) throw new \InvalidArgumentException('Enter a positive amount or percentage with up to two decimal places.');
+        preg_match('/^(\d{1,11})(?:\.(\d{1,2}))?$/', $value, $parts);
         $normalized = $parts[1] . '.' . str_pad($parts[2] ?? '', 2, '0');
-        if ($this->cents($normalized) < 1) throw new \\InvalidArgumentException('The concession value must be greater than zero.');
+        if ($this->cents($normalized) < 1) throw new \InvalidArgumentException('The concession value must be greater than zero.');
         return $normalized;
     }
 
     private function cents(string $value): int
     {
-        if (!preg_match('/^(\\d{1,11})(?:\\.(\\d{1,2}))?$/', $value, $matches)) throw new \\InvalidArgumentException('A stored financial amount is invalid.');
+        if (!preg_match('/^(\d{1,11})(?:\.(\d{1,2}))?$/', $value, $matches)) throw new \InvalidArgumentException('A stored financial amount is invalid.');
         return ((int) $matches[1]) * 100 + (int) str_pad($matches[2] ?? '', 2, '0');
     }
 
