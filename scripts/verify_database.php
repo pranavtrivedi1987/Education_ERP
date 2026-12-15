@@ -39,6 +39,10 @@ assertSameValue(
     $applicationPermissions,
     'The admission application permission catalogue is incomplete.'
 );
+$documentPermissionCount = (int) $pdo->query(
+    "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.document.view','admission.document.upload','admission.document.verify','admission.document.download')"
+)->fetchColumn();
+assertSameValue(4, $documentPermissionCount, 'The admission document permission catalogue is incomplete.');
 
 $pdo->beginTransaction();
 
