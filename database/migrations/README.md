@@ -11,7 +11,7 @@
 
 | File | Purpose | Status |
 |---|---|---|
-| `001_create_platform_organization_auth.sql` | Tenant, institution, campus, users, roles, permissions, memberships, and role assignments | Draft; not yet executed against MariaDB |
+| `001_create_platform_organization_auth.sql` | Tenant, institution, campus, users, roles, permissions, memberships, and role assignments | Draft; not yet executed against MariaDB |\n| `002_platform_tenant_settings_and_auth_security.sql` | SaaS plans, modules, subscriptions, licenses, tenant domains, institution profiles/settings/branding, sessions, login attempts, and password resets | Draft; depends on migration 001; not yet executed against MariaDB |
 
 ## Importing migration 001 in a development database
 
@@ -34,3 +34,14 @@ Do not import this draft into a production database.
 - Record the exact MariaDB version and actual import/test results before marking this migration verified.
 - Do not run migrations automatically during a public web request.
 - Production migration execution requires a separate explicit deployment instruction and a verified backup.
+
+## Importing migration 002
+
+1. Confirm migration 001 completed successfully in the same disposable development database.
+2. Select that database in phpMyAdmin.
+3. Import `002_platform_tenant_settings_and_auth_security.sql`.
+4. Confirm the new tables exist using **Structure** or `SHOW TABLES LIKE 'platform_%'`, `SHOW TABLES LIKE 'org_%'`, and `SHOW TABLES LIKE 'auth_%'`.
+5. Inspect representative tables with `DESCRIBE platform_subscriptions`, `DESCRIBE org_institution_branding`, and `DESCRIBE auth_user_sessions`.
+6. Verify module seed rows with `SELECT module_key, module_name FROM platform_modules ORDER BY module_key;`.
+
+Migration 002 is also a draft until executed and verified on MariaDB 10.11+. It does not provision a real customer subscription or activate modules for a tenant. Application services must calculate effective entitlements from the tenant's plan, subscription, license, and explicit tenant-module overrides.
