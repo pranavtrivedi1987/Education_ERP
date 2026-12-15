@@ -121,5 +121,15 @@ $test('installer setup restricts locale and institution type to supported values
     $assert(count($result['errors']) >= 2, 'Unsupported locale and institution type must be rejected.');
 });
 
+
+$test('installer setup rejects overlong names, unsafe base URLs, and array inputs', static function () use ($assert, $validInstallerInput): void {
+    $input = $validInstallerInput();
+    $input['tenant_name'] = str_repeat('X', 191);
+    $input['app_url'] = 'https://user:secret@example.org/';
+    $input['campus_name'] = ['unexpected'];
+    $result = InstallerService::validateSetupInput($input);
+    $assert(count($result['errors']) >= 3, 'Overlong fields, URL credentials, and array inputs must be rejected.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
