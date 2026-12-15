@@ -66,7 +66,7 @@ The PHP foundation is a starting layer, not a completed production application. 
 
 ## Local development
 
-Requirements: PHP 8.3+, Composer, MariaDB 10.11+, and the PHP extensions listed in `composer.json`.
+Requirements: PHP 8.3+, MariaDB 10.11+, and the PHP extensions listed in the CI workflow. **Composer is not required or used.**
 
 1. Clone the repository and check out the development branch.
 2. Copy `.env.example` to `.env`.
@@ -100,4 +100,4 @@ The CLI migration runner is `php bin/migrate.php migrate`. It is intended for ex
 
 ## Licensing
 
-Composer metadata marks this project as proprietary. Commercial distribution, customer licensing, and redistribution terms still require a formal license agreement; do not assume the code is open source.
+This project is proprietary. Commercial distribution, customer licensing, and redistribution terms still require a formal license agreement; do not assume the code is open source.
