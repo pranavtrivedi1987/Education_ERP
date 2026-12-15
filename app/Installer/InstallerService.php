@@ -50,6 +50,8 @@ final class InstallerService
             'district' => trim((string) ($input['district'] ?? '')),
             'state_region' => trim((string) ($input['state_region'] ?? '')),
             'postal_code' => trim((string) ($input['postal_code'] ?? '')),
+            'country_code' => strtoupper(trim((string) ($input['country_code'] ?? 'IN'))),
+            'currency_code' => strtoupper(trim((string) ($input['currency_code'] ?? 'INR'))),
             'admin_first_name' => trim((string) ($input['admin_first_name'] ?? '')),
             'admin_last_name' => trim((string) ($input['admin_last_name'] ?? '')),
             'admin_username' => trim((string) ($input['admin_username'] ?? '')),
@@ -97,6 +99,12 @@ final class InstallerService
             if (!preg_match('/^[A-Z0-9][A-Z0-9_-]{1,39}$/', $data[$field])) {
                 $errors[] = ucfirst(str_replace('_', ' ', $field)) . ' must contain 2–40 letters, numbers, hyphens, or underscores.';
             }
+        }
+        if (!preg_match('/^[A-Z]{2}$/', $data['country_code'])) {
+            $errors[] = 'Country code must be a two-letter ISO code.';
+        }
+        if (!preg_match('/^[A-Z]{3}$/', $data['currency_code'])) {
+            $errors[] = 'Currency code must be a three-letter ISO 4217 code.';
         }
         if (!in_array($data['institution_type'], ['school', 'college', 'other'], true)) {
             $errors[] = 'Choose school, college, or other as the institution type.';
@@ -295,7 +303,7 @@ final class InstallerService
 
         $statement = $pdo->prepare(
             'INSERT INTO org_institutions (tenant_id, institution_code, institution_name, institution_type, email, phone, timezone, currency_code, default_language, status) '
-            . 'VALUES (:tenant, :code, :name, :type, :email, :phone, :timezone, \'INR\', :language, \'active\')'
+            . 'VALUES (:tenant, :code, :name, :type, :email, :phone, :timezone, :currency, :language, \'active\')
         );
         $statement->execute([
             'tenant' => $tenantId,
@@ -305,13 +313,14 @@ final class InstallerService
             'email' => $data['contact_email'] !== '' ? $data['contact_email'] : null,
             'phone' => $data['contact_phone'] !== '' ? $data['contact_phone'] : null,
             'timezone' => $data['timezone'],
+            'currency' => $data['currency_code'],
             'language' => $data['language'],
         ]);
         $institutionId = (int) $pdo->lastInsertId();
 
         $statement = $pdo->prepare(
             'INSERT INTO org_campuses (tenant_id, institution_id, campus_code, campus_name, address_line_1, city, district, state_region, postal_code, country_code, is_main_campus, status) '
-            . 'VALUES (:tenant, :institution, :code, :name, :address, :city, :district, :state, :postal, \'IN\', 1, \'active\')'
+            . 'VALUES (:tenant, :institution, :code, :name, :address, :city, :district, :state, :postal, :country, 1, \'active\')
         );
         $statement->execute([
             'tenant' => $tenantId,
@@ -323,6 +332,7 @@ final class InstallerService
             'district' => $data['district'] !== '' ? $data['district'] : null,
             'state' => $data['state_region'] !== '' ? $data['state_region'] : null,
             'postal' => $data['postal_code'] !== '' ? $data['postal_code'] : null,
+            'country' => $data['country_code'],
         ]);
         $campusId = (int) $pdo->lastInsertId();
 
@@ -338,6 +348,7 @@ final class InstallerService
             'district' => $data['district'] !== '' ? $data['district'] : null,
             'state' => $data['state_region'] !== '' ? $data['state_region'] : null,
             'postal' => $data['postal_code'] !== '' ? $data['postal_code'] : null,
+            'country' => $data['country_code'],
             'phone' => $data['contact_phone'] !== '' ? $data['contact_phone'] : null,
             'email' => $data['contact_email'] !== '' ? $data['contact_email'] : null,
         ]);
