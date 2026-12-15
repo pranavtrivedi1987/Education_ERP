@@ -15,26 +15,26 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 
 | File | Tables | Purpose | Status |
 |---|---:|---|---|
-| `001_create_platform_organization_auth.sql` | 11 | Tenant, institution, campus, users, roles, permissions, memberships, campus access, role assignments | Draft; not MariaDB-tested |
+| `000_create_migration_registry.sql` | 1 | Database-wide migration registry bootstrap | Draft; not MariaDB-tested |\n| `001_create_platform_organization_auth.sql` | 11 | Tenant, institution, campus, users, roles, permissions, memberships, campus access, role assignments | Draft; not MariaDB-tested |
 | `002_platform_tenant_settings_and_auth_security.sql` | 13 | SaaS domains/plans/modules/subscriptions/licenses, branding/settings, sessions, login attempts, password resets | Draft; not MariaDB-tested |
 | `003_academic_foundation.sql` | 13 | Academic years/terms, levels, departments, programs, classes, mediums, streams, subjects, sections, offerings | Draft; not MariaDB-tested |
 | `004_student_identity_and_enrollment.sql` | 11 | Student identity, profiles, addresses, guardians, documents, enrollments/history, custom fields | Draft; not MariaDB-tested |
 | `005_admission_management.sql` | 22 | Inquiry-to-enrollment workflow, contacts, prospective students, assignments, applications, documents, checks, assessments, approvals, waiting list | Draft; not MariaDB-tested |
 | `006_fees_and_financial_transactions.sql` | 12 | Fee structures/demands, payments, allocations, receipts, refunds, concessions | Draft; not MariaDB-tested |
-| `007_system_infrastructure.sql` | 13 | Settings, numbering, languages/translations, file registry, notifications, audit, API tokens, webhooks, migration/backup/cron logs | Draft; not MariaDB-tested |
+| `007_system_infrastructure.sql` | 12 | Settings, numbering, languages/translations, file registry, notifications, audit, API tokens, webhooks, backup and cron logs | Draft; not MariaDB-tested |
 | **Total** | **95** | Initial foundation and first-release admission/fees data model | **Draft** |
 
 ## Import procedure
 
 For each migration, select the same disposable database in phpMyAdmin, open **Import**, select the SQL file, and execute it. Import in this order:
 
-1. `001_create_platform_organization_auth.sql`
-2. `002_platform_tenant_settings_and_auth_security.sql`
-3. `003_academic_foundation.sql`
-4. `004_student_identity_and_enrollment.sql`
-5. `005_admission_management.sql`
-6. `006_fees_and_financial_transactions.sql`
-7. `007_system_infrastructure.sql`
+1. `000_create_migration_registry.sql`\n2. `001_create_platform_organization_auth.sql`
+3. `002_platform_tenant_settings_and_auth_security.sql`
+4. `003_academic_foundation.sql`
+5. `004_student_identity_and_enrollment.sql`
+6. `005_admission_management.sql`
+7. `006_fees_and_financial_transactions.sql`
+8. `007_system_infrastructure.sql`
 
 After each import, use the phpMyAdmin **Structure** tab or `SHOW TABLES LIKE 'prefix_%'` to inspect the created tables. Use `DESCRIBE table_name` to inspect columns. Do not rely on `SHOW CREATE TABLE`.
 
