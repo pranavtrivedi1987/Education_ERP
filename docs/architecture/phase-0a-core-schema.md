@@ -30,13 +30,14 @@ The authenticated tenant context must come from the server-side session/token an
 
 | Migration | Tables | Purpose |
 |---|---:|---|
-| `000_create_migration_registry.sql` | 1 | Database-wide migration registry bootstrap |\n| `001_create_platform_organization_auth.sql` | 11 | Tenants, institutions, campuses, users, roles, permissions, memberships, campus access, role assignments |
+| `000_create_migration_registry.sql` | 1 | Database-wide migration registry bootstrap |
+| `001_create_platform_organization_auth.sql` | 11 | Tenants, institutions, campuses, users, roles, permissions, memberships, campus access, role assignments |
 | `002_platform_tenant_settings_and_auth_security.sql` | 13 | Domains, plans, modules, subscriptions, licenses, tenant entitlements, institution profiles/settings/branding, sessions, login attempts, password resets |
 | `003_academic_foundation.sql` | 13 | Academic years/terms, levels, departments, programs, classes, mediums, streams, subjects, sections, offerings |
 | `004_student_identity_and_enrollment.sql` | 11 | Central student identity, profiles, addresses, guardians, documents, enrollment and status history, custom fields |
 | `005_admission_management.sql` | 22 | Inquiry-to-enrollment workflow, contacts, prospective students, assignments, follow-ups, applications, documents, checks, assessments, approvals, waiting list |
 | `006_fees_and_financial_transactions.sql` | 12 | Fee categories/structures/demands, payments, allocations, receipts, refunds, concessions |
-| `007_system_infrastructure.sql` | 13 | Settings, numbering, languages/translations, file registry, notifications, audit, API tokens, webhooks, migrations, backups, cron |
+| `007_system_infrastructure.sql` | 12 | Settings, numbering, languages/translations, file registry, notifications, audit, API tokens, webhooks, migrations, backups, cron |
 | **Total** | **95** | Initial database foundation plus first-release admission and fee schema |
 
 The SQL migration files are the executable source of truth for exact columns, types, nullability, indexes, unique keys, generated columns, checks, and foreign keys.
