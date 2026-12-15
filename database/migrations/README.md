@@ -26,7 +26,8 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `008_admin_academic_permissions.sql` | 0 | Institution academic setup permission catalogue and administrator grants | CI-verified; not production-deployed |
 | `009_admission_application_permissions.sql` | 0 | Application creation, editing, assessment, and approval permissions for existing administrator roles | CI-verified; not production-deployed |
 | `010_admission_document_permissions.sql` | 0 | Private admission document view, upload, verification, and download permissions | CI-verified; not production-deployed |
-| **Total** | **95** | Initial foundation and first-release admission/fees data model; three permission-only migrations follow | **CI-verified; not production-deployed** |
+| `011_admission_finance_and_enrollment.sql` | 0 | Link prospective students to central student identity; add admission fee, payment, and enrollment permissions | CI pending; not production-deployed |
+| **Total** | **95** | Initial foundation and first-release admission/fees data model; four workflow/permission migrations follow | **CI pending; not production-deployed** |
 
 ## Import procedure
 
@@ -43,6 +44,7 @@ For each migration, select the same disposable database in phpMyAdmin, open **Im
 9. `008_admin_academic_permissions.sql`
 10. `009_admission_application_permissions.sql`
 11. `010_admission_document_permissions.sql`
+12. `011_admission_finance_and_enrollment.sql`
 
 After each import, use the phpMyAdmin **Structure** tab or `SHOW TABLES LIKE 'prefix_%'` to inspect the created tables. Use `DESCRIBE table_name` to inspect columns. Do not rely on `SHOW CREATE TABLE`.
 
@@ -99,7 +101,19 @@ After each import, use the phpMyAdmin **Structure** tab or `SHOW TABLES LIKE 'pr
 - Inspect `fin_fee_demands`, `fin_payments`, `fin_payment_allocations`, `fin_receipts`, and `fin_refunds`.
 - Configure fee categories and payment methods per institution.
 - Test that each demand targets exactly one application or enrollment.
-- Application integration tests must verify payment allocation totals, gateway idempotency, receipt issuance, refund ceilings, and concession approval within transactions. Payment gateway connectivity is not included in this SQL migration.
+- Application integration tests must verify payment allocation totals, duplicate external reference rejection, receipt issuance, and enrollment gating within transactions. Online gateway idempotency, refund ceilings, and concession approval remain follow-up work. Payment gateway connectivity is not included in this SQL migration.
+
+### 011 — Admission finance and enrollment
+
+- Confirm `adm_inquiry_students.student_id` links prospective records to the tenant's central `stu_students` identity with a tenant-scoped foreign key.
+- Confirm the five admission finance/enrollment permissions are active and granted to existing system tenant/institution administrator roles.
+- Configure institution fee categories, academic offering fee structures, and payment methods.
+- Verify only active fee structures matching the application target and academic year can create a demand.
+- Verify demand line items snapshot mandatory structure items and amounts; optional items are not automatically charged.
+- Verify posted payment allocations cannot exceed the outstanding demand, partial payments keep the demand open, and full payment changes it to paid.
+- Verify each posted manual payment issues exactly one receipt and that duplicate external references are rejected.
+- Verify enrollment requires an approved application and posted payments covering the full admission demand; student identity, guardian link, enrollment, history, application status, and inquiry business milestone are committed together.
+- Online payment gateways, refund processing UI, concession approvals, and PDF receipt generation are not included in this milestone.
 
 ### 007 — System infrastructure
 
