@@ -23,6 +23,7 @@ EXPECTED_TABLES = {
     "008_admin_academic_permissions.sql": 0,
     "009_admission_application_permissions.sql": 0,
     "010_admission_document_permissions.sql": 0,
+    "011_admission_finance_and_enrollment.sql": 0,
 }
 
 
