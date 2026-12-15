@@ -37,7 +37,8 @@ final class AdmissionFinanceController
             . 'ORDER BY a.updated_at DESC LIMIT 300',
             [$tenant, $institution]
         );
-        $body = '<h1>Admission finance and enrollment</h1><p>Configure fee schedules, issue admission demands, record received payments, print receipts, and confirm enrollment.</p>'\n            . '<p><a href="/admissions/finance/reports?institution_id=' . $institution . '">Open finance reports</a> · <a href="/admissions/finance/installments?institution_id=' . $institution . '">Installment generation</a> · <a href="/admissions/refunds?institution_id=' . $institution . '">Refund register</a></p>'
+        $body = '<h1>Admission finance and enrollment</h1><p>Configure fee schedules, issue admission demands, record received payments, print receipts, and confirm enrollment.</p>'
+            . '<p><a href="/admissions/finance/reports?institution_id=' . $institution . '">Open finance reports</a> · <a href="/admissions/finance/installments?institution_id=' . $institution . '">Installment generation</a> · <a href="/admissions/refunds?institution_id=' . $institution . '">Refund register</a></p>'
             . '<section><h2>Approved applications</h2><table><thead><tr><th>Application</th><th>Prospective student</th><th>Academic year</th><th>Status</th><th>Finance</th></tr></thead><tbody>';
         foreach ($applications as $application) {
             $body .= '<tr><td>' . $this->e($application['application_number']) . '</td><td>' . $this->e(trim($application['first_name'] . ' ' . ($application['last_name'] ?? ''))) . '</td><td>' . $this->e($application['year_name']) . '</td><td>' . $this->e($application['application_status']) . '</td><td><a href="/admissions/finance/application?institution_id=' . $institution . '&application_id=' . (int) $application['application_id'] . '">Open</a></td></tr>';
