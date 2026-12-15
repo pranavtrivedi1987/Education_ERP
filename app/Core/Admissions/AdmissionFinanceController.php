@@ -300,7 +300,7 @@ final class AdmissionFinanceController
             $methods = $this->rows('SELECT payment_method_id,requires_reference FROM fin_payment_methods WHERE tenant_id=? AND institution_id=? AND payment_method_id=? AND is_active=1', [$tenant, $institution, $methodId]);
             if ($methods === []) throw new \InvalidArgumentException('Choose an active payment method.');
             $reference = $this->optional($request, 'external_transaction_reference', 190);
-            if ((int) $methods[0]['requires_reference'] === 1 && $reference === null) throw new \InvalidArgumentException('A transaction or cheque reference is required for this payment method.');
+            if ($reference === null) throw new \InvalidArgumentException('Enter a unique bank, UPI, card, cheque, or cash voucher reference.');
             $paid = $this->rows('SELECT COALESCE(SUM(pa.allocated_amount),0.00) AS paid FROM fin_payment_allocations pa INNER JOIN fin_payments p ON p.tenant_id=pa.tenant_id AND p.institution_id=pa.institution_id AND p.payment_id=pa.payment_id WHERE pa.tenant_id=? AND pa.institution_id=? AND pa.fee_demand_id=? AND p.status=\'posted\'', [$tenant, $institution, $demandId]);
             $outstanding = $this->toCents((string) $demand['net_amount']) - $this->toCents((string) $paid[0]['paid']);
             $amount = $this->moneyInput($request, 'amount');
