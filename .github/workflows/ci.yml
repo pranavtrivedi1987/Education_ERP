@@ -1,36 +1,13 @@
 name: PHP and MariaDB CI
-
 on:
   push:
-    branches:
-      - main
-      - phase-0a/**
-      - phase-0b/**
-      - phase-1/**
-    paths:
-      - '**.php'
-      - 'composer.json'
-      - 'composer.lock'
-      - '.github/workflows/ci.yml'
-      - 'database/migrations/**'
-      - 'scripts/**'
+    branches: [main, 'phase-0a/**', 'phase-0b/**', 'phase-1/**', 'phase-2a/**']
+    paths: ['**.php', '.github/workflows/ci.yml', 'database/migrations/**', 'scripts/**']
   pull_request:
-    branches:
-      - main
-      - phase-0a/**
-      - phase-0b/**
-      - phase-1/**
-    paths:
-      - '**.php'
-      - 'composer.json'
-      - 'composer.lock'
-      - '.github/workflows/ci.yml'
-      - 'database/migrations/**'
-      - 'scripts/**'
-
+    branches: [main, 'phase-0a/**', 'phase-0b/**', 'phase-1/**', 'phase-2a/**']
+    paths: ['**.php', '.github/workflows/ci.yml', 'database/migrations/**', 'scripts/**']
 permissions:
   contents: read
-
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -42,42 +19,24 @@ jobs:
           MARIADB_USER: education_erp_ci
           MARIADB_PASSWORD: ci-only-password
           MARIADB_ROOT_PASSWORD: ci-only-root-password
-        ports:
-          - 3306:3306
+        ports: ['3306:3306']
         options: >-
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=20
-          --health-start-period=10s
-
+          --health-interval=5s --health-timeout=5s --health-retries=20 --health-start-period=10s
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up PHP
-        uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
           extensions: fileinfo, json, mbstring, openssl, pdo, pdo_mysql
           coverage: none
-
       - name: Static migration checks
         run: python scripts/check_migrations.py
-
-      - name: Validate Composer configuration
-        run: composer validate --strict
-
-      - name: Install dependencies
-        run: composer install --no-interaction --prefer-dist --no-progress
-
-      - name: PHP syntax checks
-        run: composer lint
-
-      - name: Unit tests
-        run: composer test
-
-      - name: Apply all migrations to a fresh MariaDB 10.11 database
+      - name: PHP syntax checks (native PHP)
+        run: php scripts/lint.php
+      - name: Native PHP tests
+        run: php tests/run.php
+      - name: Apply migrations to fresh MariaDB 10.11
         env:
           APP_ENV: test
           APP_DEBUG: 'false'
@@ -89,7 +48,6 @@ jobs:
           DB_PASSWORD: ci-only-password
           DB_CHARSET: utf8mb4
         run: php bin/migrate.php migrate
-
       - name: Verify schema, seeds, and tenant-isolation constraints
         env:
           APP_ENV: test
