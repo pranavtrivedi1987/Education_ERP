@@ -12,6 +12,33 @@ $test = static function (string $name, callable $callback) use (&$passed, &$fail
 $assert = static function (bool $condition, string $message = 'Assertion failed'): void {
     if (!$condition) throw new RuntimeException($message);
 };
+$test('fee receipt PDF is valid and safely escapes receipt text', static function () use ($assert): void {
+    $pdf = FeeReceiptPdf::render([
+        'institution_name' => 'Example School',
+        'receipt_number' => 'RCT-2026-00000001',
+        'issued_at' => '2026-12-15 10:30:00',
+        'first_name' => 'Asha',
+        'middle_name' => null,
+        'last_name' => 'Patel',
+        'application_number' => 'APP-001',
+        'enrollment_number' => 'ENR-001',
+        'demand_number' => 'ADM-FEE-001',
+        'payment_number' => 'PAY-001',
+        'method_name' => 'Bank transfer',
+        'payer_name' => 'Parent (Guardian)\\\\Test',
+        'payer_phone' => '9999999999',
+        'external_transaction_reference' => 'UTR-123',
+        'currency_code' => 'INR',
+        'amount' => '12500.00',
+    ]);
+    $assert(str_starts_with($pdf, '%PDF-1.4'), 'PDF header is missing.');
+    $assert(str_ends_with($pdf, '%%EOF'), 'PDF end marker is missing.');
+    $assert(str_contains($pdf, 'xref'), 'PDF cross-reference table is missing.');
+    $assert(str_contains($pdf, 'RCT-2026-00000001'), 'Receipt number is missing from the PDF.');
+    $assert(str_contains($pdf, 'AMOUNT RECEIVED: INR 12500.00'), 'Payment amount is missing from the PDF.');
+    $assert(str_contains($pdf, 'Parent \\\\(Guardian\\\\)\\\\\\\\Test'), 'PDF text delimiters were not escaped.');
+});
+
 $test('valid database settings are normalized', static function () use ($assert): void {
     $r = InstallerPreflight::validateDatabaseSettings(['host'=>'localhost','port'=>'3307','database'=>'school_erp_dev','username'=>'erp_user','password'=>'secret']);
     $assert($r['errors'] === [], 'Expected valid settings.');
