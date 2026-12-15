@@ -20,6 +20,7 @@ EXPECTED_TABLES = {
     "005_admission_management.sql": 22,
     "006_fees_and_financial_transactions.sql": 12,
     "007_system_infrastructure.sql": 12,
+    "008_admin_academic_permissions.sql": 0,
 }
 
 

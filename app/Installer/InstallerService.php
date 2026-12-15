@@ -11,7 +11,7 @@ use Throwable;
 
 final class InstallerService
 {
-    private const EXPECTED_MIGRATIONS = 8;
+    private const EXPECTED_MIGRATIONS = 9;
     private const EXPECTED_TABLES = 95;
 
     /**

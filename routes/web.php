@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use EducationERP\Core\Auth\AuthenticationController;
+use EducationERP\Core\Admin\AdministrationController;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
@@ -23,6 +24,14 @@ return static function (Router $router): void {
     $router->post('/login', static fn (Request $request): Response => $controller()->login($request));
     $router->get('/dashboard', static fn (Request $request): Response => $controller()->dashboard());
     $router->post('/logout', static fn (Request $request): Response => $controller()->logout($request));
+
+    $admin = static fn (): AdministrationController => new AdministrationController(Connection::connect());
+    $router->get('/admin/users', static fn (Request $request): Response => $admin()->users($request));
+    $router->post('/admin/users/create', static fn (Request $request): Response => $admin()->createUser($request));
+    $router->get('/admin/roles', static fn (Request $request): Response => $admin()->roles($request));
+    $router->post('/admin/roles/create', static fn (Request $request): Response => $admin()->createRole($request));
+    $router->get('/academics', static fn (Request $request): Response => $admin()->academics($request));
+    $router->post('/academics/create', static fn (Request $request): Response => $admin()->createAcademic($request));
 
     $installer = new InstallerController();
     $router->get('/install', static fn (Request $request): Response => $installer->show());
