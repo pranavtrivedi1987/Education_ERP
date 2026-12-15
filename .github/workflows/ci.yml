@@ -22,6 +22,8 @@ on:
       - 'composer.json'
       - 'composer.lock'
       - '.github/workflows/ci.yml'
+      - 'database/migrations/**'
+      - 'scripts/**'
 
 permissions:
   contents: read
