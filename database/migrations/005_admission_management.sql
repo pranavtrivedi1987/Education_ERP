@@ -556,6 +556,7 @@ CREATE TABLE adm_waiting_list (
     tenant_id BIGINT UNSIGNED NOT NULL,
     institution_id BIGINT UNSIGNED NOT NULL,
     application_id BIGINT UNSIGNED NOT NULL,
+    academic_year_id BIGINT UNSIGNED NOT NULL,
     offering_id BIGINT UNSIGNED NULL,
     queue_position INT UNSIGNED NOT NULL,
     priority_score DECIMAL(10,2) NULL,
@@ -570,8 +571,11 @@ CREATE TABLE adm_waiting_list (
     CONSTRAINT fk_adm_waiting_application FOREIGN KEY (tenant_id, institution_id, application_id)
         REFERENCES adm_applications (tenant_id, institution_id, application_id)
         ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT fk_adm_waiting_offering FOREIGN KEY (tenant_id, institution_id, offering_id)
-        REFERENCES acad_academic_offerings (tenant_id, institution_id, offering_id)
+    CONSTRAINT fk_adm_waiting_year FOREIGN KEY (tenant_id, institution_id, academic_year_id)
+        REFERENCES acad_academic_years (tenant_id, institution_id, academic_year_id)
+        ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT fk_adm_waiting_offering FOREIGN KEY (tenant_id, institution_id, academic_year_id, offering_id)
+        REFERENCES acad_academic_offerings (tenant_id, institution_id, academic_year_id, offering_id)
         ON UPDATE RESTRICT ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   COMMENT='Configurable waiting list with queue position and offer lifecycle';
