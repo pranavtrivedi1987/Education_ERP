@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use EducationERP\\Infrastructure\\Database\\Connection;
+use EducationERP\Infrastructure\Database\Connection;
 
 require dirname(__DIR__) . '/bootstrap/app.php';
 
@@ -107,7 +107,7 @@ try {
 }
 
 printf(
-    "MariaDB verification passed: %d tables, %d migrations, en/gu/hi seeds, cross-tenant FK rejection, and main-campus uniqueness.\\n",
+    "MariaDB verification passed: %d tables, %d migrations, en/gu/hi seeds, cross-tenant FK rejection, and main-campus uniqueness.\n",
     $tableCount,
     $migrationCount
 );
