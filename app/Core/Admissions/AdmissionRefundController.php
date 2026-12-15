@@ -41,6 +41,15 @@ final class AdmissionRefundController
             [$tenant, $institution]
         );
 
+        $historyRows = $this->rows(
+            'SELECT h.refund_id,h.event_key,h.old_status,h.new_status,h.comments,h.external_reference,h.created_at,u.username '
+            . 'FROM fin_refund_history h INNER JOIN auth_users u ON u.tenant_id=h.tenant_id AND u.user_id=h.actor_user_id '
+            . 'WHERE h.tenant_id=? AND h.institution_id=? ORDER BY h.created_at DESC LIMIT 1000',
+            [$tenant, $institution]
+        );
+        $historyByRefund = [];
+        foreach ($historyRows as $event) $historyByRefund[(int) $event['refund_id']][] = $event;
+
         $body = '<h1>Admission refunds</h1><p>Refunds are requested against posted payments, approved separately, and marked processed only after the funds have actually been returned.</p>';
         if ($this->allows($user, $context, 'admission.refund.request')) {
             $body .= '<section><h2>Request a refund</h2><form method="post" action="/admissions/refunds/request">' . $this->hidden($context)
@@ -53,7 +62,7 @@ final class AdmissionRefundController
             $body .= '</select></label><label>Refund amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Reason<textarea name="reason" maxlength="2000" required></textarea></label></div><button>Submit refund request</button></form></section>';
         }
 
-        $body .= '<section><h2>Refund register</h2><table><thead><tr><th>Refund</th><th>Payment</th><th>Amount</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead><tbody>';
+        $body .= '<section><h2>Refund register</h2><table><thead><tr><th>Refund</th><th>Payment</th><th>Amount</th><th>Reason</th><th>Status</th><th>Actions</th><th>History</th></tr></thead><tbody>';
         foreach ($refunds as $refund) {
             $id = (int) $refund['refund_id'];
             $body .= '<tr><td>' . $this->e($refund['refund_number']) . '</td><td>' . $this->e($refund['payment_number']) . '</td><td>' . $this->e($refund['currency_code'] . ' ' . $refund['amount']) . '</td><td>' . $this->e($refund['reason']) . '</td><td>' . $this->e($refund['status']) . '</td><td>';
@@ -64,9 +73,16 @@ final class AdmissionRefundController
             if ($refund['status'] === 'approved' && $this->allows($user, $context, 'admission.refund.process')) {
                 $body .= '<form method="post" action="/admissions/refunds/process">' . $this->hidden($context) . '<input type="hidden" name="refund_id" value="' . $id . '"><label>Refund transaction reference<input name="external_reference" maxlength="190" required></label><button>Mark processed</button></form>';
             }
-            $body .= '</td></tr>';
+            $body .= '</td><td><details><summary>History</summary>';
+            foreach ($historyByRefund[$id] ?? [] as $event) {
+                $body .= '<p><strong>' . $this->e($event['event_key']) . '</strong> — ' . $this->e($event['username']) . ' — ' . $this->e($event['created_at']) . '<br>'
+                    . $this->e((string) ($event['old_status'] ?? 'new') . ' → ' . $event['new_status'])
+                    . ($event['comments'] ? '<br>' . $this->e($event['comments']) : '')
+                    . ($event['external_reference'] ? '<br>Reference: ' . $this->e($event['external_reference']) : '') . '</p>';
+            }
+            $body .= '</details></td></tr>';
         }
-        if ($refunds === []) $body .= '<tr><td colspan="6">No refund requests yet.</td></tr>';
+        if ($refunds === []) $body .= '<tr><td colspan="7">No refund requests yet.</td></tr>';
         $body .= '</tbody></table></section><p><a href="/admissions/finance?institution_id=' . $institution . '">Back to admission finance</a></p>';
         return $this->page($body, $context);
     }
