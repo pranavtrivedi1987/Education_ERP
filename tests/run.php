@@ -4,6 +4,7 @@ require dirname(__DIR__) . '/bootstrap/app.php';
 use EducationERP\Installer\InstallerPreflight;
 use EducationERP\Installer\InstallerService;
 use EducationERP\Installer\InstallerController;
+use EducationERP\Core\Admissions\FeeReceiptPdf;
 $passed = 0; $failed = 0;
 $test = static function (string $name, callable $callback) use (&$passed, &$failed): void {
     try { $callback(); $passed++; fwrite(STDOUT, "[PASS] {$name}\n"); }
