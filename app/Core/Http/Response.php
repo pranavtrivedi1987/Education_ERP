@@ -35,6 +35,21 @@ final class Response
         return new self('', $status, ['Location' => $location]);
     }
 
+    public static function download(string $content, string $filename, string $mimeType): self
+    {
+        $safeName = preg_replace('/[^A-Za-z0-9._-]/', '_', basename($filename)) ?: 'document';
+        $safeMime = preg_match('/^[A-Za-z0-9.+-]+\/[A-Za-z0-9.+-]+$/', $mimeType) ? $mimeType : 'application/octet-stream';
+
+        return new self($content, 200, [
+            'Content-Type' => $safeMime,
+            'Content-Length' => (string) strlen($content),
+            'Content-Disposition' => 'attachment; filename="' . $safeName . '"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'Pragma' => 'no-cache',
+        ]);
+    }
+
     public function send(): void
     {
         http_response_code($this->status);
