@@ -9,6 +9,7 @@ ALTER TABLE fin_refunds
     ADD COLUMN approved_by_user_id BIGINT UNSIGNED NULL AFTER requested_by_user_id,
     ADD COLUMN decision_notes TEXT NULL AFTER reason,
     ADD COLUMN updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    ADD UNIQUE KEY uq_fin_refunds_external_reference (tenant_id, institution_id, external_reference),
     ADD CONSTRAINT fk_fin_refunds_approved_by
         FOREIGN KEY (tenant_id, approved_by_user_id)
         REFERENCES auth_users (tenant_id, user_id)
