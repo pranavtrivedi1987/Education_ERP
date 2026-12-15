@@ -28,6 +28,12 @@ final class AdmissionInstallmentController
         $institution = (int) $context->institutionId;
         $month = gmdate('Y-m');
         $result = $request->input('result', '');
+        $methodCount = $this->rows('SELECT COUNT(*) AS total FROM fin_payment_methods WHERE tenant_id=? AND institution_id=?', [$user->tenantId, $institution]);
+        if ((int) $methodCount[0]['total'] === 0) {
+            $insertMethod = $this->db->prepare('INSERT IGNORE INTO fin_payment_methods (tenant_id,institution_id,method_code,method_name,requires_reference,is_active) VALUES (?,?,?,?,1,1)');
+            foreach ([['CASH','Cash'],['BANK','Bank transfer'],['CHEQUE','Cheque'],['CARD','Card'],['UPI','UPI']] as [$code,$name]) $insertMethod->execute([$user->tenantId,$institution,$code,$name]);
+        }
+        $methods = $this->rows('SELECT payment_method_id,method_name FROM fin_payment_methods WHERE tenant_id=? AND institution_id=? AND is_active=1 ORDER BY method_name', [$user->tenantId, $institution]);
         $body = '<h1>Recurring fee installments</h1>'
             . '<p>Generate monthly, quarterly, annual, and one-time mandatory fee demands for active enrollments. Re-running the same month is safe: an installment is generated only once.</p>'
             . (is_string($result) && $result !== '' ? '<p><strong>' . $this->e($result) . '</strong></p>' : '')
