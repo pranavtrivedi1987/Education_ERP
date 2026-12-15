@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Installer;
+namespace EducationERP\Installer;
 
 use PDO;
 use Throwable;
