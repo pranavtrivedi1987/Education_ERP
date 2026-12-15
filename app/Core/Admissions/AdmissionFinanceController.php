@@ -647,7 +647,9 @@ final class AdmissionFinanceController
 
     private function toCents(string $value): int
     {
-        if (!preg_match('/^(\d{1,11})(?:\.(\d{1,2}))?$/', $value)) throw new \InvalidArgumentException('A stored financial amount is invalid.');
+        if (!preg_match('/^(\d{1,11})(?:\.(\d{1,2}))?$/', $value, $matches)) {
+            throw new \\InvalidArgumentException('A stored financial amount is invalid.');
+        }
         return ((int) $matches[1]) * 100 + (int) str_pad($matches[2] ?? '', 2, '0');
     }
 
