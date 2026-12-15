@@ -1,0 +1,62 @@
+name: PHP CI
+
+on:
+  push:
+    branches:
+      - main
+      - phase-0a/**
+      - phase-1/**
+    paths:
+      - '**.php'
+      - 'composer.json'
+      - 'composer.lock'
+      - '.github/workflows/ci.yml'
+      - 'database/migrations/**'
+      - 'scripts/**'
+  pull_request:
+    branches:
+      - main
+      - phase-0a/**
+    paths:
+      - '**.php'
+      - 'composer.json'
+      - 'composer.lock'
+      - '.github/workflows/ci.yml'
+      - 'database/migrations/**'
+      - 'scripts/**'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: fileinfo, json, mbstring, openssl, pdo, pdo_mysql
+          coverage: none
+
+      - name: Static migration checks
+        run: python scripts/check_migrations.py
+
+      - name: Validate Composer configuration
+        if: hashFiles('composer.json') != ''
+        run: composer validate --strict
+
+      - name: Install dependencies
+        if: hashFiles('composer.json') != ''
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: PHP syntax checks
+        if: hashFiles('composer.json') != ''
+        run: composer lint
+
+      - name: Unit tests
+        if: hashFiles('composer.json') != ''
+        run: composer test

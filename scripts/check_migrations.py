@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Static consistency checks for the versioned MariaDB migration set.
+
+This does not replace executing migrations on MariaDB 10.11+.
+"""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MIGRATIONS = ROOT / "database" / "migrations"
+EXPECTED_TABLES = {
+    "000_create_migration_registry.sql": 1,
+    "001_create_platform_organization_auth.sql": 11,
+    "002_platform_tenant_settings_and_auth_security.sql": 13,
+    "003_academic_foundation.sql": 13,
+    "004_student_identity_and_enrollment.sql": 11,
+    "005_admission_management.sql": 22,
+    "006_fees_and_financial_transactions.sql": 12,
+    "007_system_infrastructure.sql": 12,
+}
+
+
+def validate_lexical_structure(sql: str, filename: str) -> list[str]:
+    errors: list[str] = []
+    depth = 0
+    quote = None
+    line_comment = False
+    block_comment = False
+    escaped = False
+    tick = chr(96)
+
+    index = 0
+    while index < len(sql):
+        char = sql[index]
+        next_char = sql[index + 1] if index + 1 < len(sql) else ""
+
+        if line_comment:
+            if char == "\n":
+                line_comment = False
+            index += 1
+            continue
+
+        if block_comment:
+            if char == "*" and next_char == "/":
+                block_comment = False
+                index += 2
+            else:
+                index += 1
+            continue
+
+        if quote is not None:
+            if escaped:
+                escaped = False
+            elif char == "\\" and quote != tick:
+                escaped = True
+            elif char == quote:
+                if next_char == quote:
+                    index += 2
+                    continue
+                quote = None
+            index += 1
+            continue
+
+        if char == "-" and next_char == "-" and (index + 2 >= len(sql) or sql[index + 2].isspace()):
+            line_comment = True
+            index += 2
+            continue
+        if char == "#":
+            line_comment = True
+            index += 1
+            continue
+        if char == "/" and next_char == "*":
+            block_comment = True
+            index += 2
+            continue
+        if char in ("'", '"', tick):
+            quote = char
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth < 0:
+                errors.append(f"{filename}: closing parenthesis without matching opening parenthesis")
+                depth = 0
+        index += 1
+
+    if quote is not None:
+        errors.append(f"{filename}: unterminated quoted string or identifier")
+    if block_comment:
+        errors.append(f"{filename}: unterminated block comment")
+    if depth != 0:
+        errors.append(f"{filename}: unbalanced parentheses (depth={depth})")
+    return errors
+
+
+def main() -> int:
+    errors: list[str] = []
+    all_tables: list[str] = []
+    all_references: list[tuple[str, str]] = []
+
+    for filename, expected_count in EXPECTED_TABLES.items():
+        path = MIGRATIONS / filename
+        if not path.is_file():
+            errors.append(f"Missing migration file: {filename}")
+            continue
+
+        sql = path.read_text(encoding="utf-8")
+        errors.extend(validate_lexical_structure(sql, filename))
+        tables = re.findall(
+            r"CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+([A-Za-z0-9_]+)",
+            sql,
+            flags=re.IGNORECASE,
+        )
+        references = re.findall(
+            r"REFERENCES\s+([A-Za-z0-9_]+)",
+            sql,
+            flags=re.IGNORECASE,
+        )
+        engine_count = len(re.findall(r"ENGINE\s*=\s*InnoDB", sql, flags=re.IGNORECASE))
+
+        if len(tables) != expected_count:
+            errors.append(f"{filename}: expected {expected_count} tables, found {len(tables)}")
+        if engine_count != len(tables):
+            errors.append(f"{filename}: every table must explicitly use InnoDB")
+        if re.search(r"ON\s+DELETE\s+CASCADE", sql, flags=re.IGNORECASE):
+            errors.append(f"{filename}: cascading deletes are not permitted")
+        if re.search(r"\b(DROP\s+TABLE|TRUNCATE\s+TABLE)\b", sql, flags=re.IGNORECASE):
+            errors.append(f"{filename}: destructive table statements are not permitted")
+
+        all_tables.extend(tables)
+        all_references.extend((filename, table) for table in references)
+        print(f"CHECK {filename}: {len(tables)} tables, {len(references)} foreign-key references")
+
+    duplicates = sorted({name for name in all_tables if all_tables.count(name) > 1})
+    if duplicates:
+        errors.append("Duplicate table definitions: " + ", ".join(duplicates))
+
+    table_set = set(all_tables)
+    missing = sorted({target for _, target in all_references if target not in table_set})
+    if missing:
+        errors.append("Foreign keys reference unknown tables: " + ", ".join(missing))
+
+    print(f"TOTAL TABLES: {len(all_tables)}")
+    print(f"TOTAL FOREIGN-KEY REFERENCES: {len(all_references)}")
+    if errors:
+        for error in errors:
+            print(f"ERROR: {error}", file=sys.stderr)
+        return 1
+
+    print("STATIC MIGRATION CHECKS PASSED (MariaDB execution is still required).")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
