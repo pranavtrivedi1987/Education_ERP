@@ -131,6 +131,25 @@ $test('private document downloads include safe attachment and no-store headers',
     $assert(str_contains($headers['Cache-Control'], 'no-store'), 'Private documents must not be cached.');
 });
 
+$test('admission finance converts decimal amounts to exact integer cents', static function () use ($assert): void {
+    $controller = (new ReflectionClass(EducationERP\Core\Admissions\AdmissionFinanceController::class))->newInstanceWithoutConstructor();
+    $method = new ReflectionMethod(EducationERP\Core\Admissions\AdmissionFinanceController::class, 'toCents');
+    $assert($method->invoke($controller, '125.09') === 12509, 'Decimal currency values must be converted without floating-point arithmetic.');
+    $assert($method->invoke($controller, '10') === 1000, 'Whole currency values must be normalized to cents.');
+});
+
+$test('admission finance rejects malformed stored monetary values', static function () use ($assert): void {
+    $controller = (new ReflectionClass(EducationERP\Core\Admissions\AdmissionFinanceController::class))->newInstanceWithoutConstructor();
+    $method = new ReflectionMethod(EducationERP\Core\Admissions\AdmissionFinanceController::class, 'toCents');
+    $rejected = false;
+    try {
+        $method->invoke($controller, '1.999');
+    } catch (InvalidArgumentException) {
+        $rejected = true;
+    }
+    $assert($rejected, 'Amounts with more than two decimal places must be rejected.');
+});
+
 $validInstallerInput = static function (): array {
     return [
         'db_host' => '127.0.0.1', 'db_port' => '3306', 'db_database' => 'education_erp',
