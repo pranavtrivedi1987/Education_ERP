@@ -52,7 +52,7 @@ $studentLinkColumn = (int) $pdo->query(
 )->fetchColumn();
 assertSameValue(1, $studentLinkColumn, 'Prospective students must support central student identity linking.');
 $studentLinkForeignKey = (int) $pdo->query(
-    "SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'adm_inquiry_students' AND CONSTRAINT_NAME = 'fk_adm_inquiry_students_student' AND REFERENCED_TABLE_NAME = 'stu_students'"
+    "SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'adm_inquiry_students' AND CONSTRAINT_NAME = 'fk_adm_inquiry_students_student' AND COLUMN_NAME = 'student_id' AND REFERENCED_TABLE_NAME = 'stu_students'"
 )->fetchColumn();
 assertSameValue(1, $studentLinkForeignKey, 'Prospective student identity linkage must be tenant constrained.');
 
