@@ -32,3 +32,45 @@ $test('environment loader preserves existing process values', static function ()
 });
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
+
+$test('document root must resolve to the public directory', static function () use ($assert): void {
+    $root = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'erp-root-' . bin2hex(random_bytes(4));
+    $public = $root . DIRECTORY_SEPARATOR . 'public';
+    $wrong = $root . DIRECTORY_SEPARATOR . 'wrong-root';
+    mkdir($public, 0770, true);
+    mkdir($wrong, 0770, true);
+    try {
+        $assert(InstallerPreflight::isCorrectDocumentRoot($public, $public), 'Matching document root should pass.');
+        $assert(!InstallerPreflight::isCorrectDocumentRoot($public, $wrong), 'Mismatched document root must fail.');
+        $assert(!InstallerPreflight::isCorrectDocumentRoot($public, ''), 'Missing document root must fail.');
+    } finally {
+        rmdir($public);
+        rmdir($wrong);
+        rmdir($root);
+    }
+});
+$test('storage must resolve outside the public directory, including symlinks', static function () use ($assert): void {
+    $root = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'erp-storage-' . bin2hex(random_bytes(4));
+    $public = $root . DIRECTORY_SEPARATOR . 'public';
+    $private = $root . DIRECTORY_SEPARATOR . 'storage';
+    $exposed = $public . DIRECTORY_SEPARATOR . 'storage-link';
+    mkdir($public, 0770, true);
+    mkdir($private, 0770, true);
+    try {
+        $assert(InstallerPreflight::isPrivateStorageLocation($public, $private), 'Private sibling storage should pass.');
+        if (function_exists('symlink') && @symlink($private, $exposed)) {
+            $assert(!InstallerPreflight::isPrivateStorageLocation($public, $exposed), 'Storage symlink resolving outside public should be private.');
+            $publicStorage = $public . DIRECTORY_SEPARATOR . 'uploads';
+            mkdir($publicStorage);
+            $assert(!InstallerPreflight::isPrivateStorageLocation($public, $publicStorage), 'Storage inside public must fail.');
+        }
+    } finally {
+        if (is_link($exposed)) unlink($exposed);
+        if (is_dir($public . DIRECTORY_SEPARATOR . 'uploads')) rmdir($public . DIRECTORY_SEPARATOR . 'uploads');
+        rmdir($public);
+        rmdir($private);
+        rmdir($root);
+    }
+});
+fwrite(STDOUT, sprintf("\\n%d passed; %d failed.\\n", $passed, $failed));
+exit($failed > 0 ? 1 : 0);
