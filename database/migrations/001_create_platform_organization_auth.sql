@@ -86,6 +86,7 @@ CREATE TABLE org_campuses (
     country_code CHAR(2) NOT NULL DEFAULT 'IN',
     phone VARCHAR(40) NULL,
     email VARCHAR(190) NULL,
+    deleted_at DATETIME(6) NULL,
     is_main_campus TINYINT(1) NOT NULL DEFAULT 0,
     main_campus_institution_id BIGINT UNSIGNED
         GENERATED ALWAYS AS (
@@ -94,7 +95,6 @@ CREATE TABLE org_campuses (
     status ENUM('active','inactive') NOT NULL DEFAULT 'active',
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
-    deleted_at DATETIME(6) NULL,
     PRIMARY KEY (campus_id),
     UNIQUE KEY uq_org_campuses_institution_code (tenant_id, institution_id, campus_code),
     UNIQUE KEY uq_org_campuses_tenant_institution_campus (tenant_id, institution_id, campus_id),
