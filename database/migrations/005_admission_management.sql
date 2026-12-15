@@ -366,7 +366,8 @@ CREATE TABLE adm_applications (
     PRIMARY KEY (application_id),
     UNIQUE KEY uq_adm_applications_number (tenant_id, institution_id, application_number),
     UNIQUE KEY uq_adm_applications_scope (tenant_id, institution_id, application_id),
-    UNIQUE KEY uq_adm_applications_inquiry_student (tenant_id, institution_id, inquiry_student_id),
+    UNIQUE KEY uq_adm_applications_inquiry_student_year (tenant_id, institution_id, academic_year_id, inquiry_student_id),
+    UNIQUE KEY uq_adm_applications_scope_student (tenant_id, institution_id, application_id, inquiry_student_id),
     KEY idx_adm_applications_status (tenant_id, institution_id, application_status, submitted_at),
     CONSTRAINT fk_adm_applications_inquiry FOREIGN KEY (tenant_id, institution_id, inquiry_id)
         REFERENCES adm_inquiries (tenant_id, institution_id, inquiry_id)
@@ -580,6 +581,7 @@ CREATE TABLE adm_enrollment_links (
     tenant_id BIGINT UNSIGNED NOT NULL,
     institution_id BIGINT UNSIGNED NOT NULL,
     application_id BIGINT UNSIGNED NOT NULL,
+    inquiry_student_id BIGINT UNSIGNED NOT NULL,
     student_id BIGINT UNSIGNED NOT NULL,
     enrollment_id BIGINT UNSIGNED NOT NULL,
     linked_by_user_id BIGINT UNSIGNED NULL,
@@ -587,14 +589,14 @@ CREATE TABLE adm_enrollment_links (
     PRIMARY KEY (enrollment_link_id),
     UNIQUE KEY uq_adm_enrollment_links_application (tenant_id, institution_id, application_id),
     UNIQUE KEY uq_adm_enrollment_links_enrollment (tenant_id, institution_id, enrollment_id),
-    CONSTRAINT fk_adm_enrollment_links_application FOREIGN KEY (tenant_id, institution_id, application_id)
-        REFERENCES adm_applications (tenant_id, institution_id, application_id)
+    CONSTRAINT fk_adm_enrollment_links_application FOREIGN KEY (tenant_id, institution_id, application_id, inquiry_student_id)
+        REFERENCES adm_applications (tenant_id, institution_id, application_id, inquiry_student_id)
         ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT fk_adm_enrollment_links_student FOREIGN KEY (tenant_id, student_id)
         REFERENCES stu_students (tenant_id, student_id)
         ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT fk_adm_enrollment_links_enrollment FOREIGN KEY (tenant_id, institution_id, enrollment_id)
-        REFERENCES stu_student_enrollments (tenant_id, institution_id, enrollment_id)
+    CONSTRAINT fk_adm_enrollment_links_enrollment FOREIGN KEY (tenant_id, institution_id, enrollment_id, student_id)
+        REFERENCES stu_student_enrollments (tenant_id, institution_id, enrollment_id, student_id)
         ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT fk_adm_enrollment_links_user FOREIGN KEY (tenant_id, linked_by_user_id)
         REFERENCES auth_users (tenant_id, user_id)
