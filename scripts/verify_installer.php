@@ -109,6 +109,9 @@ try {
     $assertCount($pdo, 'SELECT COUNT(*) FROM auth_roles', 2, 'Initial administrator role count');
     $assertCount($pdo, 'SELECT COUNT(*) FROM acad_academic_years WHERE is_current = 1', 1, 'Current academic year count');
     $assertCount($pdo, 'SELECT COUNT(*) FROM org_institution_branding', 1, 'Institution branding count');
+    $assertCount($pdo, "SELECT COUNT(*) FROM org_institutions WHERE currency_code = 'INR'", 1, 'Institution currency count');
+    $assertCount($pdo, "SELECT COUNT(*) FROM org_campuses WHERE country_code = 'IN'", 1, 'Campus country count');
+    $assertCount($pdo, "SELECT COUNT(*) FROM org_institution_profiles WHERE country_code = 'IN'", 1, 'Institution profile country count');
     $assertCount($pdo, "SELECT COUNT(*) FROM sys_settings WHERE setting_key IN ('deployment.mode','app.locale','app.timezone')", 3, 'Initial system settings count');
 
     $admin = $pdo->query("SELECT password_hash FROM auth_users WHERE username = 'ci.admin'")->fetchColumn();
