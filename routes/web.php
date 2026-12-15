@@ -12,6 +12,7 @@ use EducationERP\Core\Admissions\AdmissionFinanceController;
 use EducationERP\Core\Admissions\AdmissionRefundController;
 use EducationERP\Core\Admissions\AdmissionConcessionController;
 use EducationERP\Core\Admissions\AdmissionInstallmentController;
+use EducationERP\Core\Admissions\AdmissionFinanceReportController;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
