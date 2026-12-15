@@ -15,7 +15,8 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 
 | File | Tables | Purpose | Status |
 |---|---:|---|---|
-| `000_create_migration_registry.sql` | 1 | Database-wide migration registry bootstrap | Draft; not MariaDB-tested |\n| `001_create_platform_organization_auth.sql` | 11 | Tenant, institution, campus, users, roles, permissions, memberships, campus access, role assignments | Draft; not MariaDB-tested |
+| `000_create_migration_registry.sql` | 1 | Database-wide migration registry bootstrap | Draft; not MariaDB-tested |
+| `001_create_platform_organization_auth.sql` | 11 | Tenant, institution, campus, users, roles, permissions, memberships, campus access, role assignments | Draft; not MariaDB-tested |
 | `002_platform_tenant_settings_and_auth_security.sql` | 13 | SaaS domains/plans/modules/subscriptions/licenses, branding/settings, sessions, login attempts, password resets | Draft; not MariaDB-tested |
 | `003_academic_foundation.sql` | 13 | Academic years/terms, levels, departments, programs, classes, mediums, streams, subjects, sections, offerings | Draft; not MariaDB-tested |
 | `004_student_identity_and_enrollment.sql` | 11 | Student identity, profiles, addresses, guardians, documents, enrollments/history, custom fields | Draft; not MariaDB-tested |
@@ -28,7 +29,8 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 
 For each migration, select the same disposable database in phpMyAdmin, open **Import**, select the SQL file, and execute it. Import in this order:
 
-1. `000_create_migration_registry.sql`\n2. `001_create_platform_organization_auth.sql`
+1. `000_create_migration_registry.sql`
+2. `001_create_platform_organization_auth.sql`
 3. `002_platform_tenant_settings_and_auth_security.sql`
 4. `003_academic_foundation.sql`
 5. `004_student_identity_and_enrollment.sql`
@@ -39,6 +41,11 @@ For each migration, select the same disposable database in phpMyAdmin, open **Im
 After each import, use the phpMyAdmin **Structure** tab or `SHOW TABLES LIKE 'prefix_%'` to inspect the created tables. Use `DESCRIBE table_name` to inspect columns. Do not rely on `SHOW CREATE TABLE`.
 
 ## Migration-specific checks
+
+### 000 — Migration registry bootstrap
+
+- Confirm `sys_migrations` exists before tenant schema is applied.
+- Confirm the migration runner records file name, checksum, batch, and execution duration.
 
 ### 001 — Tenant, organization, and authorization
 
@@ -90,7 +97,7 @@ After each import, use the phpMyAdmin **Structure** tab or `SHOW TABLES LIKE 'pr
 
 ### 007 — System infrastructure
 
-- Confirm 13 `sys_` tables exist.
+- Confirm 12 `sys_` tables exist in addition to the migration registry created by 000.
 - Inspect `sys_number_sequences`, `sys_translations`, `sys_file_registry`, `sys_audit_logs`, and `sys_api_tokens`.
 - Verify language seeds for English (`en`), Gujarati (`gu`), and Hindi (`hi`).
 - Test tenant-scoped API tokens, notification templates, and file metadata.
