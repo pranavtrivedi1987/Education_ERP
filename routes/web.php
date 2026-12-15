@@ -87,7 +87,10 @@ return static function (Router $router): void {
     $router->get('/admissions/finance/receipt/pdf', static fn (Request $request): Response => $finance()->downloadReceiptPdf($request));
     $router->post('/admissions/enrollment/confirm', static fn (Request $request): Response => $finance()->confirmEnrollment($request));
 
-    $reports = static fn (): AdmissionFinanceReportController => new AdmissionFinanceReportController(Connection::connect());\n    $router->get('/admissions/finance/reports', static fn (Request $request): Response => $reports()->index($request));\n\n    $installments = static fn (): AdmissionInstallmentController => new AdmissionInstallmentController(Connection::connect());
+    $reports = static fn (): AdmissionFinanceReportController => new AdmissionFinanceReportController(Connection::connect());
+    $router->get('/admissions/finance/reports', static fn (Request $request): Response => $reports()->index($request));
+
+    $installments = static fn (): AdmissionInstallmentController => new AdmissionInstallmentController(Connection::connect());
     $router->get('/admissions/finance/installments', static fn (Request $request): Response => $installments()->index($request));
     $router->post('/admissions/finance/installments/generate', static fn (Request $request): Response => $installments()->generate($request));
 
