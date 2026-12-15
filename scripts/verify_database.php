@@ -78,6 +78,19 @@ $refundHistoryTable = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'fin_refund_history'"
 )->fetchColumn();
 assertSameValue(1, $refundHistoryTable, 'The append-only refund history table is missing.');
+$concessionPermissions = $pdo->query(
+    "SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'admission.concession.%' ORDER BY permission_key"
+)->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(
+    ['admission.concession.approve', 'admission.concession.request', 'admission.concession.view'],
+    $concessionPermissions,
+    'The admission concession permission catalogue is incomplete.'
+);
+$concessionTables = (int) $pdo->query(
+    "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('fin_concession_requests','fin_concession_history')"
+)->fetchColumn();
+assertSameValue(2, $concessionTables, 'The concession request and history tables are incomplete.');
+
 
 $pdo->beginTransaction();
 
