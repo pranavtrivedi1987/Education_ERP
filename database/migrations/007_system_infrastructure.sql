@@ -224,19 +224,6 @@ CREATE TABLE sys_webhook_events (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   COMMENT='Idempotent webhook inbox; signatures must be verified before processing';
 
-CREATE TABLE sys_migrations (
-    migration_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    migration_name VARCHAR(190) NOT NULL,
-    checksum_sha256 CHAR(64) NOT NULL,
-    batch_number INT UNSIGNED NOT NULL,
-    executed_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-    execution_time_ms BIGINT UNSIGNED NULL,
-    PRIMARY KEY (migration_id),
-    UNIQUE KEY uq_sys_migrations_name (migration_name),
-    KEY idx_sys_migrations_batch (batch_number)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-  COMMENT='Applied database migration registry';
-
 CREATE TABLE sys_backup_logs (
     backup_log_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     tenant_id BIGINT UNSIGNED NULL,
