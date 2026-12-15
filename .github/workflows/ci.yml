@@ -4,7 +4,7 @@ on:
     branches: [main, 'phase-0a/**', 'phase-0b/**', 'phase-1/**', 'phase-2a/**', 'phase-2b/**']
     paths: ['**.php', '.github/workflows/ci.yml', 'database/migrations/**', 'scripts/**']
   pull_request:
-    branches: [main, 'phase-0a/**', 'phase-0b/**', 'phase-1/**', 'phase-2a/**']
+    branches: [main, 'phase-0a/**', 'phase-0b/**', 'phase-1/**', 'phase-2a/**', 'phase-2b/**']
     paths: ['**.php', '.github/workflows/ci.yml', 'database/migrations/**', 'scripts/**']
 permissions:
   contents: read
