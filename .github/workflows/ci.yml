@@ -1,0 +1,51 @@
+name: PHP CI
+
+on:
+  push:
+    branches:
+      - main
+      - phase-0a/**
+      - phase-1/**
+    paths:
+      - '**.php'
+      - 'composer.json'
+      - 'composer.lock'
+      - '.github/workflows/ci.yml'
+  pull_request:
+    branches:
+      - main
+      - phase-0a/**
+    paths:
+      - '**.php'
+      - 'composer.json'
+      - 'composer.lock'
+      - '.github/workflows/ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: fileinfo, json, mbstring, openssl, pdo, pdo_mysql
+          coverage: none
+
+      - name: Validate Composer configuration
+        run: composer validate --strict
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: PHP syntax checks
+        run: composer lint
+
+      - name: Unit tests
+        run: composer test
