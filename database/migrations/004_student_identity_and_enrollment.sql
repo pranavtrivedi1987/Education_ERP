@@ -170,6 +170,7 @@ CREATE TABLE stu_student_enrollments (
     PRIMARY KEY (enrollment_id),
     UNIQUE KEY uq_stu_enrollments_number (tenant_id, institution_id, enrollment_number),
     UNIQUE KEY uq_stu_enrollments_scope (tenant_id, institution_id, enrollment_id),
+    UNIQUE KEY uq_stu_enrollments_scope_student (tenant_id, institution_id, enrollment_id, student_id),
     UNIQUE KEY uq_stu_enrollments_one_active (tenant_id, institution_id, academic_year_id, active_student_id),
     KEY idx_stu_enrollments_student_history (tenant_id, student_id, enrollment_date),
     KEY idx_stu_enrollments_offering (tenant_id, institution_id, academic_year_id, offering_id, status),
