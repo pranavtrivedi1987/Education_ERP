@@ -69,7 +69,7 @@ final class AcademicStructureController
             . $this->select('stream_id', $streams, 'Stream (optional)', true)
             . '<label>Offering code<input name="code" maxlength="80" required></label><label>Offering name<input name="name" maxlength="160" required></label>'
             . '<label>Batch name<input name="batch_name" maxlength="100"></label><label>Capacity<input name="capacity" type="number" min="1" max="4294967295"></label>'
-            . '</div><button>Create offering</button></form>' . $this->offeringList($tenant, $institution, $context, $this->allows($user, $context, 'academic.setup.manage')) . '</section>';
+            . '</div><button>Create offering</button></form>' . $this->offeringList($tenant, $institution, $context, (new AuthorizationService($this->db))->allows($user, 'academic.setup.manage', $context)) . '</section>';
 
         $html .= '<section><h2>Subjects taught in an offering</h2><form method="post" action="/academics/structure/create">' . $this->hidden($context)
             . '<input type="hidden" name="kind" value="offering_subject"><div class="grid">' . $yearSelect
