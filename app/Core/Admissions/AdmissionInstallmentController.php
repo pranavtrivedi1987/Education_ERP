@@ -27,8 +27,10 @@ final class AdmissionInstallmentController
         [$user, $context] = $scope;
         $institution = (int) $context->institutionId;
         $month = gmdate('Y-m');
+        $result = $request->input('result', '');
         $body = '<h1>Recurring fee installments</h1>'
             . '<p>Generate monthly, quarterly, annual, and one-time mandatory fee demands for active enrollments. Re-running the same month is safe: an installment is generated only once.</p>'
+            . (is_string($result) && $result !== '' ? '<p><strong>' . $this->e($result) . '</strong></p>' : '')
             . '<p>Term-based and custom-frequency items are left for manual scheduling because their dates are institution-specific.</p>'
             . '<form method="post" action="/admissions/finance/installments/generate">' . $this->hidden($context)
             . '<label>Billing month <input type="month" name="billing_month" value="' . $this->e($month) . '" required></label> '
@@ -202,7 +204,7 @@ final class AdmissionInstallmentController
         if (!is_string($ip) || filter_var($ip, FILTER_VALIDATE_IP) === false) $ip = null;
         $agent = $request->header('user-agent');
         if ($agent !== null) $agent = mb_substr($agent, 0, 500);
-        $q = $this->db->prepare('INSERT INTO sys_audit_logs (tenant_id,institution_id,actor_user_id,event_key,module_key,entity_type,entity_id,ip_address,user_agent,after_data) VALUES (?,?,?,?,?,?,?,?,?,?)');
+        $q = $this->db->prepare('INSERT INTO sys_audit_logs (tenant_id,institution_id,actor_user_id,event_key,module_key,entity_type,entity_id,ip_address,user_agent,after_data) VALUES (?,?,?,?,?,?,?,INET6_ATON(?),?,?)');
         $q->execute([$tenant, $institution, $userId, 'admission.finance.installment_generated', 'admissions', 'fee_demand', (string) $demandId, $ip, $agent, json_encode(['demand_number' => $number, 'amount' => $amount, 'frequency' => $frequency], JSON_THROW_ON_ERROR)]);
     }
 
