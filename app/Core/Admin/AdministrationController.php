@@ -274,6 +274,11 @@ final class AdministrationController
                 }
             }
             $this->connection->commit();
+        } catch (\\InvalidArgumentException $exception) {
+            if ($this->connection->inTransaction()) {
+                $this->connection->rollBack();
+            }
+            return $this->failure($request, $exception->getMessage(), 422, 'auth.role.manage');
         } catch (Throwable $exception) {
             if ($this->connection->inTransaction()) {
                 $this->connection->rollBack();
@@ -337,11 +342,11 @@ final class AdministrationController
                 }
                 $insert = $this->connection->prepare(
                     'INSERT INTO acad_academic_years (tenant_id, institution_id, year_code, year_name, start_date, end_date, status, is_current) '
-                    . 'VALUES (:tenant_id, :institution_id, :code, :name, :start_date, :end_date, \'planned\', :is_current)'
+                    . 'VALUES (:tenant_id, :institution_id, :code, :name, :start_date, :end_date, :status, :is_current)'
                 );
                 $insert->execute([
                     'tenant_id' => $tenantId, 'institution_id' => $institutionId, 'code' => $code,
-                    'name' => $name, 'start_date' => $start, 'end_date' => $end, 'is_current' => $current ? 1 : 0,
+                    'name' => $name, 'start_date' => $start, 'end_date' => $end, 'status' => $current ? 'active' : 'planned', 'is_current' => $current ? 1 : 0,
                 ]);
                 $this->connection->commit();
             } elseif ($kind === 'class') {
