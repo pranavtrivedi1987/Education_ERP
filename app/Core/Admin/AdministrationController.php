@@ -183,7 +183,11 @@ final class AdministrationController
             'SELECT permission_id, permission_key, description FROM auth_permissions WHERE is_active = 1 ORDER BY module_key, permission_key'
         )->fetchAll(PDO::FETCH_ASSOC);
         $checks = '';
+        $authorization = new AuthorizationService($this->connection);
         foreach ($permissions as $permission) {
+            if (!$authorization->allows($user, (string) $permission['permission_key'], $context)) {
+                continue;
+            }
             $checks .= '<label class="check"><input type="checkbox" name="permission_ids[]" value="' . (int) $permission['permission_id'] . '">'
                 . self::escape((string) $permission['permission_key']) . '</label>';
         }
@@ -252,6 +256,16 @@ final class AdministrationController
                 );
                 $select->execute($ids);
                 $validIds = array_map('intval', $select->fetchAll(PDO::FETCH_COLUMN));
+                $allowedPermissions = $this->connection->prepare(
+                    'SELECT permission_id, permission_key FROM auth_permissions WHERE is_active = 1 AND permission_id IN (' . $placeholders . ')'
+                );
+                $allowedPermissions->execute($ids);
+                $authorization = new AuthorizationService($this->connection);
+                foreach ($allowedPermissions->fetchAll(PDO::FETCH_ASSOC) as $permission) {
+                    if (!$authorization->allows($actor, (string) $permission['permission_key'], $context)) {
+                        throw new \\InvalidArgumentException('You cannot grant a permission that you do not hold.');
+                    }
+                }
                 $grant = $this->connection->prepare(
                     'INSERT INTO auth_role_permissions (tenant_id, role_id, permission_id) VALUES (:tenant_id, :role_id, :permission_id)'
                 );
@@ -556,7 +570,7 @@ final class AdministrationController
         return in_array($value, $allowed, true) ? $value : $default;
     }
 
-    private function page(string $body, TenantContext $context, string $title): Response
+    private function page(string $body, TenantContext $context, string $title, int $status = 200): Response
     {
         SessionManager::start();
         $notice = $_SESSION['admin_notice'] ?? null;
@@ -574,7 +588,7 @@ final class AdministrationController
             . 'table{width:100%;border-collapse:collapse;margin:1rem 0}th,td{text-align:left;padding:.6rem;border-bottom:1px solid #e2e8f0}.check{display:inline-flex;flex-direction:row;align-items:center;margin:.25rem 1rem .25rem 0}.notice{padding:.75rem;background:#ecfdf5}'
             . '</style></head><body><main>' . $nav . $noticeHtml . $body . '</main></body></html>';
 
-        return Response::html($html);
+        return Response::html($html, $status);
     }
 
     private function hiddenContext(TenantContext $context): string
@@ -603,7 +617,7 @@ final class AdministrationController
         }
         [, $context] = $access;
         return $this->page('<h1>Unable to save</h1><p role="alert">' . self::escape($message) . '</p>'
-            . '<p><a href="' . self::escape($this->returnPath($permission, (int) $context->institutionId)) . '">Return</a></p>', $context, 'Unable to save');
+            . '<p><a href="' . self::escape($this->returnPath($permission, (int) $context->institutionId)) . '">Return</a></p>', $context, 'Unable to save', $status);
     }
 
     private function returnPath(string $permission, int $institutionId): string
