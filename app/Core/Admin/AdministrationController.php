@@ -263,7 +263,7 @@ final class AdministrationController
                 $authorization = new AuthorizationService($this->connection);
                 foreach ($allowedPermissions->fetchAll(PDO::FETCH_ASSOC) as $permission) {
                     if (!$authorization->allows($actor, (string) $permission['permission_key'], $context)) {
-                        throw new \\InvalidArgumentException('You cannot grant a permission that you do not hold.');
+                        throw new \InvalidArgumentException('You cannot grant a permission that you do not hold.');
                     }
                 }
                 $grant = $this->connection->prepare(
