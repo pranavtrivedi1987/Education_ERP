@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use EducationERP\\Core\\Auth\\AuthenticationController;
-use EducationERP\\Core\\Http\\Request;
-use EducationERP\\Core\\Http\\Response;
-use EducationERP\\Core\\Http\\Router;
-use EducationERP\\Infrastructure\\Database\\Connection;
-use EducationERP\\Installer\\InstallerController;
+use EducationERP\Core\Auth\AuthenticationController;
+use EducationERP\Core\Http\Request;
+use EducationERP\Core\Http\Response;
+use EducationERP\Core\Http\Router;
+use EducationERP\Infrastructure\Database\Connection;
+use EducationERP\Installer\InstallerController;
 
 return static function (Router $router): void {
     $router->get('/', static function (Request $request): Response {
