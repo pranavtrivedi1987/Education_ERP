@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Admissions;
+namespace EducationERP\Core\Admissions;
 
-use EducationERP\\Core\\Auth\\AuthenticationGuard;
-use EducationERP\\Core\\Auth\\AuthorizationException;
-use EducationERP\\Core\\Auth\\AuthorizationService;
-use EducationERP\\Core\\Http\\Request;
-use EducationERP\\Core\\Http\\Response;
-use EducationERP\\Core\\MultiTenancy\\TenantContext;
-use EducationERP\\Core\\MultiTenancy\\TenantContextResolver;
-use EducationERP\\Core\\Security\\CsrfTokenManager;
+use EducationERP\Core\Auth\AuthenticationGuard;
+use EducationERP\Core\Auth\AuthorizationException;
+use EducationERP\Core\Auth\AuthorizationService;
+use EducationERP\Core\Http\Request;
+use EducationERP\Core\Http\Response;
+use EducationERP\Core\MultiTenancy\TenantContext;
+use EducationERP\Core\MultiTenancy\TenantContextResolver;
+use EducationERP\Core\Security\CsrfTokenManager;
 use PDO;
 use Throwable;
 
@@ -83,11 +83,11 @@ final class AdmissionRefundController
             $q = $this->db->prepare('SELECT amount,status FROM fin_payments WHERE tenant_id=? AND institution_id=? AND payment_id=? FOR UPDATE');
             $q->execute([$tenant, $institution, $paymentId]);
             $payment = $q->fetch(PDO::FETCH_ASSOC);
-            if (!$payment || $payment['status'] !== 'posted') throw new \\InvalidArgumentException('Refunds can be requested only against a posted payment in this institution.');
+            if (!$payment || $payment['status'] !== 'posted') throw new \InvalidArgumentException('Refunds can be requested only against a posted payment in this institution.');
             $q = $this->db->prepare('SELECT COALESCE(SUM(amount),0.00) FROM fin_refunds WHERE tenant_id=? AND institution_id=? AND payment_id=? AND status IN (\'requested\',\'approved\',\'processed\')');
             $q->execute([$tenant, $institution, $paymentId]);
             $reserved = $this->cents((string) $q->fetchColumn());
-            if ($this->cents($amount) + $reserved > $this->cents((string) $payment['amount'])) throw new \\InvalidArgumentException('The requested refund exceeds the remaining refundable payment balance.');
+            if ($this->cents($amount) + $reserved > $this->cents((string) $payment['amount'])) throw new \InvalidArgumentException('The requested refund exceeds the remaining refundable payment balance.');
             $q = $this->db->prepare('INSERT INTO fin_refunds (tenant_id,institution_id,payment_id,refund_number,amount,reason,status,requested_by_user_id) VALUES (?,?,?,?,?,?,\'requested\',?)');
             $q->execute([$tenant, $institution, $paymentId, 'TMP-' . bin2hex(random_bytes(12)), $amount, $reason, $actor['id']]);
             $id = (int) $this->db->lastInsertId();
@@ -104,7 +104,7 @@ final class AdmissionRefundController
         return $this->mutate($request, 'admission.refund.approve', function (array $actor, TenantContext $context) use ($request): void {
             $id = $this->positiveInt($request, 'refund_id');
             $decision = $this->input($request, 'decision');
-            if (!in_array($decision, ['approved', 'rejected'], true)) throw new \\InvalidArgumentException('Choose approve or reject.');
+            if (!in_array($decision, ['approved', 'rejected'], true)) throw new \InvalidArgumentException('Choose approve or reject.');
             $notes = $this->optional($request, 'decision_notes', 2000);
             $tenant = $actor['tenant'];
             $institution = (int) $context->institutionId;
@@ -112,7 +112,7 @@ final class AdmissionRefundController
             $q = $this->db->prepare('SELECT status FROM fin_refunds WHERE tenant_id=? AND institution_id=? AND refund_id=? FOR UPDATE');
             $q->execute([$tenant, $institution, $id]);
             $old = $q->fetchColumn();
-            if ($old !== 'requested') throw new \\InvalidArgumentException('Only requested refunds can be approved or rejected.');
+            if ($old !== 'requested') throw new \InvalidArgumentException('Only requested refunds can be approved or rejected.');
             $q = $this->db->prepare('UPDATE fin_refunds SET status=?,approved_by_user_id=?,decision_notes=? WHERE tenant_id=? AND institution_id=? AND refund_id=?');
             $q->execute([$decision, $actor['id'], $notes, $tenant, $institution, $id]);
             $this->history($tenant, $institution, $id, $actor['id'], $decision, 'requested', $decision, $notes, null);
@@ -131,15 +131,15 @@ final class AdmissionRefundController
             $q = $this->db->prepare('SELECT r.status,r.payment_id,r.amount,p.status AS payment_status FROM fin_refunds r INNER JOIN fin_payments p ON p.tenant_id=r.tenant_id AND p.institution_id=r.institution_id AND p.payment_id=r.payment_id WHERE r.tenant_id=? AND r.institution_id=? AND r.refund_id=? FOR UPDATE');
             $q->execute([$tenant, $institution, $id]);
             $refund = $q->fetch(PDO::FETCH_ASSOC);
-            if (!$refund || $refund['status'] !== 'approved' || $refund['payment_status'] !== 'posted') throw new \\InvalidArgumentException('Only approved refunds against posted payments can be processed.');
+            if (!$refund || $refund['status'] !== 'approved' || $refund['payment_status'] !== 'posted') throw new \InvalidArgumentException('Only approved refunds against posted payments can be processed.');
             $q = $this->db->prepare('SELECT COALESCE(SUM(amount),0.00) FROM fin_refunds WHERE tenant_id=? AND institution_id=? AND payment_id=? AND status=\'processed\'');
             $q->execute([$tenant, $institution, (int) $refund['payment_id']]);
             if ($this->cents((string) $q->fetchColumn()) + $this->cents((string) $refund['amount']) > $this->cents((string) $this->scalar('SELECT amount FROM fin_payments WHERE tenant_id=? AND institution_id=? AND payment_id=?', [$tenant, $institution, (int) $refund['payment_id']]))) {
-                throw new \\InvalidArgumentException('Processed refunds cannot exceed the original payment amount.');
+                throw new \InvalidArgumentException('Processed refunds cannot exceed the original payment amount.');
             }
             $q = $this->db->prepare('UPDATE fin_refunds SET status=\'processed\',processed_by_user_id=?,processed_at=UTC_TIMESTAMP(6),external_reference=? WHERE tenant_id=? AND institution_id=? AND refund_id=? AND status=\'approved\'');
             $q->execute([$actor['id'], $reference, $tenant, $institution, $id]);
-            if ($q->rowCount() !== 1) throw new \\InvalidArgumentException('This refund was already processed.');
+            if ($q->rowCount() !== 1) throw new \InvalidArgumentException('This refund was already processed.');
             $this->history($tenant, $institution, $id, $actor['id'], 'processed', 'approved', 'processed', null, $reference);
             $this->db->commit();
         });
@@ -173,7 +173,7 @@ final class AdmissionRefundController
         [$user, $context] = $scope;
         try {
             $action(['tenant' => $user->tenantId, 'id' => $user->userId], $context);
-        } catch (\\InvalidArgumentException $exception) {
+        } catch (\InvalidArgumentException $exception) {
             if ($this->db->inTransaction()) $this->db->rollBack();
             return $this->error($context, $exception->getMessage(), 422);
         } catch (Throwable $exception) {
@@ -225,7 +225,7 @@ final class AdmissionRefundController
     private function positiveInt(Request $request, string $key): int
     {
         $value = $request->input($key, '');
-        return is_scalar($value) && ctype_digit((string) $value) && (int) $value > 0 ? (int) $value : throw new \\InvalidArgumentException('Select a valid record.');
+        return is_scalar($value) && ctype_digit((string) $value) && (int) $value > 0 ? (int) $value : throw new \InvalidArgumentException('Select a valid record.');
     }
 
     private function queryId(Request $request, string $key): int
@@ -243,28 +243,28 @@ final class AdmissionRefundController
     private function required(Request $request, string $key, int $max): string
     {
         $value = trim($this->input($request, $key));
-        if ($value === '' || mb_strlen($value) > $max) throw new \\InvalidArgumentException('Complete all required fields within the allowed length.');
+        if ($value === '' || mb_strlen($value) > $max) throw new \InvalidArgumentException('Complete all required fields within the allowed length.');
         return $value;
     }
 
     private function optional(Request $request, string $key, int $max): ?string
     {
         $value = trim($this->input($request, $key));
-        if (mb_strlen($value) > $max) throw new \\InvalidArgumentException('A field exceeds its allowed length.');
+        if (mb_strlen($value) > $max) throw new \InvalidArgumentException('A field exceeds its allowed length.');
         return $value === '' ? null : $value;
     }
 
     private function moneyInput(Request $request, string $key): string
     {
         $value = trim($this->input($request, $key));
-        if (!preg_match('/^\\d{1,11}(?:\\.\\d{1,2})?$/', $value)) throw new \\InvalidArgumentException('Enter a valid amount with up to two decimal places.');
-        preg_match('/^(\\d{1,11})(?:\\.(\\d{1,2}))?$/', $value, $parts);
+        if (!preg_match('/^\d{1,11}(?:\.\d{1,2})?$/', $value)) throw new \InvalidArgumentException('Enter a valid amount with up to two decimal places.');
+        preg_match('/^(\d{1,11})(?:\.(\d{1,2}))?$/', $value, $parts);
         return $parts[1] . '.' . str_pad($parts[2] ?? '', 2, '0');
     }
 
     private function cents(string $value): int
     {
-        if (!preg_match('/^(\\d{1,11})(?:\\.(\\d{1,2}))?$/', $value, $matches)) throw new \\InvalidArgumentException('A stored financial amount is invalid.');
+        if (!preg_match('/^(\d{1,11})(?:\.(\d{1,2}))?$/', $value, $matches)) throw new \InvalidArgumentException('A stored financial amount is invalid.');
         return ((int) $matches[1]) * 100 + (int) str_pad($matches[2] ?? '', 2, '0');
     }
 
