@@ -26,7 +26,7 @@ $tableCount = (int) $pdo->query(
 assertSameValue(95, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(11, $migrationCount, 'All eleven numbered migrations must be recorded.');
+assertSameValue(12, $migrationCount, 'All twelve numbered migrations must be recorded.');
 
 $languageCodes = $pdo->query('SELECT language_code FROM sys_languages ORDER BY language_code')->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['en', 'gu', 'hi'], $languageCodes, 'The initial language catalogue is incomplete.');
@@ -39,6 +39,19 @@ assertSameValue(
     $applicationPermissions,
     'The admission application permission catalogue is incomplete.'
 );
+$financePermissions = $pdo->query(
+    "SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'admission.finance.%' OR permission_key = 'admission.enrollment.create' ORDER BY permission_key"
+)->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(
+    ['admission.enrollment.create', 'admission.finance.collect', 'admission.finance.configure', 'admission.finance.demand', 'admission.finance.view'],
+    $financePermissions,
+    'The admission finance and enrollment permission catalogue is incomplete.'
+);
+$studentLinkColumn = (int) $pdo->query(
+    "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'adm_inquiry_students' AND column_name = 'student_id'"
+)->fetchColumn();
+assertSameValue(1, $studentLinkColumn, 'Prospective students must support central student identity linking.');
+
 $documentPermissionCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.document.view','admission.document.upload','admission.document.verify','admission.document.download')"
 )->fetchColumn();
@@ -120,7 +133,7 @@ try {
 }
 
 printf(
-    "MariaDB verification passed: %d tables, %d migrations, en/gu/hi seeds, cross-tenant FK rejection, and main-campus uniqueness.\n",
+    "MariaDB verification passed: %d tables, %d migrations, en/gu/hi seeds, finance permissions, central student identity linkage, cross-tenant FK rejection, and main-campus uniqueness.\n",
     $tableCount,
     $migrationCount
 );
