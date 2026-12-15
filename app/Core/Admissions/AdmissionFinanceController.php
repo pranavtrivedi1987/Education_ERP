@@ -361,9 +361,35 @@ final class AdmissionFinanceController
             . '<p><strong>Payment no.:</strong> ' . $this->e($receipt['payment_number']) . ' · <strong>Method:</strong> ' . $this->e($receipt['method_name']) . '</p>'
             . '<p><strong>Payer:</strong> ' . $this->e((string) ($receipt['payer_name'] ?? '—')) . ' · <strong>Phone:</strong> ' . $this->e((string) ($receipt['payer_phone'] ?? '—')) . '</p>'
             . '<p><strong>Reference:</strong> ' . $this->e((string) ($receipt['external_transaction_reference'] ?? '—')) . '</p>'
-            . '<h2>Amount received: ' . $this->e($receipt['currency_code'] . ' ' . $receipt['amount']) . '</h2><p>Payment recorded as received by the institution.</p><button onclick="window.print()">Print receipt</button></article>'
+            . '<h2>Amount received: ' . $this->e($receipt['currency_code'] . ' ' . $receipt['amount']) . '</h2><p>Payment recorded as received by the institution.</p><p><a href="/admissions/finance/receipt/pdf?institution_id=' . (int) $context->institutionId . '&receipt_id=' . $receiptId . '">Download PDF receipt</a></p><button onclick="window.print()">Print receipt</button></article>'
             . '<p><a href="/admissions/finance?institution_id=' . (int) $context->institutionId . '">Back to admission finance</a></p>';
         return $this->page($body, $context, 'Fee receipt');
+    }
+
+    public function downloadReceiptPdf(Request $request): Response
+    {
+        $scope = $this->scope($request, 'admission.finance.view');
+        if ($scope instanceof Response) return $scope;
+        [$user, $context] = $scope;
+        $receiptId = $this->queryId($request, 'receipt_id');
+        $rows = $this->rows(
+            'SELECT r.receipt_number,r.issued_at,p.payment_number,p.amount,p.currency_code,p.payer_name,p.payer_phone,p.external_transaction_reference,m.method_name,d.demand_number,a.application_number,e.enrollment_number,COALESCE(s.first_name,st.first_name) AS first_name,COALESCE(s.middle_name,st.middle_name) AS middle_name,COALESCE(s.last_name,st.last_name) AS last_name,i.institution_name '
+            . 'FROM fin_receipts r INNER JOIN fin_payments p ON p.tenant_id=r.tenant_id AND p.institution_id=r.institution_id AND p.payment_id=r.payment_id '
+            . 'INNER JOIN fin_payment_methods m ON m.tenant_id=p.tenant_id AND m.institution_id=p.institution_id AND m.payment_method_id=p.payment_method_id '
+            . 'INNER JOIN fin_payment_allocations pa ON pa.tenant_id=p.tenant_id AND pa.institution_id=p.institution_id AND pa.payment_id=p.payment_id '
+            . 'INNER JOIN fin_fee_demands d ON d.tenant_id=pa.tenant_id AND d.institution_id=pa.institution_id AND d.fee_demand_id=pa.fee_demand_id '
+            . 'LEFT JOIN adm_applications a ON a.tenant_id=d.tenant_id AND a.institution_id=d.institution_id AND a.application_id=d.application_id '
+            . 'LEFT JOIN adm_inquiry_students s ON s.tenant_id=a.tenant_id AND s.institution_id=a.institution_id AND s.inquiry_id=a.inquiry_id AND s.inquiry_student_id=a.inquiry_student_id '
+            . 'LEFT JOIN stu_student_enrollments e ON e.tenant_id=d.tenant_id AND e.institution_id=d.institution_id AND e.enrollment_id=d.enrollment_id '
+            . 'LEFT JOIN stu_students st ON st.tenant_id=e.tenant_id AND st.student_id=e.student_id '
+            . 'INNER JOIN org_institutions i ON i.tenant_id=r.tenant_id AND i.institution_id=r.institution_id '
+            . 'WHERE r.tenant_id=? AND r.institution_id=? AND r.receipt_id=? AND r.status=\\'issued\\' AND p.status=\\'posted\\'',
+            [$user->tenantId, $context->institutionId, $receiptId]
+        );
+        if ($rows === []) return Response::html('Receipt not found.', 404);
+        $pdf = FeeReceiptPdf::render($rows[0]);
+        $filename = 'fee-receipt-' . preg_replace('/[^A-Za-z0-9-]/', '-', (string) $rows[0]['receipt_number']) . '.pdf';
+        return Response::download($pdf, $filename, 'application/pdf');
     }
 
     public function confirmEnrollment(Request $request): Response
