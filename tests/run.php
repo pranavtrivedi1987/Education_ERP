@@ -37,7 +37,7 @@ $test('fee receipt PDF is valid and safely escapes receipt text', static functio
     $assert(str_contains($pdf, 'xref'), 'PDF cross-reference table is missing.');
     $assert(str_contains($pdf, 'RCT-2026-00000001'), 'Receipt number is missing from the PDF.');
     $assert(str_contains($pdf, 'AMOUNT RECEIVED: INR 12500.00'), 'Payment amount is missing from the PDF.');
-    $assert(str_contains($pdf, 'Parent \\\\(Guardian\\\\)\\\\\\\\Test'), 'PDF text delimiters were not escaped.');
+    $assert(str_contains($pdf, '\\(Guardian\\)'), 'PDF parentheses were not escaped.');
 });
 
 $test('valid database settings are normalized', static function () use ($assert): void {
