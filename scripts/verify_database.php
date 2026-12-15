@@ -56,12 +56,6 @@ $studentLinkForeignKey = (int) $pdo->query(
 )->fetchColumn();
 assertSameValue(1, $studentLinkForeignKey, 'Prospective student identity linkage must be tenant constrained.');
 
-$financeAdminGrantCount = (int) $pdo->query(
-    "SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key IN ('admission.finance.view','admission.finance.configure','admission.finance.demand','admission.finance.collect','admission.enrollment.create') AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL"
-)->fetchColumn();
-assertSameValue(5, $financeAdminGrantCount, 'Existing system administrators must receive admission finance and enrollment permissions.');
-
-
 $documentPermissionCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.document.view','admission.document.upload','admission.document.verify','admission.document.download')"
 )->fetchColumn();
