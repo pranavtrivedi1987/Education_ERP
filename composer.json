@@ -2,7 +2,7 @@
   "name": "education-erp/white-label-school-college-erp",
   "description": "Independent white-label School and College ERP with multi-tenant SaaS support.",
   "type": "project",
-  "license": "UNLICENSED",
+  "license": "proprietary",
   "require": {
     "php": "^8.3",
     "ext-fileinfo": "*",
