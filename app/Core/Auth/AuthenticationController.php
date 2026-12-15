@@ -102,7 +102,8 @@ final class AuthenticationController
                 . '<a href="/admin/users?institution_id=' . $institutionId . '">Users</a> · '
                 . '<a href="/admin/roles?institution_id=' . $institutionId . '">Roles</a> · '
                 . '<a href="/academics?institution_id=' . $institutionId . '">Academic setup</a> · '
-                . '<a href="/academics/structure?institution_id=' . $institutionId . '">Terms / sections / offerings</a></li>';
+                . '<a href="/academics/structure?institution_id=' . $institutionId . '">Terms / sections / offerings</a> · '
+                . '<a href="/admissions/inquiries?institution_id=' . $institutionId . '">Admission inquiries</a></li>';
         }
         if ($items === '') {
             $items = '<li>No active institution access is assigned. Contact your tenant administrator.</li>';
