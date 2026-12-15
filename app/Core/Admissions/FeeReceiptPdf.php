@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Admissions;
+namespace EducationERP\Core\Admissions;
 
 /**
  * Small dependency-free PDF renderer for official fee receipts.
