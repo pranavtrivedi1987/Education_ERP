@@ -225,7 +225,7 @@ Migration 001 is an implementation draft. Before it is treated as a release cand
 
 No production database or hosting environment is changed by this repository work.
 
-## 13. Migration 002 verification checklist
+## 14. Migration 002 verification checklist
 
 - Confirm exactly one global module row per `module_key`.
 - Confirm a license cannot reference a subscription belonging to another tenant.
@@ -237,9 +237,9 @@ No production database or hosting environment is changed by this repository work
 - Confirm sensitive settings are encrypted before persistence; the database flag is descriptive and does not perform encryption.
 - Confirm plan/module entitlements are checked server-side and cannot be bypassed by editing tenant module rows through client requests.
 
-Migration 002 is a schema draft until these checks pass on a MariaDB 10.11+ server.\n\n## 14. Migration 003 verification checklist\n\n- Confirm all 13 academic tables are created.\n- Attempt to connect a class, program, subject, section, or offering to a different institution; composite foreign keys must reject it.\n- Attempt to create an offering with both `program_id` and `class_id` populated, or both null; the CHECK constraint must reject it.\n- Verify terms reference an academic year within the same tenant and institution.\n- Verify a section references a class and academic year from the same institution.\n- Verify the academic offering subject map references an offering and subject from the same institution.\n- Test program-subject mappings with multiple term sequence numbers.\n\nMigration 003 remains unverified until executed on MariaDB 10.11+ and the negative tests pass.
+Migration 002 is a schema draft until these checks pass on a MariaDB 10.11+ server.\n\n## 15. Migration 003 verification checklist\n\n- Confirm all 13 academic tables are created.\n- Attempt to connect a class, program, subject, section, or offering to a different institution; composite foreign keys must reject it.\n- Attempt to create an offering with both `program_id` and `class_id` populated, or both null; the CHECK constraint must reject it.\n- Verify terms reference an academic year within the same tenant and institution.\n- Verify a section references a class and academic year from the same institution.\n- Verify the academic offering subject map references an offering and subject from the same institution.\n- Test program-subject mappings with multiple term sequence numbers.\n\nMigration 003 remains unverified until executed on MariaDB 10.11+ and the negative tests pass.
 
-## 15. Migration 004 verification checklist
+## 16. Migration 004 verification checklist
 
 - Confirm all 11 `stu_` tables exist.
 - Attempt to link a student to a guardian in another tenant; the foreign key must reject it.
@@ -250,3 +250,18 @@ Migration 002 is a schema draft until these checks pass on a MariaDB 10.11+ serv
 - Confirm student document storage keys resolve only to private storage controlled by application services.
 
 Migration 004 remains a draft until executed and tested on MariaDB 10.11+.
+
+## 17. Migration 005 verification checklist
+
+- Confirm all admission tables exist and every tenant/institution-owned table contains the ownership keys.
+- Verify a family inquiry can have multiple prospective students and multiple contacts.
+- Verify process-stage and business-status identifiers are independently stored and both changes are auditable.
+- Verify only one current counsellor assignment can exist per inquiry.
+- Verify a class-targeted prospective student cannot also have a program target, and vice versa.
+- Verify an application cannot reference a prospective student from another inquiry or institution.
+- Verify application uniqueness is scoped by academic year, permitting a later-year reapplication.
+- Verify document verification history and approval history retain multiple decisions.
+- Verify an enrollment link cannot connect an application to a different student or to another student's enrollment.
+- Verify fee collection is connected in a subsequent finance migration; no payment data is stored in admission notes.
+
+Migration 005 remains a draft until executed on MariaDB 10.11+ and the negative tests pass.
