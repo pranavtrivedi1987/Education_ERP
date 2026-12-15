@@ -1,7 +1,7 @@
 name: PHP and MariaDB CI
 on:
   push:
-    branches: [main, 'phase-0a/**', 'phase-0b/**', 'phase-1/**', 'phase-2a/**', 'phase-2b/**', 'phase-3b/**', 'phase-3c/**', 'phase-3d/**', 'phase-3e/**']
+    branches: [main, 'phase-0a/**', 'phase-0b/**', 'phase-1/**', 'phase-2a/**', 'phase-2b/**', 'phase-3b/**', 'phase-3c/**', 'phase-3d/**', 'phase-3e/**', 'phase-3f/**']
     paths: ['**.php', '.github/workflows/ci.yml', 'database/migrations/**', 'scripts/**']
   pull_request:
     branches: [main, 'phase-0a/**', 'phase-0b/**', 'phase-1/**', 'phase-2a/**', 'phase-2b/**']

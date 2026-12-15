@@ -26,7 +26,7 @@ $tableCount = (int) $pdo->query(
 assertSameValue(95, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(10, $migrationCount, 'All ten numbered migrations must be recorded.');
+assertSameValue(11, $migrationCount, 'All eleven numbered migrations must be recorded.');
 
 $languageCodes = $pdo->query('SELECT language_code FROM sys_languages ORDER BY language_code')->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['en', 'gu', 'hi'], $languageCodes, 'The initial language catalogue is incomplete.');
@@ -39,6 +39,10 @@ assertSameValue(
     $applicationPermissions,
     'The admission application permission catalogue is incomplete.'
 );
+$documentPermissionCount = (int) $pdo->query(
+    "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.document.view','admission.document.upload','admission.document.verify','admission.document.download')"
+)->fetchColumn();
+assertSameValue(4, $documentPermissionCount, 'The admission document permission catalogue is incomplete.');
 
 $pdo->beginTransaction();
 

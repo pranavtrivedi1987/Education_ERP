@@ -28,7 +28,7 @@ Tenant-owned records are scoped by `tenant_id`. Institution-owned records use te
 
 ### Database foundation
 
-The development branch `phase-0a/database-foundation` contains migrations 000–007, covering 95 tables:
+The development branch `phase-0a/database-foundation` contains migrations 000–007, covering 95 tables, followed by permission-only migrations 008–010:
 
 - Tenant, institution, campus, authentication, roles, permissions, and assignments
 - SaaS plans, licenses, subscriptions, module entitlements, institution settings, and branding
@@ -38,7 +38,7 @@ The development branch `phase-0a/database-foundation` contains migrations 000–
 - Fee structures, demands, payments, receipts, refunds, and concessions
 - Multilingual catalogue, numbering, files, notifications, audit logs, API tokens, webhooks, backups, and cron records
 
-The complete migration set (migrations 000–007; 95 tables) has now passed an automated clean-database run on MariaDB 10.11 in GitHub Actions, including schema/seed checks and tenant-isolation constraint tests. This is CI verification only; it does not modify any customer or production database. A separate customer-environment installation and restore test is still required before release.
+The complete migration set (migrations 000–010; 95 tables plus permission catalogues) has passed an automated clean-database run on MariaDB 10.11 in GitHub Actions, including schema/seed checks, installer integration, and tenant-isolation constraint tests. This is CI verification only; it does not modify any customer or production database. A separate customer-environment installation and restore test is still required before release.
 
 ### PHP foundation
 
@@ -55,7 +55,7 @@ The branch `phase-1/php-foundation` adds:
 - SQL migration statement parser and checksum-aware CLI migration runner
 - Native PHP checks and GitHub Actions CI workflow (no PHPUnit or Composer required)
 
-Phase 3A authentication and Phase 3B user/role administration and core academic catalogues are merged. Phase 3C adds institution-scoped academic terms/semesters, year-specific class sections/divisions, class/program offerings, batches, and offering-to-subject assignments. Phase 3D adds the initial admission inquiry intake and pipeline: family contact and prospective-student capture, configurable default inquiry sources/stages/business statuses, status history, communication notes, and follow-up scheduling. Phase 3E adds formal applications from prospective students, application status progression, auditable approval decisions, manual eligibility checks, and assessment scheduling/results. Private document upload and verification remain a subsequent milestone. This is still an initial administration foundation, not a production-ready full ERP. The PHP foundation is a starting layer, not a completed production application. Phase 2A adds installer preflight and a read-only MariaDB connection test. Phase 2B adds the first-run installer workflow: database migrations on a new/empty database, initial tenant/institution/main-campus creation, administrator account and role provisioning, initial academic year, institution profile and white-label colors, private `.env` generation, and an installation lock. The installer refuses non-empty or partially migrated databases and does not automatically overwrite existing data. Authentication screens, full academic setup (classes/programs/mediums/streams), and admission/fee configuration remain later milestones. The installer must still pass its disposable MariaDB end-to-end CI test and a separate customer-environment review before production use.
+Phase 3A authentication and Phase 3B user/role administration and core academic catalogues are merged. Phase 3C adds institution-scoped academic terms/semesters, year-specific class sections/divisions, class/program offerings, batches, and offering-to-subject assignments. Phase 3D adds the initial admission inquiry intake and pipeline: family contact and prospective-student capture, configurable default inquiry sources/stages/business statuses, status history, communication notes, and follow-up scheduling. Phase 3E adds formal applications from prospective students, application status progression, auditable approval decisions, manual eligibility checks, and assessment scheduling/results. Phase 3F adds private admission document uploads, verification history, role/module-scoped access, quarantined downloads, and a ClamAV scanning CLI worker. New uploads remain unavailable for download or verification until the scanner marks them clean. Payment collection and enrollment linking remain future admission milestones. This is still an initial administration foundation, not a production-ready full ERP. The PHP foundation is a starting layer, not a completed production application. Phase 2A adds installer preflight and a read-only MariaDB connection test. Phase 2B adds the first-run installer workflow: database migrations on a new/empty database, initial tenant/institution/main-campus creation, administrator account and role provisioning, initial academic year, institution profile and white-label colors, private `.env` generation, and an installation lock. The installer refuses non-empty or partially migrated databases and does not automatically overwrite existing data. Authentication screens, full academic setup (classes/programs/mediums/streams), and admission/fee configuration remain later milestones. The installer must still pass its disposable MariaDB end-to-end CI test and a separate customer-environment review before production use.
 
 ## Repository branches
 
@@ -68,6 +68,7 @@ Phase 3A authentication and Phase 3B user/role administration and core academic 
 - [Phase 3B administration and academic setup](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-3b/admin-academic-setup)
 - [Phase 3C academic structure](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-3c/academic-structure)
 - [Phase 3D admission inquiry intake](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-3d/admission-inquiry-intake)
+- [Phase 3F private admission documents](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-3f/private-admission-documents)
 - [Phase 0A draft pull request](https://github.com/pranavtrivedi1987/Education_ERP/pull/1)
 
 ## Local development
@@ -88,7 +89,7 @@ The CLI migration runner is `php bin/migrate.php migrate`. It is intended for ex
 - Never commit `.env`, passwords, API keys, production credentials, or personal data.
 - Only `public/` may be configured as the web document root.
 - Keep source, configuration, sessions, logs, documents, generated files, and backups outside the public web root.
-- Use private storage and validate file type, size, content, and malware scan status.
+- Use private storage and validate file type, size, content, and malware scan status. Admission uploads remain quarantined until ClamAV (`clamdscan`) marks them clean; run `php scripts/scan_admission_documents.php` from the CLI on a scheduled worker.
 - Keep tenant and institution authorization server-side on every request.
 - Use password hashing, session rotation, CSRF protection, output escaping, rate limiting, and audit logging.
 - License expiry must never delete customer data.
