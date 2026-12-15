@@ -571,10 +571,11 @@ final class AdmissionFinanceController
     {
         $q = $this->db->prepare('SELECT COUNT(*) FROM fin_payment_methods WHERE tenant_id=? AND institution_id=?');
         $q->execute([$tenant, $institution]);
-        if ((int) $q->fetchColumn() > 0) return;
-        $insert = $this->db->prepare('INSERT IGNORE INTO fin_payment_methods (tenant_id,institution_id,method_code,method_name,requires_reference,is_active) VALUES (?,?,?,?,?,1)');
-        foreach ([['CASH','Cash',1],['BANK','Bank transfer',1],['CHEQUE','Cheque',1],['CARD','Card terminal',1],['UPI','UPI',1]] as [$code,$name,$reference]) {
-            $insert->execute([$tenant, $institution, $code, $name, $reference]);
+        if ((int) $q->fetchColumn() === 0) {
+            $insert = $this->db->prepare('INSERT IGNORE INTO fin_payment_methods (tenant_id,institution_id,method_code,method_name,requires_reference,is_active) VALUES (?,?,?,?,?,1)');
+            foreach ([['CASH','Cash',1],['BANK','Bank transfer',1],['CHEQUE','Cheque',1],['CARD','Card terminal',1],['UPI','UPI',1]] as [$code,$name,$reference]) {
+                $insert->execute([$tenant, $institution, $code, $name, $reference]);
+            }
         }
         $requiredReference = $this->db->prepare('UPDATE fin_payment_methods SET requires_reference=1 WHERE tenant_id=? AND institution_id=? AND is_active=1');
         $requiredReference->execute([$tenant, $institution]);
