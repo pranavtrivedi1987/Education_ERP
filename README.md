@@ -64,7 +64,8 @@ The PHP foundation is a starting layer, not a completed production application. 
 - [Phase 1 PHP foundation](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-1/php-foundation)
 - [Phase 2A installer preflight](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-2a/installer-preflight)
 - [Phase 2B installer wizard](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-2b/installer-wizard) 
-- [Phase 3A authentication entry](https://github.com/pranavtrivedi1987/Education_ERP/pull/6)\n- [Phase 3B administration and academic setup](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-3b/admin-academic-setup)
+- [Phase 3A authentication entry](https://github.com/pranavtrivedi1987/Education_ERP/pull/6)
+- [Phase 3B administration and academic setup](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-3b/admin-academic-setup)
 - [Phase 0A draft pull request](https://github.com/pranavtrivedi1987/Education_ERP/pull/1)
 
 ## Local development
