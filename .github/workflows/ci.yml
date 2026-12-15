@@ -38,14 +38,21 @@ jobs:
           extensions: fileinfo, json, mbstring, openssl, pdo, pdo_mysql
           coverage: none
 
+      - name: Static migration checks
+        run: python scripts/check_migrations.py
+
       - name: Validate Composer configuration
+        if: hashFiles('composer.json') != ''
         run: composer validate --strict
 
       - name: Install dependencies
+        if: hashFiles('composer.json') != ''
         run: composer install --no-interaction --prefer-dist --no-progress
 
       - name: PHP syntax checks
+        if: hashFiles('composer.json') != ''
         run: composer lint
 
       - name: Unit tests
+        if: hashFiles('composer.json') != ''
         run: composer test
