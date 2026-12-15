@@ -50,7 +50,7 @@ Migration 002 is also a draft until executed and verified on MariaDB 10.11+. It 
 
 1. Confirm migrations 001 and 002 completed successfully in the same disposable development database.
 2. Import `003_academic_foundation.sql`.
-3. Confirm the 12 `acad_` tables exist using phpMyAdmin **Structure** or `SHOW TABLES LIKE 'acad_%'`.
+3. Confirm the 13 `acad_` tables exist using phpMyAdmin **Structure** or `SHOW TABLES LIKE 'acad_%'`.
 4. Inspect key tables with `DESCRIBE acad_academic_years`, `DESCRIBE acad_programs`, `DESCRIBE acad_classes`, and `DESCRIBE acad_academic_offerings`.
 5. Verify tenant/institution ownership by attempting cross-institution foreign-key assignments in a disposable test database.
 6. Verify the offering CHECK constraint rejects rows with both or neither `program_id` and `class_id`.
