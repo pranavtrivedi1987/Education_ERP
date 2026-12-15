@@ -60,7 +60,7 @@ return static function (Router $router): void {
     $router->post('/admissions/applications/assessment', static fn (Request $request): Response => $applications()->assessment($request));
     $router->post('/admissions/applications/decision', static fn (Request $request): Response => $applications()->decision($request));
 
-    $refunds = static fn (): AdmissionRefundController => new AdmissionRefundController(Connection::connect());
+    $concessions = static fn (): AdmissionConcessionController => new AdmissionConcessionController(Connection::connect());\n    $router->get('/admissions/concessions', static fn (Request $request): Response => $concessions()->index($request));\n    $router->post('/admissions/concessions/request', static fn (Request $request): Response => $concessions()->request($request));\n    $router->post('/admissions/concessions/decision', static fn (Request $request): Response => $concessions()->decision($request));\n\n    $refunds = static fn (): AdmissionRefundController => new AdmissionRefundController(Connection::connect());
     $router->get('/admissions/refunds', static fn (Request $request): Response => $refunds()->index($request));
     $router->post('/admissions/refunds/request', static fn (Request $request): Response => $refunds()->request($request));
     $router->post('/admissions/refunds/decision', static fn (Request $request): Response => $refunds()->decision($request));
