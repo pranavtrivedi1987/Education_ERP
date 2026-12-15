@@ -62,6 +62,7 @@ The PHP foundation is a starting layer, not a completed production application. 
 - Stable branch: `main`
 - [Phase 0A database foundation](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-0a/database-foundation)
 - [Phase 1 PHP foundation](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-1/php-foundation)
+- [Phase 2A installer preflight](https://github.com/pranavtrivedi1987/Education_ERP/tree/phase-2a/installer-preflight)
 - [Phase 0A draft pull request](https://github.com/pranavtrivedi1987/Education_ERP/pull/1)
 
 ## Local development
@@ -72,8 +73,8 @@ Requirements: PHP 8.3+, MariaDB 10.11+, and the PHP extensions listed in the CI 
 2. Copy `.env.example` to `.env`.
 3. Create a fresh, disposable development database and a least-privilege database user.
 4. Set the database connection values in `.env`.
-5. Run `composer install`.
-6. Run `composer validate`, `composer lint`, and `composer test`.
+5. Run `php scripts/lint.php` to check PHP syntax.
+6. Run `php tests/run.php` to execute the native PHP tests.
 
 The CLI migration runner is `php bin/migrate.php migrate`. It is intended for explicit CLI use only. Do not run it against production. The installer preflight currently checks requirements and database connectivity only; it does not install or modify a database.
 
