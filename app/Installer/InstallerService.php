@@ -91,8 +91,8 @@ final class InstallerService
         if (!preg_match('/^[A-Za-z0-9._-]{3,100}$/', $data['admin_username'])) {
             $errors[] = 'Administrator username must be 3–100 letters, numbers, dots, underscores, or hyphens.';
         }
-        if (strlen($data['admin_password']) < 12 || strlen($data['admin_password']) > 200) {
-            $errors[] = 'Administrator password must be at least 12 characters and no more than 200 characters.';
+        if (strlen($data['admin_password']) < 12 || strlen($data['admin_password']) > 72) {
+            $errors[] = 'Administrator password must be at least 12 characters and no more than 72 bytes.';
         }
         if (!hash_equals($data['admin_password'], $data['admin_password_confirm'])) {
             $errors[] = 'Administrator password and confirmation do not match.';
@@ -209,6 +209,9 @@ final class InstallerService
                 ...$ids,
             ];
         } catch (Throwable $exception) {
+            if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             return [
                 'ok' => false,
                 'message' => 'Installation could not be completed. ' . $this->safeFailureMessage($exception),
@@ -470,13 +473,18 @@ final class InstallerService
             throw new RuntimeException('A private installation file could not be created. Check file permissions and ensure it does not already exist.');
         }
 
+        $writeSucceeded = false;
         try {
             $written = fwrite($handle, $contents);
             if ($written !== strlen($contents) || !fflush($handle)) {
                 throw new RuntimeException('A private installation file could not be written completely.');
             }
+            $writeSucceeded = true;
         } finally {
             fclose($handle);
+            if (!$writeSucceeded) {
+                @unlink($path);
+            }
         }
 
         if (!@chmod($path, 0600)) {
