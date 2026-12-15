@@ -11,7 +11,7 @@
 
 | File | Purpose | Status |
 |---|---|---|
-| `001_create_platform_organization_auth.sql` | Tenant, institution, campus, users, roles, permissions, memberships, and role assignments | Draft; not yet executed against MariaDB |\n| `002_platform_tenant_settings_and_auth_security.sql` | SaaS plans, modules, subscriptions, licenses, tenant domains, institution profiles/settings/branding, sessions, login attempts, and password resets | Draft; depends on migration 001; not yet executed against MariaDB |\n| `003_academic_foundation.sql` | Academic years/terms, education levels, departments, programs, classes, mediums, streams, subjects, sections, and academic offerings | Draft; depends on migrations 001 and 002; not yet executed against MariaDB |
+| `001_create_platform_organization_auth.sql` | Tenant, institution, campus, users, roles, permissions, memberships, and role assignments | Draft; not yet executed against MariaDB |\n| `002_platform_tenant_settings_and_auth_security.sql` | SaaS plans, modules, subscriptions, licenses, tenant domains, institution profiles/settings/branding, sessions, login attempts, and password resets | Draft; depends on migration 001; not yet executed against MariaDB |\n| `003_academic_foundation.sql` | Academic years/terms, education levels, departments, programs, classes, mediums, streams, subjects, sections, and academic offerings | Draft; depends on migrations 001 and 002; not yet executed against MariaDB |\n| `004_student_identity_and_enrollment.sql` | Central student identities, profiles, addresses, guardians, documents, enrollment, enrollment/status history, and custom fields | Draft; depends on migrations 001–003; not yet executed against MariaDB |
 
 ## Importing migration 001 in a development database
 
@@ -56,3 +56,15 @@ Migration 002 is also a draft until executed and verified on MariaDB 10.11+. It 
 6. Verify the offering CHECK constraint rejects rows with both or neither `program_id` and `class_id`.
 
 Academic values such as Nursery, LKG, UKG, Standards 1–12, English/Gujarati/Hindi mediums, Science/Commerce/Arts streams, programs, semesters, batches, and divisions are configuration data, not hardcoded schema values.
+
+## Importing migration 004
+
+1. Confirm migrations 001, 002, and 003 completed successfully in the same disposable development database.
+2. Import `004_student_identity_and_enrollment.sql`.
+3. Confirm 11 `stu_` tables exist using phpMyAdmin **Structure** or `SHOW TABLES LIKE 'stu_%'`.
+4. Inspect `stu_students`, `stu_student_guardians`, `stu_student_enrollments`, and `stu_student_custom_field_values` with `DESCRIBE`.
+5. Test that student/guardian links cannot cross tenant boundaries.
+6. Test that an active student cannot receive a second active enrollment in the same institution and academic year.
+7. Test that custom field values cannot reference a field definition from another institution.
+
+Student identity remains tenant-wide, while enrollments and custom fields are institution-scoped. Admission application history will be stored separately in the admission module.
