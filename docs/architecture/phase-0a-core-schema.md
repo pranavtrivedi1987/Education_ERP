@@ -225,7 +225,7 @@ Migration 001 is an implementation draft. Before it is treated as a release cand
 
 No production database or hosting environment is changed by this repository work.
 
-## 12. Migration 002 verification checklist
+## 13. Migration 002 verification checklist
 
 - Confirm exactly one global module row per `module_key`.
 - Confirm a license cannot reference a subscription belonging to another tenant.
@@ -237,4 +237,16 @@ No production database or hosting environment is changed by this repository work
 - Confirm sensitive settings are encrypted before persistence; the database flag is descriptive and does not perform encryption.
 - Confirm plan/module entitlements are checked server-side and cannot be bypassed by editing tenant module rows through client requests.
 
-Migration 002 is a schema draft until these checks pass on a MariaDB 10.11+ server.\n\n## 13. Migration 003 verification checklist\n\n- Confirm all 13 academic tables are created.\n- Attempt to connect a class, program, subject, section, or offering to a different institution; composite foreign keys must reject it.\n- Attempt to create an offering with both `program_id` and `class_id` populated, or both null; the CHECK constraint must reject it.\n- Verify terms reference an academic year within the same tenant and institution.\n- Verify a section references a class and academic year from the same institution.\n- Verify the academic offering subject map references an offering and subject from the same institution.\n- Test program-subject mappings with multiple term sequence numbers.\n\nMigration 003 remains unverified until executed on MariaDB 10.11+ and the negative tests pass.
+Migration 002 is a schema draft until these checks pass on a MariaDB 10.11+ server.\n\n## 14. Migration 003 verification checklist\n\n- Confirm all 13 academic tables are created.\n- Attempt to connect a class, program, subject, section, or offering to a different institution; composite foreign keys must reject it.\n- Attempt to create an offering with both `program_id` and `class_id` populated, or both null; the CHECK constraint must reject it.\n- Verify terms reference an academic year within the same tenant and institution.\n- Verify a section references a class and academic year from the same institution.\n- Verify the academic offering subject map references an offering and subject from the same institution.\n- Test program-subject mappings with multiple term sequence numbers.\n\nMigration 003 remains unverified until executed on MariaDB 10.11+ and the negative tests pass.
+
+## 15. Migration 004 verification checklist
+
+- Confirm all 11 `stu_` tables exist.
+- Attempt to link a student to a guardian in another tenant; the foreign key must reject it.
+- Attempt to create an enrollment for an offering from another institution; the foreign key must reject it.
+- Attempt to create two active enrollments for one student in the same institution and academic year; the unique generated key must reject the second.
+- Confirm a student can retain historical enrollments across different institutions in the same tenant.
+- Confirm custom field values cannot reference definitions from another institution.
+- Confirm student document storage keys resolve only to private storage controlled by application services.
+
+Migration 004 remains a draft until executed and tested on MariaDB 10.11+.
