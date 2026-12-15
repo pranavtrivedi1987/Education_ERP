@@ -7,6 +7,7 @@ use EducationERP\Installer\InstallerService;
 require dirname(__DIR__) . '/bootstrap/app.php';
 
 $databaseName = 'education_erp_installer_ci';
+$existingDatabaseName = 'education_erp_installer_existing_ci';
 $databaseUser = (string) (getenv('CI_DB_USERNAME') ?: 'education_erp_ci');
 $databasePassword = (string) (getenv('CI_DB_PASSWORD') ?: '');
 $rootPassword = (string) (getenv('CI_DB_ROOT_PASSWORD') ?: '');
@@ -120,7 +121,34 @@ try {
         throw new RuntimeException('A second installation attempt was not blocked by the installation lock.');
     }
 
-    fwrite(STDOUT, "Installer integration verification passed: migrations, tenant, institution, campus, administrator, roles, academic year, branding, settings, private files, and installation lock.\n");
+    @unlink($envPath);
+    @unlink($lockPath);
+    $createdEnv = false;
+    $createdLock = false;
+
+    $root->exec("CREATE DATABASE IF NOT EXISTS \`{$existingDatabaseName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    $root->exec("GRANT ALL PRIVILEGES ON \`{$existingDatabaseName}\`.* TO '{$databaseUser}'@'%'");
+    $existingPdo = new PDO(
+        sprintf('mysql:host=127.0.0.1;port=3306;dbname=%s;charset=utf8mb4', $existingDatabaseName),
+        $databaseUser,
+        $databasePassword,
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+    );
+    $existingPdo->exec('CREATE TABLE sentinel_data (id INT NOT NULL PRIMARY KEY, value_text VARCHAR(50) NOT NULL)');
+    $existingPdo->exec("INSERT INTO sentinel_data (id, value_text) VALUES (1, 'keep-this-row')");
+
+    $existingInput = $input;
+    $existingInput['db_database'] = $existingDatabaseName;
+    $existingResult = (new InstallerService())->install($existingInput);
+    if (($existingResult['ok'] ?? true) !== false) {
+        throw new RuntimeException('Installer did not refuse a non-empty database.');
+    }
+    $sentinelCount = (int) $existingPdo->query('SELECT COUNT(*) FROM sentinel_data')->fetchColumn();
+    if ($sentinelCount !== 1 || is_file($envPath) || is_file($lockPath)) {
+        throw new RuntimeException('The non-empty database rejection modified existing data or created installation files.');
+    }
+
+    fwrite(STDOUT, "Installer integration verification passed: fresh install, provisioning, private files, lock, repeat-install block, and non-empty database protection.\n");
 } finally {
     if ($createdEnv && is_file($envPath)) {
         unlink($envPath);
@@ -130,5 +158,6 @@ try {
     }
     if ($root instanceof PDO) {
         $root->exec("DROP DATABASE IF EXISTS `{$databaseName}`");
+        $root->exec("DROP DATABASE IF EXISTS `{$existingDatabaseName}`");
     }
 }
