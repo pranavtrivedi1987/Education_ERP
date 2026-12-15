@@ -106,7 +106,7 @@ final class InstallerController
                 ($success ? 'Installation complete' : 'Installation not completed') . '</h2><p>' .
                 $this->escape((string) ($result['message'] ?? '')) . '</p>';
             if ($success) {
-                $notice .= '<p><strong>Next:</strong> Open your application URL and sign in using the administrator username and password you created.</p>';
+                $notice .= '<p><strong>Next:</strong> The initial administrator account is provisioned. The login interface is part of the next authentication milestone; keep this installation private until that milestone is complete.</p>';
             }
             $notice .= '</section>';
         }
@@ -127,7 +127,7 @@ final class InstallerController
             . $this->input('db_database', 'Database name', '', 'text', true)
             . $this->input('db_username', 'Database username', '', 'text', true)
             . $this->input('db_password', 'Database password', '', 'password', false)
-            . '<button class="secondary" type="submit" formaction="/install/database-check" formmethod="post">Test database connection</button></fieldset>'
+            . '<button class="secondary" type="submit" formaction="/install/database-check" formmethod="post" formnovalidate>Test database connection</button></fieldset>'
             . '<fieldset><legend>3. Deployment and organization</legend>'
             . '<label>Deployment mode<select name="deployment_mode"><option value="standalone">Standalone installation</option><option value="saas">Multi-tenant SaaS installation</option></select></label>'
             . $this->input('tenant_name', 'Trust / tenant name', '', 'text', true)
