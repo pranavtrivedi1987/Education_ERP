@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Admissions;
+namespace EducationERP\Core\Admissions;
 
-use EducationERP\\Core\\Auth\\AuthenticationGuard;
-use EducationERP\\Core\\Auth\\AuthorizationException;
-use EducationERP\\Core\\Auth\\AuthorizationService;
-use EducationERP\\Core\\Http\\Request;
-use EducationERP\\Core\\Http\\Response;
-use EducationERP\\Core\\MultiTenancy\\TenantContext;
-use EducationERP\\Core\\MultiTenancy\\TenantContextResolver;
+use EducationERP\Core\Auth\AuthenticationGuard;
+use EducationERP\Core\Auth\AuthorizationException;
+use EducationERP\Core\Auth\AuthorizationService;
+use EducationERP\Core\Http\Request;
+use EducationERP\Core\Http\Response;
+use EducationERP\Core\MultiTenancy\TenantContext;
+use EducationERP\Core\MultiTenancy\TenantContextResolver;
 use PDO;
 
 final class AdmissionFinanceReportController
@@ -22,7 +22,7 @@ final class AdmissionFinanceReportController
         $scope = $this->scope($request);
         if ($scope instanceof Response) return $scope;
         [$user, $context] = $scope;
-        [$from, $to] = $this->dateRange($request);
+        [$from, $to] = $this->dateRange($request);\n        if ($from === 'invalid') return Response::html('Enter a valid date range. The start date must not be after the end date, and future dates are not allowed.', 422);
         $tenant = $user->tenantId;
         $institution = (int) $context->institutionId;
         $params = [$tenant, $institution, $from . ' 00:00:00', $to . ' 23:59:59'];
@@ -134,7 +134,7 @@ final class AdmissionFinanceReportController
         $from = $from === '' ? gmdate('Y-m-01') : $from;
         $to = $to === '' ? gmdate('Y-m-d') : $to;
         foreach ([$from, $to] as $date) {
-            $parsed = \\DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+            $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
             if (!$parsed || $parsed->format('Y-m-d') !== $date) return ['invalid', 'invalid'];
         }
         if ($from > $to || $from < '2000-01-01' || $to > gmdate('Y-m-d')) return ['invalid', 'invalid'];
@@ -154,7 +154,7 @@ final class AdmissionFinanceReportController
     private function page(string $body, TenantContext $context): Response
     {
         $institution = (int) $context->institutionId;
-        return Response::html('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admission finance reports</title><style>body{font:16px system-ui,sans-serif;background:#f5f7fb;color:#172033;margin:0}main{max-width:1200px;margin:2rem auto;padding:1.5rem;background:#fff;border-radius:12px}nav,.grid{display:flex;gap:1rem;flex-wrap:wrap}a{color:#1d4ed8}section{border-top:1px solid #dbe2ea;margin-top:2rem;padding-top:1rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}label{display:flex;flex-direction:column;gap:.35rem}input{font:inherit;padding:.55rem;border:1px solid #9aa7b8;border-radius:6px}button{padding:.65rem 1rem;background:#1d4ed8;color:#fff;border:0;border-radius:6px;cursor:pointer}table{width:100%;border-collapse:collapse;margin:.7rem 0}th,td{text-align:left;padding:.6rem;border-bottom:1px solid #e2e8f0}</style></head><body><main><nav><a href="/dashboard">Dashboard</a><a href="/admissions/finance?institution_id=' . $institution . '">Admission finance</a><a href="/admissions/finance/installments?institution_id=' . $institution . '">Installments</a><a href="/admissions/refunds?institution_id=' . $institution . '">Refunds</a></nav>' . $body . '</main></body></html>');
+        return Response::html('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admission finance reports</title><style>body{font:16px system-ui,sans-serif;background:#f5f7fb;color:#172033;margin:0}main{max-width:1200px;margin:2rem auto;padding:1.5rem;background:#fff;border-radius:12px}nav,.grid{display:flex;gap:1rem;flex-wrap:wrap}a{color:#1d4ed8}section{border-top:1px solid #dbe2ea;margin-top:2rem;padding-top:1rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}label{display:flex;flex-direction:column;gap:.35rem}input{font:inherit;padding:.55rem;border:1px solid #9aa7b8;border-radius:6px}button{padding:.65rem 1rem;background:#1d4ed8;color:#fff;border:0;border-radius:6px;cursor:pointer}table{width:100%;border-collapse:collapse;margin:.7rem 0}th,td{text-align:left;padding:.6rem;border-bottom:1px solid #e2e8f0}</style></head><body><main><nav><a href="/dashboard">Dashboard</a><a href="/admissions/finance?institution_id=' . $institution . '">Admission finance</a><a href="/admissions/finance/installments?institution_id=' . $institution . '">Installments</a><a href="/admissions/refunds?institution_id=' . $institution . '">Refunds</a><a href="/admissions/finance/reports?institution_id=' . $institution . '">Reports</a></nav>' . $body . '</main></body></html>');
     }
 
     private function id(Request $request, string $key): int
@@ -171,7 +171,7 @@ final class AdmissionFinanceReportController
 
     private function cents(string $amount): int
     {
-        if (!preg_match('/^(\\d{1,11})(?:\\.(\\d{1,2}))?$/', $amount, $matches)) throw new \\InvalidArgumentException('Invalid stored amount.');
+        if (!preg_match('/^(\d{1,11})(?:\.(\d{1,2}))?$/', $amount, $matches)) throw new \InvalidArgumentException('Invalid stored amount.');
         return ((int) $matches[1]) * 100 + (int) str_pad($matches[2] ?? '', 2, '0');
     }
 
@@ -182,7 +182,7 @@ final class AdmissionFinanceReportController
 
     private function csvText(string $value): string
     {
-        return preg_match('/^[=+@\\-]/', $value) ? "'" . $value : $value;
+        return preg_match('/^[=+@\-]/', $value) ? "'" . $value : $value;
     }
 
     private function e(string $value): string
