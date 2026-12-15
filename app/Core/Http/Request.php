@@ -11,6 +11,7 @@ final class Request
      * @param array<string, mixed> $body
      * @param array<string, string> $headers
      * @param array<string, mixed> $server
+     * @param array<string, mixed> $files
      */
     public function __construct(
         private readonly string $method,
@@ -18,7 +19,8 @@ final class Request
         private readonly array $query = [],
         private readonly array $body = [],
         private readonly array $headers = [],
-        private readonly array $server = []
+        private readonly array $server = [],
+        private readonly array $files = []
     ) {
     }
 
@@ -48,7 +50,7 @@ final class Request
             $body = is_array($decoded) ? $decoded : [];
         }
 
-        return new self($method, self::normalizePath($path), $_GET, $body, $headers, $_SERVER);
+        return new self($method, self::normalizePath($path), $_GET, $body, $headers, $_SERVER, $_FILES);
     }
 
     public function method(): string
@@ -64,6 +66,13 @@ final class Request
     public function input(string $key, mixed $default = null): mixed
     {
         return $this->body[$key] ?? $this->query[$key] ?? $default;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function file(string $key): ?array
+    {
+        $file = $this->files[$key] ?? null;
+        return is_array($file) ? $file : null;
     }
 
     public function header(string $name, ?string $default = null): ?string
