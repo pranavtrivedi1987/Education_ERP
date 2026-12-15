@@ -225,7 +225,7 @@ Migration 001 is an implementation draft. Before it is treated as a release cand
 
 No production database or hosting environment is changed by this repository work.
 
-## 14. Migration 002 verification checklist
+## 15. Migration 002 verification checklist
 
 - Confirm exactly one global module row per `module_key`.
 - Confirm a license cannot reference a subscription belonging to another tenant.
@@ -237,9 +237,9 @@ No production database or hosting environment is changed by this repository work
 - Confirm sensitive settings are encrypted before persistence; the database flag is descriptive and does not perform encryption.
 - Confirm plan/module entitlements are checked server-side and cannot be bypassed by editing tenant module rows through client requests.
 
-Migration 002 is a schema draft until these checks pass on a MariaDB 10.11+ server.\n\n## 15. Migration 003 verification checklist\n\n- Confirm all 13 academic tables are created.\n- Attempt to connect a class, program, subject, section, or offering to a different institution; composite foreign keys must reject it.\n- Attempt to create an offering with both `program_id` and `class_id` populated, or both null; the CHECK constraint must reject it.\n- Verify terms reference an academic year within the same tenant and institution.\n- Verify a section references a class and academic year from the same institution.\n- Verify the academic offering subject map references an offering and subject from the same institution.\n- Test program-subject mappings with multiple term sequence numbers.\n\nMigration 003 remains unverified until executed on MariaDB 10.11+ and the negative tests pass.
+Migration 002 is a schema draft until these checks pass on a MariaDB 10.11+ server.\n\n## 16. Migration 003 verification checklist\n\n- Confirm all 13 academic tables are created.\n- Attempt to connect a class, program, subject, section, or offering to a different institution; composite foreign keys must reject it.\n- Attempt to create an offering with both `program_id` and `class_id` populated, or both null; the CHECK constraint must reject it.\n- Verify terms reference an academic year within the same tenant and institution.\n- Verify a section references a class and academic year from the same institution.\n- Verify the academic offering subject map references an offering and subject from the same institution.\n- Test program-subject mappings with multiple term sequence numbers.\n\nMigration 003 remains unverified until executed on MariaDB 10.11+ and the negative tests pass.
 
-## 16. Migration 004 verification checklist
+## 17. Migration 004 verification checklist
 
 - Confirm all 11 `stu_` tables exist.
 - Attempt to link a student to a guardian in another tenant; the foreign key must reject it.
@@ -251,7 +251,7 @@ Migration 002 is a schema draft until these checks pass on a MariaDB 10.11+ serv
 
 Migration 004 remains a draft until executed and tested on MariaDB 10.11+.
 
-## 17. Migration 005 verification checklist
+## 18. Migration 005 verification checklist
 
 - Confirm all admission tables exist and every tenant/institution-owned table contains the ownership keys.
 - Verify a family inquiry can have multiple prospective students and multiple contacts.
@@ -265,3 +265,17 @@ Migration 004 remains a draft until executed and tested on MariaDB 10.11+.
 - Verify fee collection is connected in a subsequent finance migration; no payment data is stored in admission notes.
 
 Migration 005 remains a draft until executed on MariaDB 10.11+ and the negative tests pass.
+
+## 19. Migration 006 verification checklist
+
+- Confirm all 12 `fin_` tables exist.
+- Verify fee structure items reference a category and structure from the same institution.
+- Verify each fee demand targets exactly one application or enrollment.
+- Verify demand items, payments, and allocations cannot cross tenant/institution boundaries.
+- Verify a receipt cannot be issued twice for the same payment.
+- Verify payment allocations cannot exceed posted payment amounts (application transaction test).
+- Verify refunds cannot exceed refundable collected amounts (application transaction test).
+- Verify concession decisions are authorized and approval levels are audited.
+- Verify cancelled or failed payments cannot be treated as collected fees.
+
+Migration 006 remains a draft until executed on MariaDB 10.11+ and finance transaction tests pass.
