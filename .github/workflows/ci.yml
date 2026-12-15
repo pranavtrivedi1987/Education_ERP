@@ -7,6 +7,7 @@ on:
       - phase-0a/**
       - phase-0b/**
       - phase-1/**
+      - phase-2a/**
     paths:
       - '**.php'
       - 'composer.json'
@@ -20,6 +21,7 @@ on:
       - phase-0a/**
       - phase-0b/**
       - phase-1/**
+      - phase-2a/**
     paths:
       - '**.php'
       - 'composer.json'
