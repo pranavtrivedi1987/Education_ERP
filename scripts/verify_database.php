@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(96, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(98, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(13, $migrationCount, 'All thirteen numbered migrations must be recorded.');
+assertSameValue(14, $migrationCount, 'All fourteen numbered migrations must be recorded.');
 
 $languageCodes = $pdo->query('SELECT language_code FROM sys_languages ORDER BY language_code')->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['en', 'gu', 'hi'], $languageCodes, 'The initial language catalogue is incomplete.');
@@ -78,6 +78,19 @@ $refundHistoryTable = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'fin_refund_history'"
 )->fetchColumn();
 assertSameValue(1, $refundHistoryTable, 'The append-only refund history table is missing.');
+$concessionPermissions = $pdo->query(
+    "SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'admission.concession.%' ORDER BY permission_key"
+)->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(
+    ['admission.concession.approve', 'admission.concession.request', 'admission.concession.view'],
+    $concessionPermissions,
+    'The admission concession permission catalogue is incomplete.'
+);
+$concessionTables = (int) $pdo->query(
+    "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('fin_concession_requests','fin_concession_history')"
+)->fetchColumn();
+assertSameValue(2, $concessionTables, 'The concession request and history tables are incomplete.');
+
 
 $pdo->beginTransaction();
 

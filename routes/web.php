@@ -10,6 +10,7 @@ use EducationERP\Core\Admissions\ApplicationController;
 use EducationERP\Core\Admissions\AdmissionDocumentController;
 use EducationERP\Core\Admissions\AdmissionFinanceController;
 use EducationERP\Core\Admissions\AdmissionRefundController;
+use EducationERP\Core\Admissions\AdmissionConcessionController;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
@@ -59,6 +60,11 @@ return static function (Router $router): void {
     $router->post('/admissions/applications/eligibility', static fn (Request $request): Response => $applications()->eligibility($request));
     $router->post('/admissions/applications/assessment', static fn (Request $request): Response => $applications()->assessment($request));
     $router->post('/admissions/applications/decision', static fn (Request $request): Response => $applications()->decision($request));
+
+    $concessions = static fn (): AdmissionConcessionController => new AdmissionConcessionController(Connection::connect());
+    $router->get('/admissions/concessions', static fn (Request $request): Response => $concessions()->index($request));
+    $router->post('/admissions/concessions/request', static fn (Request $request): Response => $concessions()->request($request));
+    $router->post('/admissions/concessions/decision', static fn (Request $request): Response => $concessions()->decision($request));
 
     $refunds = static fn (): AdmissionRefundController => new AdmissionRefundController(Connection::connect());
     $router->get('/admissions/refunds', static fn (Request $request): Response => $refunds()->index($request));
