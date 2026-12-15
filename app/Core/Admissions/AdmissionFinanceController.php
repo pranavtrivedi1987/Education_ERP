@@ -405,7 +405,7 @@ final class AdmissionFinanceController
             }
 
             $paidRows = $this->rows('SELECT COALESCE(SUM(pa.allocated_amount),0.00) AS paid FROM fin_payment_allocations pa INNER JOIN fin_payments p ON p.tenant_id=pa.tenant_id AND p.institution_id=pa.institution_id AND p.payment_id=pa.payment_id WHERE pa.tenant_id=? AND pa.institution_id=? AND pa.fee_demand_id=? AND p.status=\'posted\'', [$tenant, $institution, (int) $demand[0]['fee_demand_id']]);
-            if ($this->toCents((string) $paidRows[0]['paid']) < $this->toCents((string) $demand[0]['net_amount'])) throw new \\InvalidArgumentException('The recorded posted payments do not cover the full admission demand.');
+            if ($this->toCents((string) $paidRows[0]['paid']) < $this->toCents((string) $demand[0]['net_amount'])) throw new \InvalidArgumentException('The recorded posted payments do not cover the full admission demand.');
             $offeringId = (int) $demand[0]['offering_id'];
             $q = $this->db->prepare('SELECT offering_id FROM acad_academic_offerings WHERE tenant_id=? AND institution_id=? AND academic_year_id=? AND offering_id=? AND status=\'active\'');
             $q->execute([$tenant, $institution, (int) $application['academic_year_id'], $offeringId]);
@@ -421,6 +421,13 @@ final class AdmissionFinanceController
             $q->execute([$enrollmentNumber, $tenant, $institution, $enrollmentId]);
             $q = $this->db->prepare('INSERT INTO stu_student_enrollment_history (tenant_id,institution_id,enrollment_id,event_type,new_status,event_notes,changed_by_user_id) VALUES (?,?,?,\'created\',\'active\',?,?)');
             $q->execute([$tenant, $institution, $enrollmentId, 'Admission confirmed from application ' . $application['application_number'], $user['id']]);
+            $q = $this->db->prepare('SELECT business_status_id FROM adm_business_statuses WHERE tenant_id=? AND institution_id=? AND status_code=\'enrolled\' AND is_active=1 LIMIT 1');
+            $q->execute([$tenant, $institution]);
+            $enrolledStatusId = $q->fetchColumn();
+            if ($enrolledStatusId !== false) {
+                $q = $this->db->prepare('UPDATE adm_inquiries SET business_status_id=? WHERE tenant_id=? AND institution_id=? AND inquiry_id=?');
+                $q->execute([(int) $enrolledStatusId, $tenant, $institution, (int) $application['inquiry_id']]);
+            }
             $q = $this->db->prepare('UPDATE adm_applications SET application_status=\'enrolled\' WHERE tenant_id=? AND institution_id=? AND application_id=?');
             $q->execute([$tenant, $institution, $applicationId]);
             $this->audit($request, $tenant, $institution, $user['id'], 'admission.enrollment.confirmed', 'student_enrollment', $enrollmentId, ['enrollment_number' => $enrollmentNumber, 'student_id' => $studentId, 'application_id' => $applicationId]);
