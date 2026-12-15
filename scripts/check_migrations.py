@@ -27,6 +27,8 @@ EXPECTED_TABLES = {
     "012_admission_refund_workflow.sql": 1,
     "013_admission_concession_approval.sql": 2,
     "014_admission_recurring_installments.sql": 1,
+    "015_student_records_permissions.sql": 0,
+    "016_student_attendance.sql": 2,
 }
 
 
