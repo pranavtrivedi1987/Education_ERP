@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(105, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(106, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(19, $migrationCount, 'All nineteen numbered migrations must be recorded.');
+assertSameValue(20, $migrationCount, 'All twenty numbered migrations must be recorded.');
 
 $languageCodes = $pdo->query('SELECT language_code FROM sys_languages ORDER BY language_code')->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['en', 'gu', 'hi'], $languageCodes, 'The initial language catalogue is incomplete.');
@@ -123,6 +123,13 @@ $timetablePermissions = $pdo->query("SELECT permission_key FROM auth_permissions
 assertSameValue(['timetable.manage', 'timetable.view'], $timetablePermissions, 'The timetable permission catalogue is incomplete.');
 $timetableTable = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='acad_timetable_entries'")->fetchColumn();
 assertSameValue(1, $timetableTable, 'The timetable entry table is missing.');
+
+$portalPermissionCount = (int) $pdo->query("SELECT COUNT(*) FROM auth_permissions WHERE permission_key='portal.links.manage'")->fetchColumn();
+assertSameValue(1, $portalPermissionCount, 'The portal link management permission is missing.');
+$portalTableCount = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='portal_account_links'")->fetchColumn();
+assertSameValue(1, $portalTableCount, 'The portal account link table is missing.');
+$portalGuardianForeignKey = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='portal_account_links' AND CONSTRAINT_NAME='fk_portal_link_guardian' AND REFERENCED_TABLE_NAME='stu_student_guardians'")->fetchColumn();
+assertSameValue(1, $portalGuardianForeignKey, 'Portal guardian links must reference an existing student-guardian relationship.');
 
 $pdo->beginTransaction();
 
