@@ -36,7 +36,7 @@ final class TransportController
         $routes=$canRoutes?$this->rows('SELECT r.*,COUNT(s.route_stop_id) AS stop_count FROM trn_routes r LEFT JOIN trn_route_stops s ON s.tenant_id=r.tenant_id AND s.institution_id=r.institution_id AND s.route_id=r.route_id AND s.status=\'active\' WHERE r.tenant_id=? AND r.institution_id=? GROUP BY r.route_id ORDER BY r.route_name LIMIT 300',[$tenant,$institution]):[];
         $stops=$canRoutes?$this->rows('SELECT s.*,r.route_code,r.route_name FROM trn_route_stops s INNER JOIN trn_routes r ON r.tenant_id=s.tenant_id AND r.institution_id=s.institution_id AND r.route_id=s.route_id WHERE s.tenant_id=? AND s.institution_id=? ORDER BY r.route_name,s.stop_sequence LIMIT 1000',[$tenant,$institution]):[];
         $enabled=(int)$settings['is_enabled']===1;
-        $html='<h1>Transport management</h1><p>Institution transport settings, fleet, driver records, routes and ordered stops. Student allocations and transport billing are planned separately.</p>';
+        $html='<h1>Transport management</h1><p>Institution transport settings, fleet, drivers, routes, student allocations, billing, maintenance and compliance.</p>';
         if($canSettings && $this->allows($user,$context,'transport.settings.manage')){
             $html.='<section><h2>Transport settings</h2><form method="post" action="/transport/settings">'.$this->hidden($context)
                 .'<label><input type="checkbox" name="is_enabled" value="1"'.($enabled?' checked':'').'> Enable transport module for this institution</label>'
