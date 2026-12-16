@@ -22,6 +22,12 @@ final class InventoryPolicy
         return number_format($quantity, 3, '.', '');
     }
 
+    public static function validateQuantityOrZero(string $value): string
+    {
+        if ($value === '0' || $value === '0.0' || $value === '0.00' || $value === '0.000') return '0.000';
+        return self::validateQuantity($value);
+    }
+
     public static function validateMoney(string $value): string
     {
         if (!preg_match('/^(?:0|[1-9][0-9]{0,10})(?:\.[0-9]{1,2})?$/D', $value)) {
