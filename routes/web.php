@@ -151,7 +151,7 @@ return static function (Router $router): void {
     $router->post('/staff/attendance/mark', static fn (Request $request): Response => $staffAttendance()->mark($request));
     $router->post('/staff/attendance/finalize', static fn (Request $request): Response => $staffAttendance()->finalize($request));
 
-    $staffLeave = static fn (): StaffLeaveController => new StaffLeaveController(Connection::connect());
+    $staffLeave = static fn (): StaffLeaveController => new StaffLeaveController(Connection::connect());\n    $staffHolidays = static fn (): StaffHolidayController => new StaffHolidayController(Connection::connect());\n    $router->get('/staff/holidays', static fn (Request $request): Response => $staffHolidays()->index($request));\n    $router->post('/staff/holidays/create', static fn (Request $request): Response => $staffHolidays()->create($request));\n    $router->post('/staff/holidays/status', static fn (Request $request): Response => $staffHolidays()->updateStatus($request));
     $router->get('/staff/leave', static fn (Request $request): Response => $staffLeave()->index($request));
     $router->post('/staff/leave/type', static fn (Request $request): Response => $staffLeave()->createType($request));
     $router->post('/staff/leave/request', static fn (Request $request): Response => $staffLeave()->createRequest($request));
