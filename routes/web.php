@@ -20,6 +20,7 @@ use EducationERP\Core\Timetable\TimetableController;
 use EducationERP\Core\Portal\PortalController;
 use EducationERP\Core\Finance\StudentFinanceController;
 use EducationERP\Core\Staff\StaffController;
+use EducationERP\Core\Staff\StaffHolidayController;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
@@ -152,6 +153,10 @@ return static function (Router $router): void {
     $router->post('/staff/attendance/finalize', static fn (Request $request): Response => $staffAttendance()->finalize($request));
 
     $staffLeave = static fn (): StaffLeaveController => new StaffLeaveController(Connection::connect());
+    $staffHolidays = static fn (): StaffHolidayController => new StaffHolidayController(Connection::connect());
+    $router->get('/staff/holidays', static fn (Request $request): Response => $staffHolidays()->index($request));
+    $router->post('/staff/holidays/create', static fn (Request $request): Response => $staffHolidays()->create($request));
+    $router->post('/staff/holidays/status', static fn (Request $request): Response => $staffHolidays()->updateStatus($request));
     $router->get('/staff/leave', static fn (Request $request): Response => $staffLeave()->index($request));
     $router->post('/staff/leave/type', static fn (Request $request): Response => $staffLeave()->createType($request));
     $router->post('/staff/leave/request', static fn (Request $request): Response => $staffLeave()->createRequest($request));

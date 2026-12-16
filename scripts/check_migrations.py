@@ -36,6 +36,7 @@ EXPECTED_TABLES = {
     "021_staff_directory.sql": 1,
     "022_staff_attendance.sql": 2,
     "023_staff_leave_management.sql": 2,
+    "024_staff_holiday_calendar.sql": 1,
 }
 
 

@@ -39,7 +39,8 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `021_staff_directory.sql` | 1 | Institution-scoped staff directory, employment status, and HR permissions | CI-verified; not production-deployed |
 | `022_staff_attendance.sql` | 2 | Institution-scoped daily staff attendance, check-in/out times, finalization, and HR permissions | CI-verified; not production-deployed |
 | `023_staff_leave_management.sql` | 2 | Institution leave categories, staff leave requests, approval decisions, cancellation, and HR permissions | CI-verified; not production-deployed |
-| **Total** | **111** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, and staff leave | **CI-verified; not production-deployed** |
+| `024_staff_holiday_calendar.sql` | 1 | Institution-scoped public, institutional, and optional holiday calendar with HR permissions | CI-verified; not production-deployed |
+| **Total** | **112** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, and holiday calendar | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -195,3 +196,11 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Test tenant/institution isolation, duplicate employee numbers, invalid department references, CSRF rejection, and status transitions.
 - This milestone is a staff directory and basic employment lifecycle only; payroll, leave, staff attendance, and statutory calculations are not included.
 \n\n### 022 — Staff attendance\n\n- Confirm daily attendance sessions are unique per institution and date.\n- Verify attendance records reference staff members in the same tenant and institution.\n- Verify each staff member can have only one record per session.\n- Verify statuses are limited to present, absent, late, half-day, and excused; check-out cannot precede check-in.\n- Confirm view, mark, and finalize permissions are granted to system tenant/institution administrators under the HR entitlement.\n- Test CSRF rejection, institution isolation, exact active-staff roster validation, duplicate submissions, and finalized-session immutability.\n- Attendance does not automatically create or approve leave, payroll, overtime, or statutory calculations.\n\n\n### 023 — Staff leave management\n\n- Confirm leave categories are unique by code within each institution and are tenant/institution scoped.\n- Verify leave requests reference staff members and leave categories in the same institution.\n- Verify end dates cannot precede start dates and half-day requests are restricted to one date.\n- Confirm pending requests that overlap existing pending or approved requests for the same staff member are rejected.\n- Confirm request, approval/rejection, and cancellation actions are recorded in the audit log.\n- Verify view, create, category management, decision, and cancellation permissions are granted to system tenant/institution administrators under the HR entitlement.\n- Leave duration is a calendar-day display only; weekends/holidays, entitlement accrual, carry-forward, payroll deductions, and attendance synchronization are not calculated in this milestone.\n
+
+### 024 — Staff holiday calendar
+
+- Confirm holiday dates are unique within each tenant and institution.
+- Verify holiday records are institution-scoped and created by an existing tenant user.
+- Confirm view/manage permissions are granted to system tenant/institution administrators under the HR entitlement.
+- Test create, deactivate, and reactivate actions, CSRF rejection, duplicate dates, and cross-institution isolation.
+- Active public and institutional holidays are excluded from displayed staff leave duration; optional holidays remain informational. Weekends, leave entitlement balances, accrual, and payroll are not calculated.
