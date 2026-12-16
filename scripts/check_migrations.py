@@ -47,6 +47,7 @@ EXPECTED_TABLES = {
     "032_transport_fees_and_collections.sql": 3,
     "033_vehicle_maintenance_and_compliance.sql": 2,
     "034_transport_registers_and_reports.sql": 0,
+    "035_inventory_management.sql": 8,
 }
 
 

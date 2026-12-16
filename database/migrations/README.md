@@ -50,7 +50,8 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `032_transport_fees_and_collections.sql` | 3 | Institution transport fee plans, student allocation billing demands, shared-payment allocations, receipts, and permissions | CI-verified; not production-deployed |
 | `033_vehicle_maintenance_and_compliance.sql` | 2 | Vehicle maintenance history/schedules, vehicle and driver compliance registers, expiry monitoring, and permissions | CI-verified; not production-deployed |
 | `034_transport_registers_and_reports.sql` | 0 | Institution-scoped transport register/report view and CSV export permissions | CI-verified; not production-deployed |
-| **Total** | **133** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, and transport management, billing, maintenance, compliance, registers, and reports | **CI-verified; not production-deployed** |
+| `035_inventory_management.sql` | 8 | Institution-scoped suppliers, categories, items, locations, purchase requests/orders, and immutable stock transaction registers with permissions | CI-verified; not production-deployed |
+| **Total** | **141** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, transport management, billing, maintenance, compliance, registers, reports, and inventory purchasing/stock control | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -317,3 +318,15 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Confirm report queries bind both tenant and institution IDs; users cannot select another institution's data by changing report filters.
 - Confirm administrator view/export grants are installed. This migration adds permissions only and does not create tables.
 - Reports are read-only snapshots limited to 1,000 rows per request; advanced analytics, scheduled exports, and PDF reports are future work.
+
+
+### 035 — Inventory management
+
+- Verify the eight institution-scoped inventory tables and all nine inventory permissions.
+- Confirm supplier/category/item/location codes are unique within the institution and all foreign keys preserve tenant and institution boundaries.
+- Confirm purchase requests require at least one active item, support up to eight lines, and progress through explicit approval before receiving.
+- Confirm partial receipts cannot exceed outstanding ordered quantities; receipt movements and received quantities commit in one transaction.
+- Confirm stock is derived from posted append-only transaction lines (receipts and returns add; issues and outbound adjustments subtract).
+- Confirm issue and outbound adjustment cannot make a location balance negative; return quantities cannot exceed the unreturned quantity of an original issue line.
+- Confirm administrator view/manage/approve/adjust/issue/return grants and audit events are present.
+- Opening stock can be recorded once per item/location before the first movement; inter-location transfers, supplier invoices/payables, valuation methods, and accounting integration remain future work.
