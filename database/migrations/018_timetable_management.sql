@@ -42,11 +42,11 @@ CREATE TABLE acad_timetable_entries (
 
 INSERT INTO auth_permissions (permission_key,module_key,description,is_active)
 VALUES
- ('timetable.view','View timetable','academics','View weekly academic timetables',1),
- ('timetable.manage','Manage timetable','academics','Create and cancel weekly timetable slots',1);
+ ('timetable.view','academics','View weekly academic timetables',1),
+ ('timetable.manage','academics','Create and cancel weekly timetable slots',1);
 
 INSERT IGNORE INTO auth_role_permissions (tenant_id,role_id,permission_id)
-SELECT r.tenant_id,r.role_id,p.permission_id,NULL
+SELECT r.tenant_id,r.role_id,p.permission_id
 FROM auth_roles r
 INNER JOIN auth_permissions p ON p.permission_key IN ('timetable.view','timetable.manage')
 WHERE r.role_key IN ('tenant_admin','institution_admin')
