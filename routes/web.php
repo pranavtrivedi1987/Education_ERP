@@ -193,7 +193,8 @@ return static function (Router $router): void {
     $router->get('/library', static fn (Request $request): Response => $library()->index($request));
     $router->post('/library/book', static fn (Request $request): Response => $library()->createBook($request));
     $router->post('/library/issue', static fn (Request $request): Response => $library()->issue($request));
-    $router->post('/library/return', static fn (Request $request): Response => $library()->returnCopy($request));\n
+    $router->post('/library/return', static fn (Request $request): Response => $library()->returnCopy($request));
+
     $inventory = static fn (): InventoryController => new InventoryController(Connection::connect());
     $router->get('/inventory', static fn (Request $request): Response => $inventory()->index($request));
     $router->post('/inventory/supplier', static fn (Request $request): Response => $inventory()->createSupplier($request));
