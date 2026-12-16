@@ -349,7 +349,9 @@ final class InventoryController
             if(!$loc)throw new InvalidArgumentException('Select an active stock location from this institution.');
             if($type==='opening'){
                 $existing=$this->one('SELECT COUNT(*) AS movements FROM inv_stock_transaction_lines WHERE tenant_id=? AND institution_id=? AND item_id=? AND location_id=?',[$tenant,$institution,$item,$location]);
-                if((int)$existing['movements']>0)throw new InvalidArgumentException('Opening stock can only be recorded before the first movement for this item and location.');\n            }\n            if(in_array($type,['adjustment_out','issue'],true)){
+                if((int)$existing['movements']>0)throw new InvalidArgumentException('Opening stock can only be recorded before the first movement for this item and location.');
+            }
+            if(in_array($type,['adjustment_out','issue'],true)){
                 $balance=$this->balance($tenant,$institution,$item,$location);
                 if((float)$quantity>(float)$balance+0.000001)throw new InvalidArgumentException('Insufficient stock at the selected location.');
             }
