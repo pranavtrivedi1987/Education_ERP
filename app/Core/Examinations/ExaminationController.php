@@ -252,7 +252,7 @@ final class ExaminationController
         foreach ($ids as $id) if (is_scalar($id) && ctype_digit((string) $id) && (int) $id > 0) $clean[] = (int) $id;
         $clean = array_values(array_unique($clean));
         if (count($clean) !== count($ids)) return Response::html('Invalid or duplicate enrollment in marks roster.', 422);
-        $validRows = $this->rows("SELECT enrollment_id,student_id FROM stu_student_enrollments WHERE tenant_id=? AND institution_id=? AND academic_year_id=? AND offering_id=? AND status='active'", [$tenant, $institution, (int) $exam['academic_year_id'], (int) $exam['offering_id']]);
+        $validRows = $this->rows("SELECT e.enrollment_id,e.student_id FROM stu_student_enrollments e INNER JOIN stu_students s ON s.tenant_id=e.tenant_id AND s.student_id=e.student_id WHERE e.tenant_id=? AND e.institution_id=? AND e.academic_year_id=? AND e.offering_id=? AND e.status='active' AND s.status='active' AND s.deleted_at IS NULL", [$tenant, $institution, (int) $exam['academic_year_id'], (int) $exam['offering_id']]);
         $validIds = array_map(static fn (array $row): int => (int) $row['enrollment_id'], $validRows);
         sort($clean); sort($validIds);
         if ($clean !== $validIds) return Response::html('The active roster changed. Reload the marks sheet and try again.', 409);
@@ -300,12 +300,22 @@ final class ExaminationController
             if (!$exam) throw new \RuntimeException('Draft examination not found.');
             $subjects = $this->rows('SELECT exam_assessment_subject_id FROM exam_assessment_subjects WHERE tenant_id=? AND institution_id=? AND exam_assessment_id=?', [$tenant, $institution, $examId]);
             if ($subjects === []) throw new \RuntimeException('Schedule at least one subject before publishing.');
-            $rosterCount = (int) $this->one("SELECT COUNT(*) AS total FROM stu_student_enrollments WHERE tenant_id=? AND institution_id=? AND academic_year_id=? AND offering_id=? AND status='active'", [$tenant, $institution, (int) $exam['academic_year_id'], (int) $exam['offering_id']])['total'];
+            $rosterCount = (int) $this->one("SELECT COUNT(*) AS total FROM stu_student_enrollments e INNER JOIN stu_students s ON s.tenant_id=e.tenant_id AND s.student_id=e.student_id WHERE e.tenant_id=? AND e.institution_id=? AND e.academic_year_id=? AND e.offering_id=? AND e.status='active' AND s.status='active' AND s.deleted_at IS NULL", [$tenant, $institution, (int) $exam['academic_year_id'], (int) $exam['offering_id']])['total'];
             if ($rosterCount < 1) throw new \RuntimeException('There are no active students in this offering.');
-            $count = $this->db->prepare('SELECT COUNT(*) FROM exam_student_results WHERE tenant_id=? AND institution_id=? AND exam_assessment_subject_id=?');
+            $missing = $this->db->prepare("SELECT COUNT(*) FROM stu_student_enrollments e
+                INNER JOIN stu_students s ON s.tenant_id=e.tenant_id AND s.student_id=e.student_id
+                LEFT JOIN exam_student_results r ON r.tenant_id=e.tenant_id AND r.institution_id=e.institution_id AND r.exam_assessment_subject_id=? AND r.enrollment_id=e.enrollment_id
+                WHERE e.tenant_id=? AND e.institution_id=? AND e.academic_year_id=? AND e.offering_id=? AND e.status='active' AND s.status='active' AND s.deleted_at IS NULL AND r.exam_student_result_id IS NULL");
+            $stale = $this->db->prepare("SELECT COUNT(*) FROM exam_student_results r
+                LEFT JOIN stu_student_enrollments e ON e.tenant_id=r.tenant_id AND e.institution_id=r.institution_id AND e.enrollment_id=r.enrollment_id AND e.academic_year_id=r.academic_year_id AND e.offering_id=r.offering_id AND e.status='active'
+                INNER JOIN exam_assessment_subjects es ON es.tenant_id=r.tenant_id AND es.institution_id=r.institution_id AND es.exam_assessment_subject_id=r.exam_assessment_subject_id
+                WHERE r.tenant_id=? AND r.institution_id=? AND es.exam_assessment_id=? AND e.enrollment_id IS NULL");
             foreach ($subjects as $subject) {
-                $count->execute([$tenant, $institution, (int) $subject['exam_assessment_subject_id']]);
-                if ((int) $count->fetchColumn() !== $rosterCount) throw new \RuntimeException('Every active student must have a result for every scheduled subject before publication.');
+                $missing->execute([(int) $subject['exam_assessment_subject_id'], $tenant, $institution, (int) $exam['academic_year_id'], (int) $exam['offering_id']]);
+                $stale->execute([$tenant, $institution, $examId]);
+                if ((int) $missing->fetchColumn() !== 0 || (int) $stale->fetchColumn() !== 0) {
+                    throw new \RuntimeException('Every current active student must have a result for every scheduled subject. Reload rosters and correct marks before publication.');
+                }
             }
             $this->db->prepare("UPDATE exam_assessments SET status='published',published_by_user_id=?,published_at=CURRENT_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND exam_assessment_id=?")
                 ->execute([$user->userId, $tenant, $institution, $examId]);
