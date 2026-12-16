@@ -23,16 +23,23 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(121, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(126, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(30, $migrationCount, 'All twenty-nine numbered migrations must be recorded.');
+assertSameValue(31, $migrationCount, 'All thirty numbered migrations must be recorded.');
 
 
 $libraryTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('lib_books','lib_book_copies','lib_loans') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['lib_books', 'lib_book_copies', 'lib_loans'], $libraryTables, 'The library catalogue and circulation tables are incomplete.');
 $libraryPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'library.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['library.catalog.manage','library.catalog.view','library.circulation.issue','library.circulation.return'], $libraryPermissions, 'The library permission catalogue is incomplete.');
+
+$transportTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('trn_institution_settings','trn_vehicles','trn_drivers','trn_routes','trn_route_stops') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['trn_drivers','trn_institution_settings','trn_routes','trn_route_stops','trn_vehicles'], $transportTables, 'The transport foundation tables are incomplete.');
+$transportPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'transport.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['transport.drivers.manage','transport.drivers.view','transport.routes.manage','transport.routes.view','transport.settings.manage','transport.settings.view','transport.vehicles.manage','transport.vehicles.view'], $transportPermissions, 'The transport permission catalogue is incomplete.');
+$transportUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND ((table_name='trn_vehicles' AND index_name='uq_trn_vehicle_registration' AND non_unique=0) OR (table_name='trn_drivers' AND index_name='uq_trn_driver_license' AND non_unique=0) OR (table_name='trn_routes' AND index_name='uq_trn_route_code' AND non_unique=0) OR (table_name='trn_route_stops' AND index_name='uq_trn_route_stop_sequence' AND non_unique=0))")->fetchColumn();
+assertSameValue(4, $transportUnique, 'Transport registration, licence, route, and stop sequence uniqueness constraints are incomplete.');
 
 $languageCodes = $pdo->query('SELECT language_code FROM sys_languages ORDER BY language_code')->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['en', 'gu', 'hi'], $languageCodes, 'The initial language catalogue is incomplete.');

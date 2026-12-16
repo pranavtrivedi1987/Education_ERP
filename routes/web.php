@@ -20,6 +20,7 @@ use EducationERP\Core\Timetable\TimetableController;
 use EducationERP\Core\Portal\PortalController;
 use EducationERP\Core\Finance\StudentFinanceController;
 use EducationERP\Core\Library\LibraryController;
+use EducationERP\Core\Transport\TransportController;
 use EducationERP\Core\Staff\StaffController;
 use EducationERP\Core\Staff\StaffSelfServiceController;
 use EducationERP\Core\Staff\StaffHolidayController;
@@ -188,6 +189,15 @@ return static function (Router $router): void {
     $router->post('/library/book', static fn (Request $request): Response => $library()->createBook($request));
     $router->post('/library/issue', static fn (Request $request): Response => $library()->issue($request));
     $router->post('/library/return', static fn (Request $request): Response => $library()->returnCopy($request));
+
+    $transport = static fn (): TransportController => new TransportController(Connection::connect());
+    $router->get('/transport', static fn (Request $request): Response => $transport()->index($request));
+    $router->post('/transport/settings', static fn (Request $request): Response => $transport()->saveSettings($request));
+    $router->post('/transport/vehicle', static fn (Request $request): Response => $transport()->createVehicle($request));
+    $router->post('/transport/driver', static fn (Request $request): Response => $transport()->createDriver($request));
+    $router->post('/transport/route', static fn (Request $request): Response => $transport()->createRoute($request));
+    $router->post('/transport/stop', static fn (Request $request): Response => $transport()->createStop($request));
+    $router->post('/transport/status', static fn (Request $request): Response => $transport()->updateStatus($request));
 
     $installer = new InstallerController();
     $router->get('/install', static fn (Request $request): Response => $installer->show());
