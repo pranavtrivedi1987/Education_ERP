@@ -11,6 +11,7 @@ CREATE TABLE acad_timetable_entries (
     academic_year_id BIGINT UNSIGNED NOT NULL,
     offering_id BIGINT UNSIGNED NOT NULL,
     offering_subject_id BIGINT UNSIGNED NOT NULL,
+    subject_id BIGINT UNSIGNED NOT NULL,
     weekday TINYINT UNSIGNED NOT NULL,
     period_number SMALLINT UNSIGNED NOT NULL,
     start_time TIME NOT NULL,
@@ -31,8 +32,8 @@ CREATE TABLE acad_timetable_entries (
     CONSTRAINT fk_timetable_offering FOREIGN KEY (tenant_id,institution_id,academic_year_id,offering_id)
         REFERENCES acad_academic_offerings (tenant_id,institution_id,academic_year_id,offering_id)
         ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT fk_timetable_offering_subject FOREIGN KEY (tenant_id,institution_id,academic_year_id,offering_id,offering_subject_id)
-        REFERENCES acad_academic_offering_subjects (tenant_id,institution_id,academic_year_id,offering_id,offering_subject_id)
+    CONSTRAINT fk_timetable_offering_subject FOREIGN KEY (tenant_id,institution_id,academic_year_id,offering_id,offering_subject_id,subject_id)
+        REFERENCES acad_academic_offering_subjects (tenant_id,institution_id,academic_year_id,offering_id,offering_subject_id,subject_id)
         ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT fk_timetable_creator FOREIGN KEY (tenant_id,created_by_user_id)
         REFERENCES auth_users (tenant_id,user_id)
