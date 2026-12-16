@@ -329,4 +329,4 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Confirm stock is derived from posted append-only transaction lines (receipts and returns add; issues and outbound adjustments subtract).
 - Confirm issue and outbound adjustment cannot make a location balance negative; return quantities cannot exceed the unreturned quantity of an original issue line.
 - Confirm administrator view/manage/approve/adjust/issue/return grants and audit events are present.
-- No opening stock import, transfers between locations, supplier invoices/payables, valuation methods, or accounting integration are included in this first inventory phase.
+- Opening stock can be recorded once per item/location before the first movement; inter-location transfers, supplier invoices/payables, valuation methods, and accounting integration remain future work.
