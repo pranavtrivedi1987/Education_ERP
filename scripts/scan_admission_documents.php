@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use EducationERP\Core\Admissions\AdmissionDocumentStorage;
+use EducationERP\Core\Transport\TransportComplianceStorage;
 use EducationERP\Infrastructure\Database\Connection;
 
 if (PHP_SAPI !== 'cli') {
@@ -19,9 +20,10 @@ if ($scanner === '' || !is_executable($scanner) || !function_exists('proc_open')
 }
 
 $db = Connection::connect();
-$storage = new AdmissionDocumentStorage();
+$admissionStorage = new AdmissionDocumentStorage();
+$transportStorage = new TransportComplianceStorage();
 $pending = $db->query(
-    "SELECT file_id,tenant_id,storage_key FROM sys_file_registry WHERE owner_module='admissions' AND scan_status='pending' ORDER BY created_at LIMIT 100"
+    "SELECT file_id,tenant_id,owner_module,storage_key FROM sys_file_registry WHERE owner_module IN ('admissions','transport') AND scan_status='pending' ORDER BY created_at LIMIT 100"
 )->fetchAll(PDO::FETCH_ASSOC);
 
 $clean = 0;
@@ -30,7 +32,12 @@ $errors = 0;
 $update = $db->prepare('UPDATE sys_file_registry SET scan_status=? WHERE file_id=? AND tenant_id=? AND scan_status=\'pending\'');
 
 foreach ($pending as $file) {
-    $path = $storage->resolve((string) $file['storage_key']);
+    $storage = match ((string) $file['owner_module']) {
+        'admissions' => $admissionStorage,
+        'transport' => $transportStorage,
+        default => null,
+    };
+    $path = $storage?->resolve((string) $file['storage_key']);
     if ($path === null) {
         $status = 'error';
         $output = 'Private file is missing or its storage key is invalid.';
@@ -68,10 +75,10 @@ foreach ($pending as $file) {
         fwrite(STDOUT, "REJECTED file_id={$file['file_id']}\n");
     } else {
         $errors++;
-        error_log('Admission document scan error for file_id=' . $file['file_id'] . ': ' . $output);
+        error_log('Private file scan error for file_id=' . $file['file_id'] . ': ' . $output);
         fwrite(STDERR, "ERROR file_id={$file['file_id']}\n");
     }
 }
 
-printf("Admission document scan complete: %d clean, %d rejected, %d errors.\n", $clean, $rejected, $errors);
+printf("Private file scan complete: %d clean, %d rejected, %d errors.\n", $clean, $rejected, $errors);
 exit($errors > 0 ? 1 : 0);

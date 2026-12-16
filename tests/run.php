@@ -59,7 +59,7 @@ $test('fee receipt PDF is valid and safely escapes receipt text', static functio
         'demand_number' => 'ADM-FEE-001',
         'payment_number' => 'PAY-001',
         'method_name' => 'Bank transfer',
-        'payer_name' => 'Parent (Guardian)\\\\Test',
+        'payer_name' => 'Parent (Guardian)\\Test',
         'payer_phone' => '9999999999',
         'external_transaction_reference' => 'UTR-123',
         'currency_code' => 'INR',
@@ -70,7 +70,7 @@ $test('fee receipt PDF is valid and safely escapes receipt text', static functio
     $assert(str_contains($pdf, 'xref'), 'PDF cross-reference table is missing.');
     $assert(str_contains($pdf, 'RCT-2026-00000001'), 'Receipt number is missing from the PDF.');
     $assert(str_contains($pdf, 'AMOUNT RECEIVED: INR 12500.00'), 'Payment amount is missing from the PDF.');
-    $assert(str_contains($pdf, '\\(Guardian\\)'), 'PDF parentheses were not escaped.');
+    $assert(str_contains($pdf, '\(Guardian\)'), 'PDF parentheses were not escaped.');
 });
 
 $test('valid database settings are normalized', static function () use ($assert): void {
@@ -369,6 +369,52 @@ $test('transport fee policy validates complete billing periods', static function
         catch (InvalidArgumentException) { $rejected = true; }
         $assert($rejected, 'Invalid billing cycles or periods must be rejected.');
     }
+});
+
+$test('vehicle maintenance policy validates service, status, odometer, and cost values', static function () use ($assert): void {
+    foreach (['preventive','repair','inspection','tyre','other'] as $type) EducationERP\Core\Transport\VehicleMaintenancePolicy::validateServiceType($type);
+    foreach (['scheduled','in_progress','completed','cancelled'] as $status) EducationERP\Core\Transport\VehicleMaintenancePolicy::validateMaintenanceStatus($status);
+    $assert(EducationERP\Core\Transport\VehicleMaintenancePolicy::validateOdometer('0') === 0, 'Zero odometer is valid.');
+    $assert(EducationERP\Core\Transport\VehicleMaintenancePolicy::validateOdometer('9999999') === 9999999, 'Maximum odometer is valid.');
+    $assert(EducationERP\Core\Transport\VehicleMaintenancePolicy::validateOdometer('') === null, 'Blank odometer is optional.');
+    $assert(EducationERP\Core\Transport\VehicleMaintenancePolicy::validateCost('0') === '0.00', 'Zero cost should normalize.');
+    $assert(EducationERP\Core\Transport\VehicleMaintenancePolicy::validateCost('125.5') === '125.50', 'Cost should normalize to two decimals.');
+    foreach (['10000000','-1','1.5','abc'] as $value) {
+        $rejected=false;
+        try { EducationERP\Core\Transport\VehicleMaintenancePolicy::validateOdometer($value); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Invalid odometer values must be rejected.');
+    }
+    foreach (['-1','1.999','abc'] as $value) {
+        $rejected=false;
+        try { EducationERP\Core\Transport\VehicleMaintenancePolicy::validateCost($value); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Invalid maintenance costs must be rejected.');
+    }
+});
+$test('vehicle maintenance policy validates chronological service dates', static function () use ($assert): void {
+    EducationERP\Core\Transport\VehicleMaintenancePolicy::validateDates('2026-12-01','2026-12-02','2027-01-01');
+    foreach ([['2026-12-01','2026-11-30',null],['2026-12-01',null,'2026-11-30'],['2026-02-30',null,null]] as [$scheduled,$completed,$next]) {
+        $rejected=false;
+        try { EducationERP\Core\Transport\VehicleMaintenancePolicy::validateDates($scheduled,$completed,$next); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Invalid or reversed maintenance dates must be rejected.');
+    }
+});
+$test('transport compliance policy validates document types and expiry dates', static function () use ($assert): void {
+    foreach (['vehicle_registration','insurance','fitness_certificate','route_permit','pollution_certificate','driver_license','other'] as $type) EducationERP\Core\Transport\VehicleMaintenancePolicy::validateDocumentType($type);
+    EducationERP\Core\Transport\VehicleMaintenancePolicy::validateDocumentDates('2026-01-01','2027-01-01');
+    EducationERP\Core\Transport\VehicleMaintenancePolicy::validateDocumentDates(null,null);
+    foreach ([['2026-02-30',null],['2026-12-02','2026-12-01']] as [$issued,$expires]) {
+        $rejected=false;
+        try { EducationERP\Core\Transport\VehicleMaintenancePolicy::validateDocumentDates($issued,$expires); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Invalid or reversed compliance dates must be rejected.');
+    }
+    $rejected=false;
+    try { EducationERP\Core\Transport\VehicleMaintenancePolicy::validateDocumentType('unrecognized'); }
+    catch (InvalidArgumentException) { $rejected=true; }
+    $assert($rejected, 'Unknown compliance document types must be rejected.');
 });
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);

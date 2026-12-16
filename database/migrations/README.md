@@ -48,7 +48,8 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `030_transport_management_foundation.sql` | 5 | Institution transport settings, vehicles, drivers, routes, ordered stops, and permissions | CI-verified; not production-deployed |
 | `031_student_transport_allocations.sql` | 2 | Active-enrolment student route/stop allocations, optional vehicle/driver assignment, allocation history, and permissions | CI-verified; not production-deployed |
 | `032_transport_fees_and_collections.sql` | 3 | Institution transport fee plans, student allocation billing demands, shared-payment allocations, receipts, and permissions | CI-verified; not production-deployed |
-| **Total** | **131** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, and transport management and billing | **CI-verified; not production-deployed** |
+| `033_vehicle_maintenance_and_compliance.sql` | 2 | Vehicle maintenance history/schedules, vehicle and driver compliance registers, expiry monitoring, and permissions | CI-verified; not production-deployed |
+| **Total** | **133** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, and transport management, billing, maintenance, and compliance | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -295,3 +296,14 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Verify one active allocation per enrolment, valid effective dates, and supported trip/status values.
 - Confirm create and status changes are CSRF-protected, transactional, audited, and recorded in append-only allocation history.
 - Suspended and ended allocations remain in history; ended allocations cannot be reactivated. Transport billing is deferred to Phase 4C.
+
+
+### 033 — Vehicle maintenance and compliance
+
+- Confirm maintenance records reference vehicles in the same tenant and institution; validate service type, lifecycle state, odometer, cost, and scheduled/completion/next-service dates.
+- Verify completed and cancelled work cannot be reopened through the maintenance status workflow.
+- Confirm compliance records reference exactly one institution-scoped vehicle or driver and that issue/expiry dates are valid.
+- Verify uploaded compliance files are private, MIME-inspected, size-limited, checksum-recorded, registered as pending scan, and downloadable only after the shared file registry marks them clean.
+- Verify compliance expiry states distinguish expired, expiring within 30 days, valid, and no-expiry records; revoked documents cannot be downloaded.
+- Confirm maintenance and compliance permissions are separate, administrator grants are provisioned, and mutations are CSRF-protected and audit logged.
+- No external government portal verification, automatic renewals, workshop/vendor payments, or production data changes are included.
