@@ -31,12 +31,36 @@ final class StaffLeaveController
         $types=$this->rows('SELECT leave_type_id,leave_code,leave_name,is_paid,is_active FROM hr_staff_leave_types WHERE tenant_id=? AND institution_id=? ORDER BY leave_name',[$tenant,$institution]);
         $staff=$this->rows("SELECT staff_id,employee_number,first_name,middle_name,last_name FROM hr_staff_members WHERE tenant_id=? AND institution_id=? AND status IN ('active','on_leave') ORDER BY last_name,first_name,employee_number",[$tenant,$institution]);
         $canCreate=$this->allows($user,$context,'staff.leave.create');$canTypes=$this->allows($user,$context,'staff.leave.manage_types');
-        $canDecide=$this->allows($user,$context,'staff.leave.decide');$canCancel=$this->allows($user,$context,'staff.leave.cancel');
-        $html='<h1>Staff leave management</h1><p>Configure leave categories, submit staff leave requests, and review approval decisions. Leave duration excludes active public and institutional holidays. Weekends, optional holidays, accrual, and payroll are not calculated.</p><form method="get" action="/staff/leave"><input type="hidden" name="institution_id" value="'.$institution.'"><label>Request status<select name="status"><option value="">All statuses</option>';
+        $canDecide=$this->allows($user,$context,'staff.leave.decide');$canCancel=$this->allows($user,$context,'staff.leave.cancel');$canBalanceView=$this->allows($user,$context,'staff.leave.balance.view');$canBalanceManage=$this->allows($user,$context,'staff.leave.balance.manage');
+        $html='<h1>Staff leave management</h1><p>Configure leave categories, submit staff leave requests, and review approval decisions. Paid leave is checked against manually assigned annual entitlements when approved. Active public and institutional holidays are excluded; weekends, optional holidays, automatic accrual, carry-forward, and payroll are not calculated.</p><form method="get" action="/staff/leave"><input type="hidden" name="institution_id" value="'.$institution.'"><label>Request status<select name="status"><option value="">All statuses</option>';
         foreach($allowed as $v)$html.='<option value="'.$v.'"'.($status===$v?' selected':'').'>'.ucfirst($v).'</option>';
         $html.='</select></label><button>Filter</button></form>';
         if($canTypes){$html.='<section><h2>Leave categories</h2><table><tr><th>Code</th><th>Name</th><th>Paid</th><th>Status</th></tr>';foreach($types as $t)$html.='<tr><td>'.$this->e($t['leave_code']).'</td><td>'.$this->e($t['leave_name']).'</td><td>'.((int)$t['is_paid']?'Yes':'No').'</td><td>'.((int)$t['is_active']?'Active':'Inactive').'</td></tr>';$html.='</table><form method="post" action="/staff/leave/type">'.$this->hidden($context).'<h3>Add leave category</h3><label>Code<input name="leave_code" maxlength="40" required></label><label>Name<input name="leave_name" maxlength="100" required></label><label><input type="checkbox" name="is_paid" value="1" checked> Paid leave</label><button>Create category</button></form></section>';}
         if($canCreate){$activeTypes=array_values(array_filter($types,static fn(array $t):bool=>(int)$t['is_active']===1));$html.='<section><h2>Submit leave request</h2><form method="post" action="/staff/leave/request">'.$this->hidden($context).'<label>Staff member<select name="staff_id" required><option value="">Choose staff</option>';foreach($staff as $s)$html.='<option value="'.(int)$s['staff_id'].'">'.$this->e($s['employee_number'].' — '.trim($s['first_name'].' '.($s['middle_name']??'').' '.($s['last_name']??''))).'</option>';$html.='</select></label><label>Leave category<select name="leave_type_id" required><option value="">Choose category</option>';foreach($activeTypes as $t)$html.='<option value="'.(int)$t['leave_type_id'].'">'.$this->e($t['leave_name']).((int)$t['is_paid']?' (paid)':' (unpaid)').'</option>';$html.='</select></label><label>Start date<input type="date" name="start_date" required></label><label>End date<input type="date" name="end_date" required></label><label>Day portion<select name="day_part"><option value="full_day">Full day(s)</option><option value="first_half">First half (single date)</option><option value="second_half">Second half (single date)</option></select></label><label>Reason<textarea name="reason" maxlength="1000" required></textarea></label><button>Submit request</button></form></section>';}
+        if($canBalanceView||$canBalanceManage){
+            $balanceYear=$this->input($request,'balance_year');if(!preg_match('/^20[0-9]{2}$/',$balanceYear))$balanceYear=date('Y');
+            $entitlements=$this->rows("SELECT e.leave_entitlement_id,e.staff_id,e.leave_type_id,e.entitled_days,s.employee_number,s.first_name,s.middle_name,s.last_name,t.leave_name FROM hr_staff_leave_entitlements e INNER JOIN hr_staff_members s ON s.tenant_id=e.tenant_id AND s.institution_id=e.institution_id AND s.staff_id=e.staff_id INNER JOIN hr_staff_leave_types t ON t.tenant_id=e.tenant_id AND t.institution_id=e.institution_id AND t.leave_type_id=e.leave_type_id WHERE e.tenant_id=? AND e.institution_id=? AND e.leave_year=? ORDER BY s.last_name,s.first_name,t.leave_name",[$tenant,$institution,(int)$balanceYear]);
+            $html.='<section><h2>Annual paid-leave balances</h2><form method="get" action="/staff/leave"><input type="hidden" name="institution_id" value="'.$institution.'"><label>Leave year<input type="number" name="balance_year" min="2000" max="2099" value="'.$this->e($balanceYear).'"></label><button>View balances</button></form><table><tr><th>Staff</th><th>Paid leave category</th><th>Entitled</th><th>Used</th><th>Available</th></tr>';
+            foreach($entitlements as $e){
+                $yearStart=$balanceYear.'-01-01';$yearEnd=$balanceYear.'-12-31';
+                $usedRows=$this->rows("SELECT start_date,end_date,day_part FROM hr_staff_leave_requests WHERE tenant_id=? AND institution_id=? AND staff_id=? AND leave_type_id=? AND status='approved' AND start_date<=? AND end_date>=?",[$tenant,$institution,(int)$e['staff_id'],(int)$e['leave_type_id'],$yearEnd,$yearStart]);
+                $used=0.0;foreach($usedRows as $u){$clipStart=max($u['start_date'],$yearStart);$clipEnd=min($u['end_date'],$yearEnd);$used+=(float)$this->days($clipStart,$clipEnd,$u['day_part'],$tenant,$institution);}
+                $entitled=(float)$e['entitled_days'];$available=max(0,$entitled-$used);
+                $staffName=trim($e['first_name'].' '.($e['middle_name']??'').' '.($e['last_name']??''));
+                $html.='<tr><td>'.$this->e($e['employee_number'].' — '.$staffName).'</td><td>'.$this->e($e['leave_name']).'</td><td>'.number_format($entitled,2).'</td><td>'.number_format($used,2).'</td><td>'.number_format($available,2).'</td></tr>';
+            }
+            if($entitlements===[])$html.='<tr><td colspan="5">No paid-leave entitlements assigned for this year.</td></tr>';
+            $html.='</table>';
+            if($canBalanceManage){
+                $paidTypes=array_values(array_filter($types,static fn(array $t):bool=>(int)$t['is_active']===1&&(int)$t['is_paid']===1));
+                $html.='<form method="post" action="/staff/leave/entitlement">'.$this->hidden($context).'<h3>Assign or update annual entitlement</h3><label>Staff member<select name="staff_id" required><option value="">Choose staff</option>';
+                foreach($staff as $member)$html.='<option value="'.(int)$member['staff_id'].'">'.$this->e($member['employee_number'].' — '.trim($member['first_name'].' '.($member['middle_name']??'').' '.($member['last_name']??''))).'</option>';
+                $html.='</select></label><label>Paid leave category<select name="leave_type_id" required><option value="">Choose category</option>';
+                foreach($paidTypes as $type)$html.='<option value="'.(int)$type['leave_type_id'].'">'.$this->e($type['leave_name']).'</option>';
+                $html.='</select></label><label>Leave year<input type="number" name="leave_year" min="2000" max="2099" value="'.$this->e($balanceYear).'" required></label><label>Entitled days<input type="number" name="entitled_days" min="0" max="9999" step="0.5" required></label><button>Save entitlement</button></form>';
+            }
+            $html.='</section>';
+        }
         $html.='<section><h2>Leave requests</h2><table><tr><th>Staff</th><th>Category</th><th>Dates</th><th>Duration</th><th>Reason</th><th>Status</th><th>Decision / actions</th></tr>';
         foreach($requests as $r){$name=trim($r['first_name'].' '.($r['middle_name']??'').' '.($r['last_name']??''));$days=$this->days($r['start_date'],$r['end_date'],$r['day_part'],$tenant,$institution);$html.='<tr><td>'.$this->e($r['employee_number'].' — '.$name).'</td><td>'.$this->e($r['leave_name']).' ('.((int)$r['is_paid']?'paid':'unpaid').')</td><td>'.$this->e($r['start_date']).' to '.$this->e($r['end_date']).'</td><td>'.$days.'</td><td>'.$this->e($r['reason']).'</td><td>'.$this->e(ucfirst($r['status'])).'</td><td>'.$this->e((string)($r['decision_note']??'—'));
             if($r['status']==='pending'&&$canDecide){$html.='<form method="post" action="/staff/leave/decision">'.$this->hidden($context).'<input type="hidden" name="leave_request_id" value="'.(int)$r['leave_request_id'].'"><input name="decision_note" maxlength="1000" placeholder="Decision note (optional)"><button name="decision" value="approve">Approve</button><button name="decision" value="reject">Reject</button></form>';}
@@ -63,7 +87,7 @@ final class StaffLeaveController
         $scope=$this->scope($request,'staff.leave.create',true);if($scope instanceof Response)return $scope;
         [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;$staffId=$this->id($request,'staff_id');$typeId=$this->id($request,'leave_type_id');
         $start=$this->date($request,'start_date');$end=$this->date($request,'end_date');$part=$this->input($request,'day_part');$reason=$this->input($request,'reason');
-        if($staffId<1||$typeId<1||$start===null||$end===null||$end<$start||!in_array($part,['full_day','first_half','second_half'],true)||($part!=='full_day'&&$start!==$end)||$reason===''||mb_strlen($reason)>1000)return Response::html('Check the staff member, leave category, dates, day portion, and reason.',422);
+        if($staffId<1||$typeId<1||$start===null||$end===null||$end<$start||substr($start,0,4)!==substr($end,0,4)||!in_array($part,['full_day','first_half','second_half'],true)||($part!=='full_day'&&$start!==$end)||$reason===''||mb_strlen($reason)>1000)return Response::html('Check the staff member, leave category, dates (within one calendar year), day portion, and reason.',422);
         if(!$this->one("SELECT staff_id FROM hr_staff_members WHERE tenant_id=? AND institution_id=? AND staff_id=? AND status IN ('active','on_leave')",[$tenant,$institution,$staffId]))return Response::html('Select an active staff member in this institution.',422);
         if(!$this->one('SELECT leave_type_id FROM hr_staff_leave_types WHERE tenant_id=? AND institution_id=? AND leave_type_id=? AND is_active=1',[$tenant,$institution,$typeId]))return Response::html('Select an active leave category in this institution.',422);
         $this->db->beginTransaction();
@@ -80,15 +104,53 @@ final class StaffLeaveController
         return Response::redirect('/staff/leave?institution_id='.$institution);
     }
 
+    public function saveEntitlement(Request $request):Response
+    {
+        $scope=$this->scope($request,'staff.leave.balance.manage',true);if($scope instanceof Response)return $scope;
+        [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;
+        $staffId=$this->id($request,'staff_id');$typeId=$this->id($request,'leave_type_id');
+        $year=$this->input($request,'leave_year');$days=$this->input($request,'entitled_days');
+        if($staffId<1||$typeId<1||!preg_match('/^20[0-9]{2}$/',$year)||!preg_match('/^[0-9]{1,4}(?:\.[0-9]{1,2})?$/',$days)||(float)$days>9999)return Response::html('Enter a valid staff member, paid leave category, year, and entitlement days.',422);
+        if(!$this->one("SELECT staff_id FROM hr_staff_members WHERE tenant_id=? AND institution_id=? AND staff_id=? AND status IN ('active','on_leave')",[$tenant,$institution,$staffId]))return Response::html('Select an active staff member in this institution.',422);
+        if(!$this->one("SELECT leave_type_id FROM hr_staff_leave_types WHERE tenant_id=? AND institution_id=? AND leave_type_id=? AND is_active=1 AND is_paid=1",[$tenant,$institution,$typeId]))return Response::html('Select an active paid leave category in this institution.',422);
+        try{
+            $q=$this->db->prepare('INSERT INTO hr_staff_leave_entitlements (tenant_id,institution_id,staff_id,leave_type_id,leave_year,entitled_days,created_by_user_id,updated_by_user_id) VALUES (?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE entitled_days=VALUES(entitled_days),updated_by_user_id=VALUES(updated_by_user_id)');
+            $q->execute([$tenant,$institution,$staffId,$typeId,(int)$year,(float)$days,$user->userId,$user->userId]);
+            $row=$this->one('SELECT leave_entitlement_id FROM hr_staff_leave_entitlements WHERE tenant_id=? AND institution_id=? AND staff_id=? AND leave_type_id=? AND leave_year=?',[$tenant,$institution,$staffId,$typeId,(int)$year]);
+            $this->audit($request,$tenant,$institution,$user->userId,'staff.leave.entitlement_saved',(int)$row['leave_entitlement_id'],['staff_id'=>$staffId,'leave_type_id'=>$typeId,'leave_year'=>(int)$year,'entitled_days'=>(float)$days]);
+        }catch(Throwable $e){return Response::html('Could not save this leave entitlement.',409);}
+        return Response::redirect('/staff/leave?institution_id='.$institution.'&balance_year='.(int)$year);
+    }
+
     public function decide(Request $request):Response
     {
         $scope=$this->scope($request,'staff.leave.decide',true);if($scope instanceof Response)return $scope;
         [$user,$context]=$scope;$id=$this->id($request,'leave_request_id');$decision=$this->input($request,'decision');$note=$this->input($request,'decision_note');
         if($id<1||!in_array($decision,['approve','reject'],true)||mb_strlen($note)>1000)return Response::html('Invalid leave decision.',422);
-        $status=$decision==='approve'?'approved':'rejected';$tenant=$user->tenantId;$institution=(int)$context->institutionId;
-        $q=$this->db->prepare("UPDATE hr_staff_leave_requests SET status=?,decided_by_user_id=?,decided_at=CURRENT_TIMESTAMP(6),decision_note=? WHERE tenant_id=? AND institution_id=? AND leave_request_id=? AND status='pending'");
-        $q->execute([$status,$user->userId,$note===''?null:$note,$tenant,$institution,$id]);if($q->rowCount()!==1)return Response::html('Request not found or it has already been reviewed.',409);
-        $this->audit($request,$tenant,$institution,$user->userId,'staff.leave.'.$status,$id,['decision_note'=>$note]);
+        $tenant=$user->tenantId;$institution=(int)$context->institutionId;$status=$decision==='approve'?'approved':'rejected';
+        $this->db->beginTransaction();
+        try{
+            $q=$this->db->prepare("SELECT r.staff_id,r.leave_type_id,r.start_date,r.end_date,r.day_part,t.is_paid FROM hr_staff_leave_requests r INNER JOIN hr_staff_leave_types t ON t.tenant_id=r.tenant_id AND t.institution_id=r.institution_id AND t.leave_type_id=r.leave_type_id WHERE r.tenant_id=? AND r.institution_id=? AND r.leave_request_id=? AND r.status='pending' FOR UPDATE");
+            $q->execute([$tenant,$institution,$id]);$requestRow=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$requestRow)throw new RuntimeException('Request not found or it has already been reviewed.');
+            if($decision==='approve'&&substr($requestRow['start_date'],0,4)!==substr($requestRow['end_date'],0,4))throw new RuntimeException('This older request crosses calendar years. Split it into separate annual requests before approval.');
+            if($decision==='approve'&&(int)$requestRow['is_paid']===1){
+                $year=(int)substr($requestRow['start_date'],0,4);$staffId=(int)$requestRow['staff_id'];$typeId=(int)$requestRow['leave_type_id'];
+                $staffLock=$this->db->prepare('SELECT staff_id FROM hr_staff_members WHERE tenant_id=? AND institution_id=? AND staff_id=? FOR UPDATE');$staffLock->execute([$tenant,$institution,$staffId]);
+                $entitlement=$this->one('SELECT entitled_days FROM hr_staff_leave_entitlements WHERE tenant_id=? AND institution_id=? AND staff_id=? AND leave_type_id=? AND leave_year=? FOR UPDATE',[$tenant,$institution,$staffId,$typeId,$year]);
+                if(!$entitlement)throw new RuntimeException('Assign an annual paid-leave entitlement before approving this request.');
+                $yearStart=$year.'-01-01';$yearEnd=$year.'-12-31';
+                $usedRows=$this->rows("SELECT start_date,end_date,day_part FROM hr_staff_leave_requests WHERE tenant_id=? AND institution_id=? AND staff_id=? AND leave_type_id=? AND status='approved' AND start_date<=? AND end_date>=?",[$tenant,$institution,$staffId,$typeId,$yearEnd,$yearStart]);
+                $used=0.0;foreach($usedRows as $usedRow){$clipStart=max($usedRow['start_date'],$yearStart);$clipEnd=min($usedRow['end_date'],$yearEnd);$used+=(float)$this->days($clipStart,$clipEnd,$usedRow['day_part'],$tenant,$institution);}
+                $requested=(float)$this->days($requestRow['start_date'],$requestRow['end_date'],$requestRow['day_part'],$tenant,$institution);
+                if($used+$requested>(float)$entitlement['entitled_days']+0.00001)throw new RuntimeException('Insufficient paid-leave balance. Assign a higher entitlement or reject the request.');
+            }
+            $update=$this->db->prepare("UPDATE hr_staff_leave_requests SET status=?,decided_by_user_id=?,decided_at=CURRENT_TIMESTAMP(6),decision_note=? WHERE tenant_id=? AND institution_id=? AND leave_request_id=? AND status='pending'");
+            $update->execute([$status,$user->userId,$note===''?null:$note,$tenant,$institution,$id]);
+            if($update->rowCount()!==1)throw new RuntimeException('Request could not be updated.');
+            $this->audit($request,$tenant,$institution,$user->userId,'staff.leave.'.$status,$id,['decision_note'=>$note]);
+            $this->db->commit();
+        }catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),409);}
         return Response::redirect('/staff/leave?institution_id='.$institution);
     }
 

@@ -160,6 +160,7 @@ return static function (Router $router): void {
     $router->get('/staff/leave', static fn (Request $request): Response => $staffLeave()->index($request));
     $router->post('/staff/leave/type', static fn (Request $request): Response => $staffLeave()->createType($request));
     $router->post('/staff/leave/request', static fn (Request $request): Response => $staffLeave()->createRequest($request));
+    $router->post('/staff/leave/entitlement', static fn (Request $request): Response => $staffLeave()->saveEntitlement($request));
     $router->post('/staff/leave/decision', static fn (Request $request): Response => $staffLeave()->decide($request));
     $router->post('/staff/leave/cancel', static fn (Request $request): Response => $staffLeave()->cancel($request));
 
