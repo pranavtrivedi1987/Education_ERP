@@ -130,7 +130,7 @@ final class VehicleComplianceController
             $q=$this->db->prepare("INSERT INTO trn_compliance_documents (tenant_id,institution_id,vehicle_id,driver_id,document_type,document_number,issuing_authority,issue_date,expiry_date,notes,created_by_user_id,updated_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
             $q->execute([$t,$i,$vehicleId,$driverId,$type,$this->optional($request,'document_number',120),$this->optional($request,'issuing_authority',190),$issued,$expires,$this->optional($request,'notes',1000),$user->userId,$user->userId]);
             $documentId=(int)$this->db->lastInsertId();$upload=$request->file('document');
-            if($upload!==null){
+            if($upload!==null&&($upload['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE){
                 $stored=$this->storage->store($upload,$t,$i,$documentId);
                 $q=$this->db->prepare("UPDATE trn_compliance_documents SET storage_key=? WHERE tenant_id=? AND institution_id=? AND document_id=?");$q->execute([$stored['storage_key'],$t,$i,$documentId]);
                 $q=$this->db->prepare("INSERT INTO sys_file_registry (tenant_id,institution_id,storage_key,original_filename,detected_mime_type,file_extension,file_size_bytes,checksum_sha256,owner_module,owner_record_id,uploaded_by_user_id,scan_status) VALUES (?,?,?,?,?,?,?,?, 'transport',?,?, 'pending')");
