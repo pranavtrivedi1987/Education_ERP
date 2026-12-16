@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use EducationERP\Core\Admissions\AdmissionDocumentStorage;
+use EducationERP\Core\Transport\TransportComplianceStorage;
 use EducationERP\Infrastructure\Database\Connection;
 
 if (PHP_SAPI !== 'cli') {
@@ -19,7 +20,8 @@ if ($scanner === '' || !is_executable($scanner) || !function_exists('proc_open')
 }
 
 $db = Connection::connect();
-$admissionStorage = new AdmissionDocumentStorage();\n$transportStorage = new TransportComplianceStorage();
+$admissionStorage = new AdmissionDocumentStorage();
+$transportStorage = new TransportComplianceStorage();
 $pending = $db->query(
     "SELECT file_id,tenant_id,owner_module,storage_key FROM sys_file_registry WHERE owner_module IN ('admissions','transport') AND scan_status='pending' ORDER BY created_at LIMIT 100"
 )->fetchAll(PDO::FETCH_ASSOC);
@@ -30,7 +32,8 @@ $errors = 0;
 $update = $db->prepare('UPDATE sys_file_registry SET scan_status=? WHERE file_id=? AND tenant_id=? AND scan_status=\'pending\'');
 
 foreach ($pending as $file) {
-    $storage = match ((string) $file['owner_module']) {\n        'admissions' => $admissionStorage,\n        'transport' => $transportStorage,\n        default => null,\n    };\n    $path = $storage?->resolve((string) $file['storage_key']);
+    $storage = match ((string) $file['owner_module']) {\n        'admissions' => $admissionStorage,\n        'transport' => $transportStorage,\n        default => null,\n    };
+    $path = $storage?->resolve((string) $file['storage_key']);
     if ($path === null) {
         $status = 'error';
         $output = 'Private file is missing or its storage key is invalid.';
