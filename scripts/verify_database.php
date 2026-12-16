@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(116, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(117, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(27, $migrationCount, 'All twenty-seven numbered migrations must be recorded.');
+assertSameValue(28, $migrationCount, 'All twenty-eight numbered migrations must be recorded.');
 
 $languageCodes = $pdo->query('SELECT language_code FROM sys_languages ORDER BY language_code')->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['en', 'gu', 'hi'], $languageCodes, 'The initial language catalogue is incomplete.');
@@ -103,13 +103,20 @@ assertSameValue(2, $staffAttendanceTables, 'The staff attendance session and rec
 $staffAttendanceUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='hr_staff_attendance_records' AND index_name='uq_hr_staff_attendance_session' AND non_unique=0")->fetchColumn();
 assertSameValue(1, $staffAttendanceUnique, 'A staff member may only have one attendance record per session.');
 $payrollPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'staff.payroll.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
-assertSameValue(['staff.payroll.finalize', 'staff.payroll.manage', 'staff.payroll.view'], $payrollPermissions, 'The staff payroll permission catalogue is incomplete.');
+assertSameValue(['staff.payroll.finalize', 'staff.payroll.manage', 'staff.payroll.pay', 'staff.payroll.view'], $payrollPermissions, 'The staff payroll permission catalogue is incomplete.');
 $payrollTables = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('hr_staff_salary_assignments','hr_payroll_runs','hr_payroll_items')")->fetchColumn();
 assertSameValue(3, $payrollTables, 'The staff payroll tables are incomplete.');
 $payrollPeriodUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='hr_payroll_runs' AND index_name='uq_hr_payroll_period' AND non_unique=0")->fetchColumn();
 assertSameValue(1, $payrollPeriodUnique, 'A payroll period must be unique per institution.');
 $payrollStaffUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='hr_payroll_items' AND index_name='uq_hr_payroll_staff_item' AND non_unique=0")->fetchColumn();
 assertSameValue(1, $payrollStaffUnique, 'A staff member may only appear once in a payroll run.');
+
+$payrollPaymentPermission = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key='staff.payroll.pay'")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['staff.payroll.pay'], $payrollPaymentPermission, 'The staff payroll payment permission is missing.');
+$payrollPaymentTable = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='hr_payroll_payments'")->fetchColumn();
+assertSameValue(1, $payrollPaymentTable, 'The staff payroll payment ledger is missing.');
+$payrollPaymentUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='hr_payroll_payments' AND index_name='uq_hr_payroll_payment_reference' AND non_unique=0")->fetchColumn();
+assertSameValue(1, $payrollPaymentUnique, 'Payroll payment references must be unique per institution.');
 
 $examPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'exams.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['exams.manage', 'exams.marks', 'exams.view'], $examPermissions, 'The examination permission catalogue is incomplete.');

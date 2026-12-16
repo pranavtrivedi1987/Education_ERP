@@ -118,9 +118,9 @@ final class StaffPayrollController
         $run=$this->one('SELECT * FROM hr_payroll_runs WHERE tenant_id=? AND institution_id=? AND payroll_run_id=?',[$tenant,$institution,$id]);
         if(!$run)return Response::html('Payroll run not found.',404);
         $items=$this->rows('SELECT * FROM hr_payroll_items WHERE tenant_id=? AND institution_id=? AND payroll_run_id=? ORDER BY employee_number',[$tenant,$institution,$id]);
-        $html='<h1>Payroll '.$this->e($run['period_start']).'</h1><p>Run '.$this->e($run['run_number']).' · '.$this->e($run['status']).' · '.$this->e($run['currency_code']).'</p><p>Gross '.$this->money($run['gross_total']).' · Deductions '.$this->money($run['deduction_total']).' · Net '.$this->money($run['net_total']).'</p><p>Paid days are prorated against calendar days. This run is a snapshot; later salary changes do not alter it.</p><table><tr><th>Employee</th><th>Paid days</th><th>Basic</th><th>Allowances</th><th>Deductions</th><th>Net</th><th>Payslip</th></tr>';
-        foreach($items as $item)$html.='<tr><td>'.$this->e($item['employee_number'].' — '.$item['staff_name']).'</td><td>'.$this->e($item['paid_days']).'/'.(int)$item['calendar_days'].'</td><td>'.$this->money($item['basic_amount']).'</td><td>'.$this->money($item['allowance_amount']).'</td><td>'.$this->money($item['deduction_amount']).'</td><td>'.$this->money($item['net_amount']).'</td><td><a href="/staff/payroll/payslip?institution_id='.$institution.'&payroll_item_id='.(int)$item['payroll_item_id'].'">View</a></td></tr>';
-        if($items===[])$html.='<tr><td colspan="7">No payroll items.</td></tr>';
+        $html='<h1>Payroll '.$this->e($run['period_start']).'</h1><p>Run '.$this->e($run['run_number']).' · '.$this->e($run['status']).' · '.$this->e($run['currency_code']).'</p><p>Gross '.$this->money($run['gross_total']).' · Deductions '.$this->money($run['deduction_total']).' · Net '.$this->money($run['net_total']).'</p><p>Paid days are prorated against calendar days. This run is a snapshot; later salary changes do not alter it.</p><table><tr><th>Employee</th><th>Paid days</th><th>Basic</th><th>Allowances</th><th>Deductions</th><th>Net</th><th>Payslip</th><th>Payment record</th></tr>';
+        foreach($items as $item)$html.='<tr><td>'.$this->e($item['employee_number'].' — '.$item['staff_name']).'</td><td>'.$this->e($item['paid_days']).'/'.(int)$item['calendar_days'].'</td><td>'.$this->money($item['basic_amount']).'</td><td>'.$this->money($item['allowance_amount']).'</td><td>'.$this->money($item['deduction_amount']).'</td><td>'.$this->money($item['net_amount']).'</td><td><a href="/staff/payroll/payslip?institution_id='.$institution.'&payroll_item_id='.(int)$item['payroll_item_id'].'">View</a></td><td><a href="/staff/payroll/payments?institution_id='.$institution.'&payroll_item_id='.(int)$item['payroll_item_id'].'">Payments</a></td></tr>';
+        if($items===[])$html.='<tr><td colspan="8">No payroll items.</td></tr>';
         $html.='</table>';
         if($run['status']==='draft'&&$this->allows($user,$context,'staff.payroll.finalize'))$html.='<form method="post" action="/staff/payroll/finalize">'.$this->hidden($context).'<input type="hidden" name="payroll_run_id" value="'.$id.'"><button>Finalize payroll and lock payslips</button></form>';
         return $this->page($html,$context);
@@ -142,6 +142,52 @@ final class StaffPayrollController
             $this->db->commit();return Response::redirect('/staff/payroll/run?institution_id='.$institution.'&payroll_run_id='.$id);
         }catch(\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
         catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Payroll finalization failed: '.$e->getMessage());return Response::html('Unable to finalize payroll.',500);}
+    }
+
+
+    public function payments(Request $request): Response
+    {
+        $scope=$this->scope($request,'staff.payroll.view');if($scope instanceof Response)return $scope;
+        [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;$id=$this->id($request,'payroll_item_id');
+        $item=$this->one("SELECT i.*,r.period_start,r.period_end,r.run_number,r.status AS run_status,r.currency_code FROM hr_payroll_items i INNER JOIN hr_payroll_runs r ON r.tenant_id=i.tenant_id AND r.institution_id=i.institution_id AND r.payroll_run_id=i.payroll_run_id WHERE i.tenant_id=? AND i.institution_id=? AND i.payroll_item_id=?",[$tenant,$institution,$id]);
+        if(!$item)return Response::html('Payroll item not found.',404);
+        $payments=$this->rows('SELECT p.*,u.username FROM hr_payroll_payments p INNER JOIN auth_users u ON u.tenant_id=p.tenant_id AND u.user_id=p.recorded_by_user_id WHERE p.tenant_id=? AND p.institution_id=? AND p.payroll_item_id=? ORDER BY p.paid_on DESC,p.payroll_payment_id DESC',[$tenant,$institution,$id]);
+        $paid=0;foreach($payments as $payment)$paid+=$this->cents($payment['amount'],1);
+        $net=$this->cents($item['net_amount'],1);$outstanding=max(0,$net-$paid);
+        $html='<h1>Payroll payment record</h1><p>'.$this->e($item['staff_name']).' · '.$this->e($item['employee_number']).' · '.$this->e($item['period_start']).'</p><p>Net payable: '.$this->money($item['net_amount']).' '.$this->e($item['currency_code']).' · Paid: '.$this->money(number_format($paid/100,2,'.','')).' · Outstanding: '.$this->money(number_format($outstanding/100,2,'.','')).'</p><p>These entries record payments completed outside this application. No bank, UPI, or payment transfer is initiated.</p>';
+        if($item['run_status']==='finalized'&&$outstanding>0&&$this->allows($user,$context,'staff.payroll.pay')){
+            $html.='<form method="post" action="/staff/payroll/payment">'.$this->hidden($context).'<input type="hidden" name="payroll_item_id" value="'.$id.'"><h2>Record a completed payment</h2><div class="grid"><label>Amount ('.$this->e($item['currency_code']).')<input type="number" name="amount" min="0.01" max="'.number_format($outstanding/100,2,'.','').'" step="0.01" required></label><label>Payment date<input type="date" name="paid_on" required></label><label>Method<select name="payment_method" required><option value="bank_transfer">Bank transfer</option><option value="upi">UPI</option><option value="cheque">Cheque</option><option value="cash">Cash</option><option value="other">Other</option></select></label><label>Unique payment reference<input name="payment_reference" minlength="3" maxlength="100" required></label></div><label>Notes<input name="notes" maxlength="500"></label><button>Save payment record</button></form>';
+        }
+        $html.='<h2>Payment history</h2><table><tr><th>Date</th><th>Method</th><th>Reference</th><th>Amount</th><th>Recorded by</th></tr>';
+        foreach($payments as $payment)$html.='<tr><td>'.$this->e($payment['paid_on']).'</td><td>'.$this->e(str_replace('_',' ',$payment['payment_method'])).'</td><td>'.$this->e($payment['payment_reference']).'</td><td>'.$this->money($payment['amount']).' '.$this->e($item['currency_code']).'</td><td>'.$this->e($payment['username']).'</td></tr>';
+        if($payments===[])$html.='<tr><td colspan="5">No payments recorded.</td></tr>';
+        $html.='</table><p><a href="/staff/payroll/run?institution_id='.$institution.'&payroll_run_id='.(int)$item['payroll_run_id'].'">Back to payroll run</a></p>';
+        return $this->page($html,$context);
+    }
+
+    public function recordPayment(Request $request): Response
+    {
+        if(!$this->csrf($request))return Response::html('Invalid session token.',419);
+        $scope=$this->scope($request,'staff.payroll.pay',true);if($scope instanceof Response)return $scope;
+        [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;$id=$this->id($request,'payroll_item_id');
+        $amount=$this->input($request,'amount');$date=$this->date($request,'paid_on');$method=$this->input($request,'payment_method');$reference=$this->input($request,'payment_reference');$notes=mb_substr($this->input($request,'notes'),0,500);
+        if(!preg_match('/^\d{1,11}(?:\.\d{1,2})?$/',$amount)||$date===null||!in_array($method,['bank_transfer','upi','cheque','cash','other'],true)||strlen($reference)<3||strlen($reference)>100)return Response::html('Enter a valid amount, date, method, and unique payment reference.',422);
+        $amountCents=(int)round((float)$amount*100,0,PHP_ROUND_HALF_UP);if($amountCents<1)return Response::html('Payment amount must be greater than zero.',422);
+        try{
+            $this->db->beginTransaction();
+            $item=$this->one("SELECT i.payroll_item_id,i.net_amount,i.payroll_run_id,r.status AS run_status FROM hr_payroll_items i INNER JOIN hr_payroll_runs r ON r.tenant_id=i.tenant_id AND r.institution_id=i.institution_id AND r.payroll_run_id=i.payroll_run_id WHERE i.tenant_id=? AND i.institution_id=? AND i.payroll_item_id=? FOR UPDATE",[$tenant,$institution,$id]);
+            if(!$item||$item['run_status']!=='finalized')throw new \InvalidArgumentException('Payments can only be recorded against an item in a finalized payroll run.');
+            $paidRow=$this->one('SELECT COALESCE(SUM(amount),0) AS paid_total FROM hr_payroll_payments WHERE tenant_id=? AND institution_id=? AND payroll_item_id=?',[$tenant,$institution,$id]);
+            $paidCents=(int)round((float)$paidRow['paid_total']*100,0,PHP_ROUND_HALF_UP);$netCents=(int)round((float)$item['net_amount']*100,0,PHP_ROUND_HALF_UP);
+            if($amountCents>$netCents-$paidCents)throw new \InvalidArgumentException('Payment exceeds the outstanding net payable amount.');
+            $q=$this->db->prepare('INSERT INTO hr_payroll_payments (tenant_id,institution_id,payroll_item_id,payment_reference,payment_method,amount,paid_on,notes,recorded_by_user_id) VALUES (?,?,?,?,?,?,?,?,?)');
+            $q->execute([$tenant,$institution,$id,$reference,$method,number_format($amountCents/100,2,'.',''),$date,$notes?:null,$user->userId]);
+            $paymentId=(int)$this->db->lastInsertId();
+            $this->audit($request,$tenant,$institution,$user->userId,'staff.payroll_payment.recorded',$paymentId,['payroll_item_id'=>$id,'amount'=>number_format($amountCents/100,2,'.',''),'payment_reference'=>$reference,'payment_method'=>$method],'hr_payroll_payments');
+            $this->db->commit();return Response::redirect('/staff/payroll/payments?institution_id='.$institution.'&payroll_item_id='.$id);
+        }catch(\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(\PDOException $e){if($this->db->inTransaction())$this->db->rollBack();if($e->getCode()==='23000')return Response::html('That payment reference is already used in this institution.',422);error_log('Payroll payment failed: '.$e->getMessage());return Response::html('Unable to record payroll payment.',500);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Payroll payment failed: '.$e->getMessage());return Response::html('Unable to record payroll payment.',500);}
     }
 
     public function payslip(Request $request): Response

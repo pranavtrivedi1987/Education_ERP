@@ -158,6 +158,8 @@ return static function (Router $router): void {
     $router->post('/staff/payroll/assignment', static fn (Request $request): Response => $staffPayroll()->saveAssignment($request));
     $router->post('/staff/payroll/create', static fn (Request $request): Response => $staffPayroll()->createRun($request));
     $router->get('/staff/payroll/run', static fn (Request $request): Response => $staffPayroll()->run($request));
+    $router->get('/staff/payroll/payments', static fn (Request $request): Response => $staffPayroll()->payments($request));
+    $router->post('/staff/payroll/payment', static fn (Request $request): Response => $staffPayroll()->recordPayment($request));
     $router->post('/staff/payroll/finalize', static fn (Request $request): Response => $staffPayroll()->finalize($request));
     $router->get('/staff/payroll/payslip', static fn (Request $request): Response => $staffPayroll()->payslip($request));
 
