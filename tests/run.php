@@ -511,5 +511,41 @@ $test('inventory receipt and return quantities cannot exceed outstanding quantit
     catch (InvalidArgumentException) { $rejected=true; }
     $assert($rejected, 'Returned quantity cannot exceed previous issue quantity.');
 });
+
+$test('hostel visitor policy validates visitor identity fields and scheduling', static function () use ($assert): void {
+    EducationERP\\Core\\Hostel\\HostelVisitorPolicy::validateRequest('Asha Patel','9876543210','Parent','Family visit');
+    EducationERP\\Core\\Hostel\\HostelVisitorPolicy::validateSchedule('2026-12-16T10:00','2026-12-16T12:00');
+    foreach ([['','9876543210','Parent','Visit'],['Visitor','abc','Parent','Visit'],['Visitor','9876543210','','Visit'],['Visitor','9876543210','Parent','']] as $fields) {
+        $rejected=false;
+        try { EducationERP\\Core\\Hostel\\HostelVisitorPolicy::validateRequest(...$fields); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid visitor details must be rejected.');
+    }
+    foreach ([['2026-12-16T12:00','2026-12-16T10:00'],['2026-02-30T10:00',null],['2026-12-16T10:00','bad']] as [$arrival,$until]) {
+        $rejected=false;
+        try { EducationERP\\Core\\Hostel\\HostelVisitorPolicy::validateSchedule($arrival,$until); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid visitor schedules must be rejected.');
+    }
+});
+$test('hostel visitor approvals and gate lifecycle require valid transitions', static function () use ($assert): void {
+    EducationERP\\Core\\Hostel\\HostelVisitorPolicy::validateDecision('pending','approved');
+    EducationERP\\Core\\Hostel\\HostelVisitorPolicy::validateDecision('pending','rejected');
+    foreach ([['approved','approved'],['rejected','approved']] as [$current,$decision]) {
+        $rejected=false;
+        try { EducationERP\\Core\\Hostel\\HostelVisitorPolicy::validateDecision($current,$decision); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Only pending visitor requests may be decided.');
+    }
+    EducationERP\\Core\\Hostel\\HostelVisitorPolicy::validateGateTransition('approved','not_arrived','checked_in');
+    EducationERP\\Core\\Hostel\\HostelVisitorPolicy::validateGateTransition('approved','checked_in','checked_out');
+    foreach ([['pending','not_arrived','checked_in'],['rejected','not_arrived','checked_in'],['approved','checked_out','checked_in'],['approved','not_arrived','checked_out']] as [$approval,$current,$next]) {
+        $rejected=false;
+        try { EducationERP\\Core\\Hostel\\HostelVisitorPolicy::validateGateTransition($approval,$current,$next); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Unapproved or invalid visitor gate transitions must be rejected.');
+    }
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
