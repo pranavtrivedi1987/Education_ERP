@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Staff;
+namespace EducationERP\Core\Staff;
 
-use EducationERP\\Core\\Auth\\AuthenticationGuard;
-use EducationERP\\Core\\Auth\\AuthorizationException;
-use EducationERP\\Core\\Auth\\AuthorizationService;
-use EducationERP\\Core\\Http\\Request;
-use EducationERP\\Core\\Http\\Response;
-use EducationERP\\Core\\MultiTenancy\\TenantContext;
-use EducationERP\\Core\\MultiTenancy\\TenantContextResolver;
-use EducationERP\\Core\\Security\\CsrfTokenManager;
+use EducationERP\Core\Auth\AuthenticationGuard;
+use EducationERP\Core\Auth\AuthorizationException;
+use EducationERP\Core\Auth\AuthorizationService;
+use EducationERP\Core\Http\Request;
+use EducationERP\Core\Http\Response;
+use EducationERP\Core\MultiTenancy\TenantContext;
+use EducationERP\Core\MultiTenancy\TenantContextResolver;
+use EducationERP\Core\Security\CsrfTokenManager;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -122,7 +122,7 @@ final class StaffLeaveController
     private function page(string $body,TenantContext $c):Response{$i=(int)$c->institutionId;return Response::html('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Staff leave management</title><style>body{font:16px system-ui,sans-serif;background:#f5f7fb;color:#172033;margin:0}main{max-width:1250px;margin:2rem auto;padding:1.5rem;background:#fff;border-radius:12px}a{color:#1d4ed8}section{border-top:1px solid #dbe2ea;margin-top:1.5rem;padding-top:1rem}form{padding:1rem;border:1px solid #dbe2ea;border-radius:8px;margin:.7rem 0}label{display:flex;flex-direction:column;gap:.35rem;margin:.5rem 0}input,select,textarea{font:inherit;padding:.5rem;border:1px solid #9aa7b8;border-radius:6px}button{padding:.65rem 1rem;background:#1d4ed8;color:#fff;border:0;border-radius:6px;cursor:pointer;margin-right:.3rem}table{width:100%;border-collapse:collapse;margin:.7rem 0}th,td{text-align:left;vertical-align:top;padding:.55rem;border-bottom:1px solid #e2e8f0}</style></head><body><main><nav><a href="/dashboard">Dashboard</a> · <a href="/staff?institution_id='.$i.'">Staff directory</a> · <a href="/staff/attendance?institution_id='.$i.'">Staff attendance</a> · <a href="/staff/leave?institution_id='.$i.'">Staff leave</a></nav>'.$body.'</main></body></html>');}
     private function input(Request $r,string $k):string{$v=$r->input($k,'');return is_scalar($v)?trim((string)$v):'';}
     private function id(Request $r,string $k):int{$v=$r->input($k,0);return is_scalar($v)&&ctype_digit((string)$v)?(int)$v:0;}
-    private function date(Request $r,string $k):?string{$v=$this->input($r,$k);if($v==='')return null;$d=\\DateTimeImmutable::createFromFormat('!Y-m-d',$v);return $d&&$d->format('Y-m-d')===$v?$v:null;}
-    private function days(string $start,string $end,string $part):string{if($part!=='full_day')return '0.5';$a=new \\DateTimeImmutable($start);$b=new \\DateTimeImmutable($end);return (string)($a->diff($b)->days+1);}
+    private function date(Request $r,string $k):?string{$v=$this->input($r,$k);if($v==='')return null;$d=\DateTimeImmutable::createFromFormat('!Y-m-d',$v);return $d&&$d->format('Y-m-d')===$v?$v:null;}
+    private function days(string $start,string $end,string $part):string{if($part!=='full_day')return '0.5';$a=new \DateTimeImmutable($start);$b=new \DateTimeImmutable($end);return (string)($a->diff($b)->days+1);}
     private function e(string $v):string{return htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
 }
