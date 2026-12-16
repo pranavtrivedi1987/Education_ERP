@@ -323,8 +323,7 @@ $test('transport policy accepts strict ISO dates and 24-hour times only', static
     $assert(EducationERP\Core\Transport\TransportPolicy::normalizeTime('23:59')==='23:59:00','Valid time should normalize to SQL TIME.');
     $assert(EducationERP\Core\Transport\TransportPolicy::normalizeTime('24:00')===null,'Out-of-range time must fail.');
 });
-fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
-exit($failed > 0 ? 1 : 0);$validInstallerInput = static function (): array {
+$validInstallerInput = static function (): array {
     return [
         'db_host' => '127.0.0.1', 'db_port' => '3306', 'db_database' => 'education_erp',
         'db_username' => 'erp_user', 'db_password' => 'safe-db-password',
