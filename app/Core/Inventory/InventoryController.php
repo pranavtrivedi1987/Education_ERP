@@ -22,19 +22,19 @@ final class InventoryController
 
     public function index(Request $request): Response
     {
-        $scope = $this->scope($request, 'inventory.stock.view');
+        $scope = $this->scope($request, ['inventory.catalog.view','inventory.catalog.manage','inventory.purchases.view','inventory.purchases.manage','inventory.purchases.approve','inventory.stock.view','inventory.stock.adjust','inventory.stock.issue','inventory.stock.return']);
         if ($scope instanceof Response) return $scope;
         [$user, $context] = $scope;
         $tenant = $user->tenantId;
         $institution = (int) $context->institutionId;
-        $canCatalog = $this->allows($user, $context, 'inventory.catalog.view');
+        $canCatalog = $this->allows($user, $context, 'inventory.catalog.view') || $this->allows($user, $context, 'inventory.catalog.manage');
         $canCatalogManage = $this->allows($user, $context, 'inventory.catalog.manage');
         $canPurchases = $this->allows($user, $context, 'inventory.purchases.view')
             || $this->allows($user, $context, 'inventory.purchases.manage')
             || $this->allows($user, $context, 'inventory.purchases.approve');
         $canPurchaseManage = $this->allows($user, $context, 'inventory.purchases.manage');
         $canPurchaseApprove = $this->allows($user, $context, 'inventory.purchases.approve');
-        $canStock = $this->allows($user, $context, 'inventory.stock.view');
+        $canStock = $this->allows($user, $context, 'inventory.stock.view') || $this->allows($user, $context, 'inventory.stock.adjust') || $this->allows($user, $context, 'inventory.stock.issue') || $this->allows($user, $context, 'inventory.stock.return');
 
         $suppliers = $canCatalog ? $this->rows("SELECT supplier_id,supplier_code,supplier_name,status FROM inv_suppliers WHERE tenant_id=? AND institution_id=? ORDER BY supplier_name LIMIT 500", [$tenant,$institution]) : [];
         $categories = $canCatalog ? $this->rows("SELECT category_id,category_code,category_name,status FROM inv_categories WHERE tenant_id=? AND institution_id=? ORDER BY category_name LIMIT 500", [$tenant,$institution]) : [];
@@ -312,7 +312,7 @@ final class InventoryController
             if(!$location)throw new InvalidArgumentException('Select an active stock location from this institution.');
             $outstanding=number_format((float)$line['quantity']-(float)$line['received_quantity'],3,'.','');
             $quantity=InventoryPolicy::validateReceiptQuantity($quantityInput,$outstanding);
-            $this->postTransaction($tenant,$institution,$user->userId,'receipt',$date,$reference,'Supplier delivery received',$line['purchase_order_id'],[
+            $receiptTransactionId=$this->postTransaction($tenant,$institution,$user->userId,'receipt',$date,$reference,'Supplier delivery received',$line['purchase_order_id'],[
                 ['item_id'=>(int)$line['item_id'],'location_id'=>$locationId,'quantity'=>$quantity,'unit_cost'=>$line['unit_cost'],'purchase_order_line_id'=>$lineId,'related_transaction_line_id'=>null,'notes'=>'Purchase receipt']
             ]);
             $newReceived=number_format((float)$line['received_quantity']+(float)$quantity,3,'.','');
@@ -320,7 +320,7 @@ final class InventoryController
             $counts=$this->one("SELECT COUNT(*) AS total_lines,SUM(received_quantity>=quantity) AS complete_lines FROM inv_purchase_order_lines WHERE tenant_id=? AND institution_id=? AND purchase_order_id=?",[$tenant,$institution,$line['purchase_order_id']]);
             $status=(int)$counts['complete_lines']===(int)$counts['total_lines']?'received':'partially_received';
             $this->db->prepare('UPDATE inv_purchase_orders SET status=? WHERE tenant_id=? AND institution_id=? AND purchase_order_id=?')->execute([$status,$tenant,$institution,$line['purchase_order_id']]);
-            $this->audit($tenant,$institution,$user->userId,'inventory.purchase.received','inv_purchase_orders',(int)$line['purchase_order_id']);
+            $this->audit($tenant,$institution,$user->userId,'inventory.stock.received','inv_stock_transactions',$receiptTransactionId);\n            $this->audit($tenant,$institution,$user->userId,'inventory.purchase.received','inv_purchase_orders',(int)$line['purchase_order_id']);
             $this->db->commit();
         } catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
         catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Inventory receipt failed: '.$e->getMessage());return Response::html('Unable to post receipt. Check the purchase line and available location.',409);}
@@ -407,11 +407,11 @@ final class InventoryController
         return number_format((float)($row['balance']??0),3,'.','');
     }
 
-    private function scope(Request $request,string $permission):array|Response
+    private function scope(Request $request,string|array $permission):array|Response
     {
         $user=(new AuthenticationGuard($this->db))->user();if(!$user)return Response::redirect('/login');
         $institution=$this->id($request,'institution_id');if($institution<1)return Response::html('Choose an institution first.',400);
-        try{$context=(new TenantContextResolver($this->db))->forInstitution($user,$institution);if(!(new AuthorizationService($this->db))->allows($user,$permission,$context))return Response::html('You do not have permission to access inventory for this institution.',403);}
+        try{$context=(new TenantContextResolver($this->db))->forInstitution($user,$institution);$permissions=is_array($permission)?$permission:[$permission];$allowed=false;$authorization=new AuthorizationService($this->db);foreach($permissions as $candidate){if($authorization->allows($user,$candidate,$context)){$allowed=true;break;}}if(!$allowed)return Response::html('You do not have permission to access inventory for this institution.',403);}
         catch(AuthorizationException){return Response::html('You are not authorized for this institution.',403);}
         return [$user,$context];
     }
