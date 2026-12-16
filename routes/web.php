@@ -152,6 +152,14 @@ return static function (Router $router): void {
     $router->post('/staff/attendance/mark', static fn (Request $request): Response => $staffAttendance()->mark($request));
     $router->post('/staff/attendance/finalize', static fn (Request $request): Response => $staffAttendance()->finalize($request));
 
+    $staffPayroll = static fn (): StaffPayrollController => new StaffPayrollController(Connection::connect());
+    $router->get('/staff/payroll', static fn (Request $request): Response => $staffPayroll()->index($request));
+    $router->post('/staff/payroll/assignment', static fn (Request $request): Response => $staffPayroll()->saveAssignment($request));
+    $router->post('/staff/payroll/create', static fn (Request $request): Response => $staffPayroll()->createRun($request));
+    $router->get('/staff/payroll/run', static fn (Request $request): Response => $staffPayroll()->run($request));
+    $router->post('/staff/payroll/finalize', static fn (Request $request): Response => $staffPayroll()->finalize($request));
+    $router->get('/staff/payroll/payslip', static fn (Request $request): Response => $staffPayroll()->payslip($request));
+
     $staffLeave = static fn (): StaffLeaveController => new StaffLeaveController(Connection::connect());
     $staffHolidays = static fn (): StaffHolidayController => new StaffHolidayController(Connection::connect());
     $router->get('/staff/holidays', static fn (Request $request): Response => $staffHolidays()->index($request));
