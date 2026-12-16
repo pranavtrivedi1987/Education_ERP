@@ -44,6 +44,7 @@ EXPECTED_TABLES = {
     "029_library_catalogue_circulation.sql": 3,
     "030_transport_management_foundation.sql": 5,
     "031_student_transport_allocations.sql": 2,
+    "032_transport_fees_and_collections.sql": 3,
 }
 
 
