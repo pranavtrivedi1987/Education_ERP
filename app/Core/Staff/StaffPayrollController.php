@@ -64,7 +64,7 @@ final class StaffPayrollController
             if($overlap)throw new \InvalidArgumentException('This salary period overlaps an existing active assignment. End the earlier assignment before adding another.');
             $q=$this->db->prepare("INSERT INTO hr_staff_salary_assignments (tenant_id,institution_id,staff_id,effective_from,effective_to,currency_code,monthly_basic,monthly_allowances,monthly_deductions,status,notes,created_by_user_id,updated_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,'active',?,?,?)");
             $q->execute([$tenant,$institution,$staffId,$from,$to,$currency,$basic,$allowance,$deduction,$notes?:null,$user->userId,$user->userId]);
-            $id=(int)$this->db->lastInsertId();$this->audit($request,$tenant,$institution,$user->userId,'staff.salary_assignment.created',$id,['staff_id'=>$staffId,'effective_from'=>$from,'effective_to'=>$to,'currency_code'=>$currency]);
+            $id=(int)$this->db->lastInsertId();$this->audit($request,$tenant,$institution,$user->userId,'staff.salary_assignment.created',$id,['staff_id'=>$staffId,'effective_from'=>$from,'effective_to'=>$to,'currency_code'=>$currency],'hr_staff_salary_assignments');
             $this->db->commit();return Response::redirect('/staff/payroll?institution_id='.$institution);
         }catch(\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
         catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Salary assignment failed: '.$e->getMessage());return Response::html('Unable to save salary assignment.',500);}
@@ -88,8 +88,9 @@ final class StaffPayrollController
             $q=$this->db->prepare("INSERT INTO hr_payroll_runs (tenant_id,institution_id,period_start,period_end,run_number,status,currency_code,created_by_user_id) VALUES (?,?,?,?,?,'draft',?,?)");
             $q->execute([$tenant,$institution,$start,$end,$number,$currencies[0],$user->userId]);$runId=(int)$this->db->lastInsertId();
             $insert=$this->db->prepare('INSERT INTO hr_payroll_items (tenant_id,institution_id,payroll_run_id,staff_id,salary_assignment_id,employee_number,staff_name,designation,calendar_days,paid_days,basic_amount,allowance_amount,deduction_amount,gross_amount,net_amount) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
-            $grossTotal=0;$deductionTotal=0;$netTotal=0;$itemCount=0;
+            $grossTotal=0;$deductionTotal=0;$netTotal=0;$itemCount=0;$seenStaff=[];
             foreach($eligible as $s){
+                $staffKey=(int)$s['staff_id'];if(isset($seenStaff[$staffKey]))throw new \\InvalidArgumentException('More than one salary assignment overlaps this month for a staff member. Keep one assignment per staff member per payroll month.');$seenStaff[$staffKey]=true;
                 $eligibleFrom=max($start,$s['hire_date'],$s['effective_from']);$eligibleTo=min($end,$s['exit_date']??$end,$s['effective_to']??$end);
                 $paidDays=(int)(new \DateTimeImmutable($eligibleFrom))->diff(new \DateTimeImmutable($eligibleTo))->days+1;
                 if($paidDays<1)continue;
@@ -162,12 +163,12 @@ final class StaffPayrollController
         return [$user,$context];
     }
     private function allows($u,TenantContext $c,string $p):bool{return (new AuthorizationService($this->db))->allows($u,$p,$c);}
-    private function audit(Request $r,int $t,int $i,int $u,string $event,int $id,array $data):void
+    private function audit(Request $r,int $t,int $i,int $u,string $event,int $id,array $data,string $entityType='hr_payroll_runs'):void
     {
         $ip=$r->server('REMOTE_ADDR');if(!is_string($ip)||filter_var($ip,FILTER_VALIDATE_IP)===false)$ip=null;
         $agent=$r->header('user-agent');if($agent!==null)$agent=mb_substr($agent,0,500);
         $q=$this->db->prepare('INSERT INTO sys_audit_logs (tenant_id,institution_id,actor_user_id,event_key,module_key,entity_type,entity_id,ip_address,user_agent,after_data) VALUES (?,?,?,?,?,?,?,INET6_ATON(?),?,?)');
-        $q->execute([$t,$i,$u,$event,'hr','hr_payroll_runs',(string)$id,$ip,$agent,json_encode($data,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)]);
+        $q->execute([$t,$i,$u,$event,'hr',$entityType,(string)$id,$ip,$agent,json_encode($data,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)]);
     }
     private function rows(string $s,array $p=[]):array{$q=$this->db->prepare($s);$q->execute($p);return $q->fetchAll(PDO::FETCH_ASSOC);}
     private function one(string $s,array $p=[]):?array{return $this->rows($s,$p)[0]??null;}
