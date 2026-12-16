@@ -40,12 +40,12 @@ CREATE TABLE acad_timetable_entries (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   COMMENT='Weekly timetable slots scoped to an academic offering and assigned subject';
 
-INSERT INTO auth_permissions (permission_key, permission_name, module_key, description, is_active)
+INSERT INTO auth_permissions (permission_key,module_key,description,is_active)
 VALUES
  ('timetable.view','View timetable','academics','View weekly academic timetables',1),
  ('timetable.manage','Manage timetable','academics','Create and cancel weekly timetable slots',1);
 
-INSERT INTO auth_role_permissions (tenant_id,role_id,permission_id,granted_by_user_id)
+INSERT IGNORE INTO auth_role_permissions (tenant_id,role_id,permission_id)
 SELECT r.tenant_id,r.role_id,p.permission_id,NULL
 FROM auth_roles r
 INNER JOIN auth_permissions p ON p.permission_key IN ('timetable.view','timetable.manage')
