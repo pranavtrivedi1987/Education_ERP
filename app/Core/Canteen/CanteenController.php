@@ -1,0 +1,97 @@
+<?php
+declare(strict_types=1);
+namespace EducationERP\Core\Canteen;
+use EducationERP\Core\Auth\AuthenticationGuard;
+use EducationERP\Core\Auth\AuthorizationException;
+use EducationERP\Core\Auth\AuthorizationService;
+use EducationERP\Core\Http\Request;
+use EducationERP\Core\Http\Response;
+use EducationERP\Core\MultiTenancy\TenantContext;
+use EducationERP\Core\MultiTenancy\TenantContextResolver;
+use EducationERP\Core\Security\CsrfTokenManager;
+use InvalidArgumentException;
+use PDO;
+use Throwable;
+
+final class CanteenController
+{
+ public function __construct(private readonly PDO $db) {}
+ public function index(Request $r): Response {
+  $s=$this->scope($r,'canteen.view'); if($s instanceof Response)return $s; [$u,$c]=$s; $t=$u->tenantId;$i=(int)$c->institutionId;
+  $items=$this->rows("SELECT i.*,c.category_name FROM can_items i LEFT JOIN can_categories c ON c.tenant_id=i.tenant_id AND c.institution_id=i.institution_id AND c.category_id=i.category_id WHERE i.tenant_id=? AND i.institution_id=? ORDER BY i.status,i.item_name",[$t,$i]);
+  $sessions=$this->rows("SELECT * FROM can_meal_sessions WHERE tenant_id=? AND institution_id=? ORDER BY service_date DESC,starts_at DESC LIMIT 100",[$t,$i]);
+  $sales=$this->one("SELECT COUNT(*) orders_count,COALESCE(SUM(total_amount),0) sales_total FROM can_orders WHERE tenant_id=? AND institution_id=? AND order_status<>'cancelled'",[$t,$i]);
+  $html='<h1>Canteen &amp; mess management</h1><p>Manage the menu, meal service windows and order sales.</p><h2>Sales summary</h2><p>Orders: '.(int)($sales['orders_count']??0).' · Sales: ₹'.number_format((float)($sales['sales_total']??0),2).'</p>';
+  if($this->allows($u,$c,'canteen.catalog.manage')) {
+   $html.='<h2>Add menu item</h2><form method="post" action="/canteen/item">'.$this->hidden($c).'<label>Item name <input name="item_name" maxlength="160" required></label><label>Description <input name="description" maxlength="500"></label><label>Price <input name="unit_price" type="number" min="0" step="0.01" required></label><button>Add item</button></form>';
+  }
+  if($this->allows($u,$c,'canteen.sessions.manage')) {
+   $html.='<h2>Create meal session</h2><form method="post" action="/canteen/session">'.$this->hidden($c).'<label>Session <input name="session_name" maxlength="100" placeholder="Breakfast, Lunch..." required></label><label>Date <input type="date" name="service_date" required></label><label>Starts <input type="time" name="starts_at" required></label><label>Ends <input type="time" name="ends_at" required></label><button>Create session</button></form>';
+  }
+  $html.='<h2>Menu</h2><table><tr><th>Item</th><th>Category</th><th>Price</th><th>Status</th></tr>';
+  foreach($items as $v)$html.='<tr><td>'.$this->e($v['item_name']).'</td><td>'.$this->e($v['category_name']??'—').'</td><td>₹'.number_format((float)$v['unit_price'],2).'</td><td>'.$this->e($v['status']).'</td></tr>';
+  $html.='</table><h2>Meal sessions</h2><table><tr><th>Session</th><th>Date</th><th>Time</th><th>Status</th><th>Action</th></tr>';
+  foreach($sessions as $v){$html.='<tr><td>'.$this->e($v['session_name']).'</td><td>'.$this->e($v['service_date']).'</td><td>'.$this->e(substr($v['starts_at'],0,5).'–'.substr($v['ends_at'],0,5)).'</td><td>'.$this->e($v['status']).'</td><td>';
+   if($this->allows($u,$c,'canteen.sessions.manage')&&in_array($v['status'],['scheduled','open'],true)) foreach(($v['status']==='scheduled'?['open'=>'Open','cancelled'=>'Cancel']:['closed'=>'Close']) as $next=>$label) $html.='<form method="post" action="/canteen/session/status" style="display:inline">'.$this->hidden($c).'<input type="hidden" name="session_id" value="'.(int)$v['session_id'].'"><input type="hidden" name="status" value="'.$next.'"><button>'.$label.'</button></form>';
+   $html.='</td></tr>';
+  }
+  $html.='</table>';
+  if($this->allows($u,$c,'canteen.orders.create')) {
+   $open=array_values(array_filter($sessions,static fn($x)=>$x['status']==='open'));
+   if($open&&$items){$html.='<h2>Place order</h2><form method="post" action="/canteen/order">'.$this->hidden($c).'<label>Meal session <select name="session_id" required>';
+    foreach($open as $v)$html.='<option value="'.(int)$v['session_id'].'">'.$this->e($v['session_name'].' — '.$v['service_date']).'</option>';
+    $html.='</select></label><label>Customer / student <input name="customer_label" maxlength="150"></label><label>Menu item <select name="item_id" required>';
+    foreach($items as $v)if($v['status']==='active')$html.='<option value="'.(int)$v['item_id'].'">'.$this->e($v['item_name'].' — ₹'.$v['unit_price']).'</option>';
+    $html.='</select></label><label>Quantity <input type="number" name="quantity" min="1" max="500" value="1" required></label><button>Place order</button></form>';}
+  }
+  $orders=$this->rows("SELECT o.order_number,o.customer_label,o.order_status,o.total_amount,o.created_at,s.session_name FROM can_orders o INNER JOIN can_meal_sessions s ON s.tenant_id=o.tenant_id AND s.institution_id=o.institution_id AND s.session_id=o.session_id WHERE o.tenant_id=? AND o.institution_id=? ORDER BY o.order_id DESC LIMIT 200",[$t,$i]);
+  $html.='<h2>Recent orders &amp; sales</h2><table><tr><th>Order</th><th>Session</th><th>Customer</th><th>Status</th><th>Total</th></tr>';
+  foreach($orders as $o)$html.='<tr><td>'.$this->e($o['order_number']).'</td><td>'.$this->e($o['session_name']).'</td><td>'.$this->e($o['customer_label']??'—').'</td><td>'.$this->e($o['order_status']).'</td><td>₹'.number_format((float)$o['total_amount'],2).'</td></tr>';
+  $html.='</table>';
+  return $this->page($html,$c);
+ }
+ public function createItem(Request $r):Response {
+  if(!$this->csrf($r))return Response::html('Invalid session token.',419);$s=$this->scope($r,'canteen.catalog.manage');if($s instanceof Response)return $s;[$u,$c]=$s;
+  try{$name=$this->required($r,'item_name',160);$price=CanteenPolicy::validateItem($name,$this->required($r,'unit_price',20));$desc=$this->optional($r,'description',500);
+   $q=$this->db->prepare("INSERT INTO can_items(tenant_id,institution_id,item_name,description,unit_price,created_by_user_id) VALUES(?,?,?,?,?,?)");$q->execute([$u->tenantId,$c->institutionId,$name,$desc,$price,$u->userId]);$id=(int)$this->db->lastInsertId();$this->audit($u->tenantId,$c->institutionId,$u->userId,'canteen.item.created','can_items',$id);return $this->back($c);
+  }catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}catch(Throwable $e){error_log('Canteen item create failed: '.$e->getMessage());return Response::html('Unable to add menu item.',409);}
+ }
+ public function createSession(Request $r):Response {
+  if(!$this->csrf($r))return Response::html('Invalid session token.',419);$s=$this->scope($r,'canteen.sessions.manage');if($s instanceof Response)return $s;[$u,$c]=$s;
+  try{$name=$this->required($r,'session_name',100);$date=$this->required($r,'service_date',10);$start=$this->required($r,'starts_at',5);$end=$this->required($r,'ends_at',5);CanteenPolicy::validateSession($name,$date,$start,$end);
+   $q=$this->db->prepare("INSERT INTO can_meal_sessions(tenant_id,institution_id,session_name,service_date,starts_at,ends_at,created_by_user_id) VALUES(?,?,?,?,?,?,?)");$q->execute([$u->tenantId,$c->institutionId,$name,$date,$start,$end,$u->userId]);$id=(int)$this->db->lastInsertId();$this->audit($u->tenantId,$c->institutionId,$u->userId,'canteen.session.created','can_meal_sessions',$id);return $this->back($c);
+  }catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}catch(Throwable $e){error_log('Canteen session create failed: '.$e->getMessage());return Response::html('Unable to create meal session.',409);}
+ }
+ public function sessionStatus(Request $r):Response {
+  if(!$this->csrf($r))return Response::html('Invalid session token.',419);$s=$this->scope($r,'canteen.sessions.manage');if($s instanceof Response)return $s;[$u,$c]=$s;
+  $id=$this->id($r,'session_id');$next=$this->input($r,'status');if(!in_array($next,['open','closed','cancelled'],true))return Response::html('Invalid meal session status.',422);
+  $q=$this->db->prepare('SELECT status FROM can_meal_sessions WHERE tenant_id=? AND institution_id=? AND session_id=?');$q->execute([$u->tenantId,$c->institutionId,$id]);$current=$q->fetchColumn();
+  if($current===false||!in_array([$current,$next],[['scheduled','open'],['scheduled','cancelled'],['open','closed']],true))return Response::html('Invalid meal session transition.',422);
+  $q=$this->db->prepare('UPDATE can_meal_sessions SET status=? WHERE tenant_id=? AND institution_id=? AND session_id=?');$q->execute([$next,$u->tenantId,$c->institutionId,$id]);$this->audit($u->tenantId,$c->institutionId,$u->userId,'canteen.session.'.$next,'can_meal_sessions',$id);return $this->back($c);
+ }
+ public function createOrder(Request $r):Response {
+  if(!$this->csrf($r))return Response::html('Invalid session token.',419);$s=$this->scope($r,'canteen.orders.create');if($s instanceof Response)return $s;[$u,$c]=$s;
+  try{$session=$this->id($r,'session_id');$item=$this->id($r,'item_id');$qty=$this->id($r,'quantity');CanteenPolicy::validateQuantity($qty);$customer=$this->optional($r,'customer_label',150);
+   $this->db->beginTransaction();$q=$this->db->prepare("SELECT session_name FROM can_meal_sessions WHERE tenant_id=? AND institution_id=? AND session_id=? AND status='open' FOR UPDATE");$q->execute([$u->tenantId,$c->institutionId,$session]);if(!$q->fetchColumn())throw new InvalidArgumentException('Select an open meal session.');
+   $q=$this->db->prepare("SELECT item_name,unit_price FROM can_items WHERE tenant_id=? AND institution_id=? AND item_id=? AND status='active' FOR UPDATE");$q->execute([$u->tenantId,$c->institutionId,$item]);$v=$q->fetch(PDO::FETCH_ASSOC);if(!$v)throw new InvalidArgumentException('Select an active menu item.');
+   $total=number_format((float)$v['unit_price']*$qty,2,'.','');$number='CAN-'.gmdate('YmdHis').'-'.bin2hex(random_bytes(3));
+   $q=$this->db->prepare("INSERT INTO can_orders(tenant_id,institution_id,session_id,order_number,customer_label,total_amount,created_by_user_id) VALUES(?,?,?,?,?,?,?)");$q->execute([$u->tenantId,$c->institutionId,$session,$number,$customer,$total,$u->userId]);$order=(int)$this->db->lastInsertId();
+   $q=$this->db->prepare("INSERT INTO can_order_lines(tenant_id,institution_id,order_id,item_id,item_name_snapshot,quantity,unit_price) VALUES(?,?,?,?,?,?,?)");$q->execute([$u->tenantId,$c->institutionId,$order,$item,$v['item_name'],$qty,$v['unit_price']]);
+   $this->audit($u->tenantId,$c->institutionId,$u->userId,'canteen.order.placed','can_orders',$order);$this->db->commit();return $this->back($c);
+  }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Canteen order failed: '.$e->getMessage());return Response::html('Unable to place canteen order.',409);}
+ }
+ private function scope(Request $r,string $permission):array|Response{$u=(new AuthenticationGuard($this->db))->user();if(!$u)return Response::redirect('/login');$institution=$this->id($r,'institution_id');if($institution<1)return Response::html('Choose an institution first.',400);try{$c=(new TenantContextResolver($this->db))->forInstitution($u,$institution);if(!(new AuthorizationService($this->db))->allows($u,$permission,$c))return Response::html('You do not have permission to access canteen management.',403);}catch(AuthorizationException){return Response::html('You are not authorized for this institution.',403);}return [$u,$c];}
+ private function allows($u,TenantContext $c,string $p):bool{return (new AuthorizationService($this->db))->allows($u,$p,$c);}
+ private function audit(int $t,int $i,int $u,string $event,string $entity,int $id):void{$q=$this->db->prepare('INSERT INTO sys_audit_logs(tenant_id,institution_id,actor_user_id,event_key,module_key,entity_type,entity_id) VALUES(?,?,?,?,?,?,?)');$q->execute([$t,$i,$u,$event,'canteen',$entity,(string)$id]);}
+ private function rows(string $sql,array $p=[]):array{$q=$this->db->prepare($sql);$q->execute($p);return $q->fetchAll(PDO::FETCH_ASSOC);}
+ private function one(string $sql,array $p=[]):?array{$a=$this->rows($sql,$p);return $a[0]??null;}
+ private function hidden(TenantContext $c):string{return '<input type="hidden" name="institution_id" value="'.(int)$c->institutionId.'"><input type="hidden" name="csrf_token" value="'.$this->e(CsrfTokenManager::token()).'">';}
+ private function input(Request $r,string $k):string{$v=$r->input($k,'');return is_scalar($v)?trim((string)$v):'';}
+ private function id(Request $r,string $k):int{$v=$r->input($k,0);return is_scalar($v)&&ctype_digit((string)$v)?(int)$v:0;}
+ private function required(Request $r,string $k,int $max):string{$v=$this->input($r,$k);if($v===''||mb_strlen($v)>$max)throw new InvalidArgumentException('A required field is missing or too long: '.$k);return $v;}
+ private function optional(Request $r,string $k,int $max):?string{$v=$this->input($r,$k);if(mb_strlen($v)>$max)throw new InvalidArgumentException('Field is too long: '.$k);return $v===''?null:$v;}
+ private function csrf(Request $r):bool{return CsrfTokenManager::isValid($this->input($r,'csrf_token'));}
+ private function e(string $v):string{return htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
+ private function back(TenantContext $c):Response{return Response::redirect('/canteen?institution_id='.(int)$c->institutionId);}
+ private function page(string $body,TenantContext $c):Response{return Response::html('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Canteen & mess</title></head><body><main><p><a href="/dashboard">Dashboard</a> · <a href="/canteen?institution_id='.(int)$c->institutionId.'">Canteen &amp; mess</a></p>'.$body.'</main></body></html>');}
+}
