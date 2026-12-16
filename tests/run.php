@@ -467,6 +467,36 @@ $test('inventory money, purchase dates and movement types are constrained', stat
     catch (InvalidArgumentException) { $rejected=true; }
     $assert($rejected, 'Unsupported inventory movement types must be rejected.');
 });
+$test('hostel gender policy and stay lifecycle are enforced', static function () use ($assert): void {
+    EducationERP\Core\Hostel\HostelPolicy::validateGenderPolicy('any','undisclosed');
+    EducationERP\Core\Hostel\HostelPolicy::validateGenderPolicy('female','female');
+    $rejected=false;
+    try { EducationERP\Core\Hostel\HostelPolicy::validateGenderPolicy('male','female'); }
+    catch (InvalidArgumentException) { $rejected=true; }
+    $assert($rejected, 'A student cannot be assigned to a gender-restricted building that does not match.');
+    EducationERP\Core\Hostel\HostelPolicy::validateStayTransition('reserved','checked_in');
+    EducationERP\Core\Hostel\HostelPolicy::validateStayTransition('checked_in','checked_out');
+    $rejected=false;
+    try { EducationERP\Core\Hostel\HostelPolicy::validateStayTransition('checked_out','checked_in'); }
+    catch (InvalidArgumentException) { $rejected=true; }
+    $assert($rejected, 'A closed hostel stay cannot be reopened.');
+});
+$test('hostel fee periods and payments reject invalid dates and overpayments', static function () use ($assert): void {
+    EducationERP\Core\Hostel\HostelPolicy::validatePeriod('2026-12-01','2026-12-31','2027-01-10');
+    $assert(EducationERP\Core\Hostel\HostelPolicy::validatePayment('125.5','200.00') === '125.50', 'Hostel payment amounts must normalize to cents.');
+    foreach ([['2026-12-31','2026-12-01','2027-01-10'],['2026-02-30','2026-03-01','2026-03-10']] as [$start,$end,$due]) {
+        $rejected=false;
+        try { EducationERP\Core\Hostel\HostelPolicy::validatePeriod($start,$end,$due); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Invalid hostel fee date ranges must be rejected.');
+    }
+    foreach ([['0','200.00'],['201','200.00'],['1.999','200.00']] as [$amount,$outstanding]) {
+        $rejected=false;
+        try { EducationERP\Core\Hostel\HostelPolicy::validatePayment($amount,$outstanding); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Hostel payments must be positive and cannot exceed the outstanding balance.');
+    }
+});
 $test('inventory receipt and return quantities cannot exceed outstanding quantities', static function () use ($assert): void {
     $assert(EducationERP\Core\Inventory\InventoryPolicy::validateReceiptQuantity('2.5','5.000') === '2.500', 'Partial supplier receipts must be supported.');
     $assert(EducationERP\Core\Inventory\InventoryPolicy::validateReturnQuantity('1','2.000') === '1.000', 'Partial stock returns must be supported.');

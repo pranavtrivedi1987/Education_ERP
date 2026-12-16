@@ -51,7 +51,8 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `033_vehicle_maintenance_and_compliance.sql` | 2 | Vehicle maintenance history/schedules, vehicle and driver compliance registers, expiry monitoring, and permissions | CI-verified; not production-deployed |
 | `034_transport_registers_and_reports.sql` | 0 | Institution-scoped transport register/report view and CSV export permissions | CI-verified; not production-deployed |
 | `035_inventory_management.sql` | 8 | Institution-scoped suppliers, categories, items, locations, purchase requests/orders, and immutable stock transaction registers with permissions | CI-verified; not production-deployed |
-| **Total** | **141** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, transport management, billing, maintenance, compliance, registers, reports, and inventory purchasing/stock control | **CI-verified; not production-deployed** |
+| `036_hostel_management.sql` | 7 | Institution-scoped hostel buildings, rooms, beds, student stays/transfers, fee plans, demands, and shared-payment allocations | CI-verified; not production-deployed |
+| **Total** | **148** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, transport management, inventory, hostel facilities, student stays, and hostel billing | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -206,7 +207,29 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Confirm view/create/edit permissions are granted to existing system tenant/institution administrators and remain subject to the HR module entitlement.
 - Test tenant/institution isolation, duplicate employee numbers, invalid department references, CSRF rejection, and status transitions.
 - This milestone is a staff directory and basic employment lifecycle only; payroll, leave, staff attendance, and statutory calculations are not included.
-\n\n### 022 — Staff attendance\n\n- Confirm daily attendance sessions are unique per institution and date.\n- Verify attendance records reference staff members in the same tenant and institution.\n- Verify each staff member can have only one record per session.\n- Verify statuses are limited to present, absent, late, half-day, and excused; check-out cannot precede check-in.\n- Confirm view, mark, and finalize permissions are granted to system tenant/institution administrators under the HR entitlement.\n- Test CSRF rejection, institution isolation, exact active-staff roster validation, duplicate submissions, and finalized-session immutability.\n- Attendance does not automatically create or approve leave, payroll, overtime, or statutory calculations.\n\n\n### 023 — Staff leave management\n\n- Confirm leave categories are unique by code within each institution and are tenant/institution scoped.\n- Verify leave requests reference staff members and leave categories in the same institution.\n- Verify end dates cannot precede start dates and half-day requests are restricted to one date.\n- Confirm pending requests that overlap existing pending or approved requests for the same staff member are rejected.\n- Confirm request, approval/rejection, and cancellation actions are recorded in the audit log.\n- Verify view, create, category management, decision, and cancellation permissions are granted to system tenant/institution administrators under the HR entitlement.\n- Leave duration is a calendar-day display only; weekends/holidays, entitlement accrual, carry-forward, payroll deductions, and attendance synchronization are not calculated in this milestone.\n
+
+
+### 022 — Staff attendance
+
+- Confirm daily attendance sessions are unique per institution and date.
+- Verify attendance records reference staff members in the same tenant and institution.
+- Verify each staff member can have only one record per session.
+- Verify statuses are limited to present, absent, late, half-day, and excused; check-out cannot precede check-in.
+- Confirm view, mark, and finalize permissions are granted to system tenant/institution administrators under the HR entitlement.
+- Test CSRF rejection, institution isolation, exact active-staff roster validation, duplicate submissions, and finalized-session immutability.
+- Attendance does not automatically create or approve leave, payroll, overtime, or statutory calculations.
+
+
+### 023 — Staff leave management
+
+- Confirm leave categories are unique by code within each institution and are tenant/institution scoped.
+- Verify leave requests reference staff members and leave categories in the same institution.
+- Verify end dates cannot precede start dates and half-day requests are restricted to one date.
+- Confirm pending requests that overlap existing pending or approved requests for the same staff member are rejected.
+- Confirm request, approval/rejection, and cancellation actions are recorded in the audit log.
+- Verify view, create, category management, decision, and cancellation permissions are granted to system tenant/institution administrators under the HR entitlement.
+- Leave duration is a calendar-day display only; weekends/holidays, entitlement accrual, carry-forward, payroll deductions, and attendance synchronization are not calculated in this milestone.
+
 
 ### 024 — Staff holiday calendar
 
@@ -330,3 +353,16 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Confirm issue and outbound adjustment cannot make a location balance negative; return quantities cannot exceed the unreturned quantity of an original issue line.
 - Confirm administrator view/manage/approve/adjust/issue/return grants and audit events are present.
 - Opening stock can be recorded once per item/location before the first movement; inter-location transfers, supplier invoices/payables, valuation methods, and accounting integration remain future work.
+
+
+### 036 — Hostel management
+
+- Verify seven institution-scoped tables for buildings, rooms, beds, student allocations, fee plans, fee demands, and shared-payment allocations.
+- Confirm composite foreign keys prevent cross-tenant/institution building, room, bed, enrollment, fee, and payment references.
+- Confirm generated unique active-bed and active-student keys prevent double booking, including concurrent allocation attempts.
+- Confirm building gender policies are enforced against the enrolled student's recorded gender; unknown/undisclosed gender is only accepted in an unrestricted building.
+- Confirm reservation, check-in, check-out, cancellation, and bed transfer transitions are explicit and audited.
+- Confirm transfers close the prior stay and create the destination stay in one transaction.
+- Confirm fee demands are unique per allocation/plan/period and collections use shared posted finance payments and receipts; overpayments are rejected.
+- Confirm seven hostel permissions are provisioned to active tenant and institution administrator roles.
+- No room/bed bulk import, visitor management, warden duty rosters, mess billing, or production data changes are included.
