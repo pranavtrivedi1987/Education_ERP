@@ -28,7 +28,12 @@ ALTER TABLE hr_payroll_items
  ADD COLUMN attendance_half_day_factor DECIMAL(5,4) NOT NULL DEFAULT 0.5000 AFTER attendance_absent_factor,
  ADD COLUMN attendance_late_factor DECIMAL(5,4) NOT NULL DEFAULT 0.0000 AFTER attendance_half_day_factor,
  ADD COLUMN attendance_excused_factor DECIMAL(5,4) NOT NULL DEFAULT 0.0000 AFTER attendance_late_factor,
- ADD COLUMN attendance_deduction_amount DECIMAL(13,2) NOT NULL DEFAULT 0.00 AFTER attendance_excused_factor,
+ ADD COLUMN attendance_deduction_amount DECIMAL(13,2) NOT NULL DEFAULT 0.00 AFTER attendance_excused_factor;
+
+-- Preserve pre-existing payroll deductions as base salary deductions.
+UPDATE hr_payroll_items SET base_deduction_amount=deduction_amount;
+
+ALTER TABLE hr_payroll_items
  ADD CONSTRAINT ck_hr_payroll_item_attendance_values CHECK (base_deduction_amount >= 0 AND attendance_absent_days >= 0 AND attendance_half_days >= 0 AND attendance_late_days >= 0 AND attendance_excused_days >= 0 AND attendance_deduction_amount >= 0 AND attendance_absent_factor BETWEEN 0 AND 1 AND attendance_half_day_factor BETWEEN 0 AND 1 AND attendance_late_factor BETWEEN 0 AND 1 AND attendance_excused_factor BETWEEN 0 AND 1 AND deduction_amount = base_deduction_amount + attendance_deduction_amount);
 INSERT INTO auth_permissions (permission_key,module_key,description,is_active) VALUES ('staff.payroll.attendance_policy.manage','hr','Configure institution attendance-based payroll deduction factors',1) ON DUPLICATE KEY UPDATE module_key=VALUES(module_key),description=VALUES(description),is_active=VALUES(is_active);
 INSERT IGNORE INTO auth_role_permissions (tenant_id,role_id,permission_id)
