@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(106, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(107, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(21, $migrationCount, 'All twenty-one numbered migrations must be recorded.');
+assertSameValue(22, $migrationCount, 'All twenty-two numbered migrations must be recorded.');
 
 $languageCodes = $pdo->query('SELECT language_code FROM sys_languages ORDER BY language_code')->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['en', 'gu', 'hi'], $languageCodes, 'The initial language catalogue is incomplete.');
