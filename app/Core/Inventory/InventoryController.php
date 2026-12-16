@@ -186,7 +186,8 @@ final class InventoryController
             $contact=$this->optional($request,'contact_name',150);$phone=$this->optional($request,'phone',40);$email=$this->optional($request,'email',190);
             $tax=$this->optional($request,'tax_registration_number',40);$address=$this->optional($request,'address',1000);
             if($email!==null&&!filter_var($email,FILTER_VALIDATE_EMAIL))throw new InvalidArgumentException('Enter a valid supplier email address.');
-            $this->db->beginTransaction();\n            $q=$this->db->prepare('INSERT INTO inv_suppliers (tenant_id,institution_id,supplier_code,supplier_name,contact_name,phone,email,tax_registration_number,address,created_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,?)');
+            $this->db->beginTransaction();
+            $q=$this->db->prepare('INSERT INTO inv_suppliers (tenant_id,institution_id,supplier_code,supplier_name,contact_name,phone,email,tax_registration_number,address,created_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,?)');
             $q->execute([$user->tenantId,$context->institutionId,$code,$name,$contact,$phone,$email,$tax,$address,$user->userId]);
             $id=(int)$this->db->lastInsertId();$this->audit($user->tenantId,$context->institutionId,$user->userId,'inventory.supplier.created','inv_suppliers',$id);$this->db->commit();
         } catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
@@ -201,7 +202,8 @@ final class InventoryController
         [$user,$context]=$scope;
         try {
             $code=$this->required($request,'category_code',40);$name=$this->required($request,'category_name',150);
-            $this->db->beginTransaction();\n            $q=$this->db->prepare('INSERT INTO inv_categories (tenant_id,institution_id,category_code,category_name,created_by_user_id) VALUES (?,?,?,?,?)');
+            $this->db->beginTransaction();
+            $q=$this->db->prepare('INSERT INTO inv_categories (tenant_id,institution_id,category_code,category_name,created_by_user_id) VALUES (?,?,?,?,?)');
             $q->execute([$user->tenantId,$context->institutionId,$code,$name,$user->userId]);
             $id=(int)$this->db->lastInsertId();$this->audit($user->tenantId,$context->institutionId,$user->userId,'inventory.category.created','inv_categories',$id);$this->db->commit();
         } catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
@@ -221,7 +223,8 @@ final class InventoryController
             $cost=InventoryPolicy::validateMoney($this->input($request,'default_unit_cost'));
             $description=$this->optional($request,'description',1000);
             if($category>0&&!$this->one("SELECT category_id FROM inv_categories WHERE tenant_id=? AND institution_id=? AND category_id=? AND status='active'",[$user->tenantId,$context->institutionId,$category]))throw new InvalidArgumentException('Select an active category from this institution.');
-            $this->db->beginTransaction();\n            $q=$this->db->prepare('INSERT INTO inv_items (tenant_id,institution_id,category_id,sku,item_name,unit_of_measure,reorder_level,default_unit_cost,description,created_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,?)');
+            $this->db->beginTransaction();
+            $q=$this->db->prepare('INSERT INTO inv_items (tenant_id,institution_id,category_id,sku,item_name,unit_of_measure,reorder_level,default_unit_cost,description,created_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,?)');
             $q->execute([$user->tenantId,$context->institutionId,$category?:null,$sku,$name,$unit,$reorder,$cost,$description,$user->userId]);
             $id=(int)$this->db->lastInsertId();$this->audit($user->tenantId,$context->institutionId,$user->userId,'inventory.item.created','inv_items',$id);$this->db->commit();
         } catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
@@ -237,7 +240,8 @@ final class InventoryController
         try {
             $code=$this->required($request,'location_code',40);$name=$this->required($request,'location_name',150);
             $type=$this->input($request,'location_type');if(!in_array($type,['store','warehouse','laboratory','library','office','other'],true))throw new InvalidArgumentException('Choose a supported stock location type.');
-            $this->db->beginTransaction();\n            $q=$this->db->prepare('INSERT INTO inv_locations (tenant_id,institution_id,location_code,location_name,location_type,created_by_user_id) VALUES (?,?,?,?,?,?)');
+            $this->db->beginTransaction();
+            $q=$this->db->prepare('INSERT INTO inv_locations (tenant_id,institution_id,location_code,location_name,location_type,created_by_user_id) VALUES (?,?,?,?,?,?)');
             $q->execute([$user->tenantId,$context->institutionId,$code,$name,$type,$user->userId]);
             $id=(int)$this->db->lastInsertId();$this->audit($user->tenantId,$context->institutionId,$user->userId,'inventory.location.created','inv_locations',$id);$this->db->commit();
         } catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
