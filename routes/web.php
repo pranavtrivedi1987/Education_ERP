@@ -162,6 +162,7 @@ return static function (Router $router): void {
     $staffPayroll = static fn (): StaffPayrollController => new StaffPayrollController(Connection::connect());
     $router->get('/staff/payroll', static fn (Request $request): Response => $staffPayroll()->index($request));
     $router->post('/staff/payroll/assignment', static fn (Request $request): Response => $staffPayroll()->saveAssignment($request));
+    $router->post('/staff/payroll/attendance-policy', static fn (Request $request): Response => $staffPayroll()->saveAttendancePolicy($request));
     $router->post('/staff/payroll/create', static fn (Request $request): Response => $staffPayroll()->createRun($request));
     $router->get('/staff/payroll/run', static fn (Request $request): Response => $staffPayroll()->run($request));
     $router->get('/staff/payroll/payments', static fn (Request $request): Response => $staffPayroll()->payments($request));

@@ -43,7 +43,8 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `025_staff_leave_entitlements.sql` | 1 | Annual institution-scoped paid-leave entitlements for staff, with balance-management permissions | CI-verified; not production-deployed |
 | `026_staff_payroll.sql` | 3 | Effective-dated staff salary assignments, monthly payroll runs, immutable payroll item snapshots, and payroll permissions | CI-verified; not production-deployed |
 | `027_staff_payroll_payments.sql` | 1 | Append-only manual payment ledger for finalized staff payroll, unique institution payment references, and payment-recording permission | CI-verified; not production-deployed |
-| **Total** | **117** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, and payroll payment records | **CI-verified; not production-deployed** |
+| `028_staff_attendance_payroll_deductions.sql` | 1 | Institution-configurable finalized-attendance deduction factors and immutable payroll item attendance snapshots | CI-verified; not production-deployed |
+| **Total** | **118** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, and attendance-based payroll deductions | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -238,3 +239,15 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Leave requests require CSRF, active institution leave types, reject overlapping pending/approved requests, and are inserted transactionally after locking the linked staff row.
 - Paid-leave balances subtract approved leave and active public/institutional holidays; weekends remain counted and optional holidays are not deducted.
 - The portal does not create accounts, edit HR-controlled profile fields, approve leave, modify payroll, or initiate payments.
+
+
+### 028 — Attendance-based payroll deductions
+
+- Confirm the institution policy is unique by tenant/institution and all four deduction factors are constrained to 0–1.
+- Verify only finalized daily staff attendance sessions contribute to a new payroll run; draft sessions and missing registers are ignored.
+- Verify attendance dates are limited to each employee's eligible employment and salary-assignment days inside the payroll month.
+- Verify absent, half-day, late, and excused counts and the exact policy factors are snapshotted on each payroll item.
+- Verify attendance deductions are calculated against prorated monthly gross using integer minor currency units, added to existing salary deductions, and capped so net pay cannot become negative.
+- Verify changing policy or attendance after a payroll run is created never changes existing payroll item snapshots.
+- Test policy permission, CSRF rejection, tenant/institution isolation, factor validation, missing finalized attendance, partial employment periods, and finalized payroll immutability.
+- This milestone does not infer attendance from check-in times, create absences for missing registers, change leave approvals, or implement tax/statutory/overtime calculations.

@@ -6,6 +6,7 @@ use EducationERP\Installer\InstallerService;
 use EducationERP\Installer\InstallerController;
 use EducationERP\Core\Admissions\FeeReceiptPdf;
 $passed = 0; $failed = 0;
+
 $test = static function (string $name, callable $callback) use (&$passed, &$failed): void {
     try { $callback(); $passed++; fwrite(STDOUT, "[PASS] {$name}\n"); }
     catch (Throwable $exception) { $failed++; fwrite(STDERR, "[FAIL] {$name}: {$exception->getMessage()}\n"); }
@@ -13,6 +14,27 @@ $test = static function (string $name, callable $callback) use (&$passed, &$fail
 $assert = static function (bool $condition, string $message = 'Assertion failed'): void {
     if (!$condition) throw new RuntimeException($message);
 };
+
+$test('attendance payroll deductions use weighted day factors and exact integer cents', static function () use ($assert): void {
+    $result = EducationERP\Core\Staff\StaffAttendancePayrollCalculator::calculate(310000,310000,31,
+        ['absent'=>1,'half_day'=>2,'late'=>1,'excused'=>1],
+        ['absent'=>1.0,'half_day'=>0.5,'late'=>0.25,'excused'=>0.0],10000);
+    $assert($result['weighted_days'] === 2.25, 'Weighted attendance days are incorrect.');
+    $assert($result['attendance_deduction_cents'] === 22500, 'Attendance deduction must use integer cents.');
+    $assert($result['total_deduction_cents'] === 32500, 'Base and attendance deductions must be combined.');
+    $assert($result['net_cents'] === 277500, 'Net pay must reflect combined deductions.');
+});
+$test('attendance deductions are capped to prevent negative net pay', static function () use ($assert): void {
+    $result = EducationERP\Core\Staff\StaffAttendancePayrollCalculator::calculate(10000,10000,30,['absent'=>30],['absent'=>1.0],9000);
+    $assert($result['attendance_deduction_cents'] === 1000, 'Attendance deduction must be capped at remaining gross.');
+    $assert($result['net_cents'] === 0, 'Net pay must never be negative.');
+});
+$test('attendance payroll calculator rejects invalid factors and excessive attendance', static function () use ($assert): void {
+    foreach([
+        fn()=>EducationERP\Core\Staff\StaffAttendancePayrollCalculator::calculate(10000,10000,30,['absent'=>1],['absent'=>1.5],0),
+        fn()=>EducationERP\Core\Staff\StaffAttendancePayrollCalculator::calculate(10000,10000,1,['absent'=>2],['absent'=>1.0],0),
+    ] as $case){$rejected=false;try{$case();}catch(InvalidArgumentException){$rejected=true;}$assert($rejected,'Invalid attendance inputs must be rejected.');}
+});
 $test('fee receipt PDF is valid and safely escapes receipt text', static function () use ($assert): void {
     $pdf = FeeReceiptPdf::render([
         'institution_name' => 'Example School',
