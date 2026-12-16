@@ -197,7 +197,7 @@ try {
         throw new RuntimeException('The non-empty database rejection modified existing data or created installation files.');
     }
 
-    fwrite(STDOUT, "Installer integration verification passed: fresh install, 116 tables, 27 migrations, library circulation, staff payroll, staff leave entitlements, staff holiday calendar, staff attendance, staff, student fee, installment, student-record, attendance, and examination permissions, provisioning, private files, lock, repeat-install block, and non-empty database protection.\n");
+    fwrite(STDOUT, "Installer integration verification passed: fresh install, 126 tables, 31 migrations, library circulation, transport management, staff payroll, staff leave entitlements, staff holiday calendar, staff attendance, staff, student fee, installment, student-record, attendance, and examination permissions, provisioning, private files, lock, repeat-install block, and non-empty database protection.\n");
 } finally {
     if ($createdEnv && is_file($envPath)) {
         unlink($envPath);
