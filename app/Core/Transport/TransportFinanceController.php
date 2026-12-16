@@ -149,7 +149,7 @@ final class TransportFinanceController
     {
         $user=(new AuthenticationGuard($this->db))->user(); if(!$user)return Response::redirect('/login');
         $institution=$this->queryId($request,'institution_id'); if($institution<1)return Response::html('Choose an institution first.',400);
-        try { $context=(new TenantContextResolver($this->db))->forInstitution($user,$institution); if(!(new AuthorizationService($this->db))->allows($user,$permission,$context))return Response::html('You do not have permission for transport fees.',403); }
+        try { $context=(new TenantContextResolver($this->db))->forInstitution($user,$institution); $authorization=new AuthorizationService($this->db); $allowed=$authorization->allows($user,$permission,$context); if($permission==='transport.fees.view') $allowed=$allowed||$authorization->allows($user,'transport.fees.manage',$context)||$authorization->allows($user,'transport.fees.collect',$context); if(!$allowed)return Response::html('You do not have permission for transport fees.',403); }
         catch(AuthorizationException){return Response::html('You are not authorized for this institution.',403);}
         return [$user,$context];
     }
