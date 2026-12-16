@@ -79,8 +79,8 @@ final class TransportFinanceController
             $q->execute([$t,$i,$code,$name,$cycle,$amount,$from,$to,$notes,$user->userId,$user->userId]);
             $id=(int)$this->db->lastInsertId(); $this->audit($request,$t,$i,$user->userId,'transport_fee.plan.created','trn_transport_fee_plans',$id,['plan_code'=>$code,'billing_cycle'=>$cycle,'amount'=>$amount]); $this->db->commit();
             return Response::redirect('/transport/fees?institution_id='.$i);
-        } catch (\InvalidArgumentException $e) { return Response::html($this->e($e->getMessage()),422); }
-        catch (Throwable $e) { error_log('Transport fee plan failed: '.$e->getMessage()); return Response::html('Unable to create transport fee plan. The plan code may already exist.',409); }
+        } catch (\InvalidArgumentException $e) { if($this->db->inTransaction())$this->db->rollBack(); return Response::html($this->e($e->getMessage()),422); }
+        catch (Throwable $e) { if($this->db->inTransaction())$this->db->rollBack(); error_log('Transport fee plan failed: '.$e->getMessage()); return Response::html('Unable to create transport fee plan. The plan code may already exist.',409); }
     }
 
     public function createDemand(Request $request): Response
