@@ -13,6 +13,7 @@ use EducationERP\Core\MultiTenancy\TenantContext;
 use EducationERP\Core\MultiTenancy\TenantContextResolver;
 use EducationERP\Core\Security\CsrfTokenManager;
 use PDO;
+use InvalidArgumentException;
 use Throwable;
 
 final class TransportController
@@ -122,7 +123,7 @@ final class TransportController
             $type=$this->input($request,'vehicle_type');if(!in_array($type,['bus','minibus','van','car','other'],true))throw new InvalidArgumentException('Select a valid vehicle type.');
             $make=$this->optional($request,'make',100);$model=$this->optional($request,'model',100);
             $year=$this->optional($request,'manufacture_year',4);if($year!==null&&(!ctype_digit($year)||(int)$year<1900||(int)$year>2100))throw new InvalidArgumentException('Enter a valid manufacture year.');
-            $capacity=$this->id($request,'seating_capacity');if($capacity<1||$capacity>100)throw new InvalidArgumentException('Seating capacity must be between 1 and 100.');
+            $capacity=$this->id($request,'seating_capacity');TransportPolicy::validateCapacity($capacity);
             $insurance=$this->date($request,'insurance_expiry');$fitness=$this->date($request,'fitness_expiry');$permit=$this->date($request,'permit_expiry');
             foreach(['insurance_expiry'=>$insurance,'fitness_expiry'=>$fitness,'permit_expiry'=>$permit] as $key=>$value)if($this->input($request,$key)!==''&&$value===null)throw new InvalidArgumentException('Enter valid vehicle document expiry dates.');
             $notes=$this->optional($request,'notes',500);
@@ -180,7 +181,7 @@ final class TransportController
         [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;
         try{
             $route=$this->id($request,'route_id');$sequence=$this->id($request,'stop_sequence');
-            if($route<1||$sequence<1||$sequence>500)throw new InvalidArgumentException('Select a route and a stop order between 1 and 500.');
+            if($route<1)throw new InvalidArgumentException('Select a route.');TransportPolicy::validateStopSequence($sequence);
             if(!$this->one("SELECT route_id FROM trn_routes WHERE tenant_id=? AND institution_id=? AND route_id=? AND status='active'",[$tenant,$institution,$route]))throw new InvalidArgumentException('Select an active route from this institution.');
             $name=$this->required($request,'stop_name',190);$landmark=$this->optional($request,'landmark',255);
             $pickup=$this->time($request,'pickup_time');$dropoff=$this->time($request,'dropoff_time');
