@@ -227,3 +227,14 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Confirm `staff.payroll.pay` is granted to system tenant/institution administrators and remains subject to the HR module entitlement.
 - Test CSRF rejection, cross-institution isolation, duplicate references, concurrent payment attempts, partial payments, and overpayment rejection.
 - Payment records document externally completed payments only. No bank, UPI, cheque, or cash transfer is initiated by this application.
+
+
+### 028 — Staff self-service portal (application routes)
+
+- Uses existing institution-scoped `hr_staff_members.user_id` links; no automatic account creation or email matching.
+- Only active/on-leave staff profiles explicitly linked to the authenticated user can access their own portal.
+- Profile, attendance, leave, payroll, and payment reads are constrained by tenant, institution, and linked staff ID.
+- Only finalized attendance and finalized payroll runs are visible; payslip IDs cannot expose another employee's records.
+- Leave requests require CSRF, active institution leave types, reject overlapping pending/approved requests, and are inserted transactionally after locking the linked staff row.
+- Paid-leave balances subtract approved leave and active public/institutional holidays; weekends remain counted and optional holidays are not deducted.
+- The portal does not create accounts, edit HR-controlled profile fields, approve leave, modify payroll, or initiate payments.

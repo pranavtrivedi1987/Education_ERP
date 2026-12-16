@@ -20,6 +20,7 @@ use EducationERP\Core\Timetable\TimetableController;
 use EducationERP\Core\Portal\PortalController;
 use EducationERP\Core\Finance\StudentFinanceController;
 use EducationERP\Core\Staff\StaffController;
+use EducationERP\Core\Staff\StaffSelfServiceController;
 use EducationERP\Core\Staff\StaffHolidayController;
 use EducationERP\Core\Staff\StaffPayrollController;
 use EducationERP\Core\Http\Request;
@@ -147,6 +148,11 @@ return static function (Router $router): void {
     $router->get('/staff', static fn (Request $request): Response => $staff()->index($request));
     $router->post('/staff/create', static fn (Request $request): Response => $staff()->create($request));
     $router->post('/staff/status', static fn (Request $request): Response => $staff()->updateStatus($request));
+
+    $staffSelfService = static fn (): StaffSelfServiceController => new StaffSelfServiceController(Connection::connect());
+    $router->get('/staff/self-service', static fn (Request $request): Response => $staffSelfService()->home($request));
+    $router->post('/staff/self-service/leave', static fn (Request $request): Response => $staffSelfService()->requestLeave($request));
+    $router->get('/staff/self-service/payslip', static fn (Request $request): Response => $staffSelfService()->payslip($request));
 
     $staffAttendance = static fn (): StaffAttendanceController => new StaffAttendanceController(Connection::connect());
     $router->get('/staff/attendance', static fn (Request $request): Response => $staffAttendance()->index($request));
