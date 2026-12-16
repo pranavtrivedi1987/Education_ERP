@@ -125,6 +125,6 @@ final class StaffLeaveController
     private function input(Request $r,string $k):string{$v=$r->input($k,'');return is_scalar($v)?trim((string)$v):'';}
     private function id(Request $r,string $k):int{$v=$r->input($k,0);return is_scalar($v)&&ctype_digit((string)$v)?(int)$v:0;}
     private function date(Request $r,string $k):?string{$v=$this->input($r,$k);if($v==='')return null;$d=\DateTimeImmutable::createFromFormat('!Y-m-d',$v);return $d&&$d->format('Y-m-d')===$v?$v:null;}
-    private function days(string $start,string $end,string $part):string{if($part!=='full_day')return '0.5';$a=new \DateTimeImmutable($start);$b=new \DateTimeImmutable($end);return (string)($a->diff($b)->days+1);}
+    private function days(string $start,string $end,string $part,int $tenant,int $institution):string{$holiday=$this->one("SELECT COUNT(*) AS total FROM hr_institution_holidays WHERE tenant_id=? AND institution_id=? AND is_active=1 AND holiday_type IN ('public','institutional') AND holiday_date BETWEEN ? AND ?",[$tenant,$institution,$start,$end]);$calendar=$part==='full_day'?(new \DateTimeImmutable($start))->diff(new \DateTimeImmutable($end))->days+1:0.5;$days=max(0,$calendar-(int)($holiday['total']??0));return $days===floor($days)?(string)(int)$days:number_format($days,1,'.','');}
     private function e(string $v):string{return htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
 }
