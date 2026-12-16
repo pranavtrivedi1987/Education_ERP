@@ -18,6 +18,7 @@ use EducationERP\Core\Attendance\AttendanceController;
 use EducationERP\Core\Examinations\ExaminationController;
 use EducationERP\Core\Timetable\TimetableController;
 use EducationERP\Core\Portal\PortalController;
+use EducationERP\Core\Finance\StudentFinanceController;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
@@ -132,6 +133,12 @@ return static function (Router $router): void {
     $router->post('/exams/schedule', static fn (Request $request): Response => $exams()->schedule($request));
     $router->post('/exams/marks', static fn (Request $request): Response => $exams()->saveMarks($request));
     $router->post('/exams/publish', static fn (Request $request): Response => $exams()->publish($request));
+
+    $studentFinance = static fn (): StudentFinanceController => new StudentFinanceController(Connection::connect());
+    $router->get('/students/fees', static fn (Request $request): Response => $studentFinance()->index($request));
+    $router->get('/students/fees/enrollment', static fn (Request $request): Response => $studentFinance()->enrollment($request));
+    $router->post('/students/fees/demand', static fn (Request $request): Response => $studentFinance()->createDemand($request));
+    $router->post('/students/fees/payment', static fn (Request $request): Response => $studentFinance()->recordPayment($request));
 
     $installer = new InstallerController();
     $router->get('/install', static fn (Request $request): Response => $installer->show());
