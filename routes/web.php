@@ -151,6 +151,13 @@ return static function (Router $router): void {
     $router->post('/staff/attendance/mark', static fn (Request $request): Response => $staffAttendance()->mark($request));
     $router->post('/staff/attendance/finalize', static fn (Request $request): Response => $staffAttendance()->finalize($request));
 
+    $staffLeave = static fn (): StaffLeaveController => new StaffLeaveController(Connection::connect());
+    $router->get('/staff/leave', static fn (Request $request): Response => $staffLeave()->index($request));
+    $router->post('/staff/leave/type', static fn (Request $request): Response => $staffLeave()->createType($request));
+    $router->post('/staff/leave/request', static fn (Request $request): Response => $staffLeave()->createRequest($request));
+    $router->post('/staff/leave/decision', static fn (Request $request): Response => $staffLeave()->decide($request));
+    $router->post('/staff/leave/cancel', static fn (Request $request): Response => $staffLeave()->cancel($request));
+
     $installer = new InstallerController();
     $router->get('/install', static fn (Request $request): Response => $installer->show());
     $router->post('/install/database-check', static fn (Request $request): Response => $installer->testDatabase($request));
