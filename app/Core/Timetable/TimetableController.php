@@ -102,7 +102,7 @@ final class TimetableController
         $offering=$this->one("SELECT academic_year_id FROM acad_academic_offerings WHERE tenant_id=? AND institution_id=? AND offering_id=? AND status IN ('active','planned')",[$tenant,$institution,$offeringId]);
         if(!$offering) return Response::html('Academic offering not found for this institution.',404);
         $year=(int)$offering['academic_year_id'];
-        $subject=$this->one("SELECT offering_subject_id FROM acad_academic_offering_subjects WHERE tenant_id=? AND institution_id=? AND academic_year_id=? AND offering_id=? AND offering_subject_id=?",[$tenant,$institution,$year,$offeringId,$subjectId]);
+        $subject=$this->one("SELECT offering_subject_id,subject_id FROM acad_academic_offering_subjects WHERE tenant_id=? AND institution_id=? AND academic_year_id=? AND offering_id=? AND offering_subject_id=?",[$tenant,$institution,$year,$offeringId,$subjectId]);
         if(!$subject) return Response::html('The selected subject is not assigned to this offering.',422);
         $this->db->beginTransaction();
         try {
@@ -114,8 +114,8 @@ final class TimetableController
                 $roomConflict=$this->one("SELECT timetable_entry_id FROM acad_timetable_entries WHERE tenant_id=? AND institution_id=? AND weekday=? AND room_label=? AND status='active' AND start_time<? AND end_time>? FOR UPDATE",[$tenant,$institution,$weekday,$room,$end,$start]);
                 if($roomConflict) throw new RuntimeException('This room is already booked during the selected time.');
             }
-            $this->db->prepare("INSERT INTO acad_timetable_entries (tenant_id,institution_id,academic_year_id,offering_id,offering_subject_id,weekday,period_number,start_time,end_time,room_label,notes,created_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
-                ->execute([$tenant,$institution,$year,$offeringId,$subjectId,$weekday,$period,$start,$end,$room===''?null:$room,$notes===''?null:$notes,$user->userId]);
+            $this->db->prepare("INSERT INTO acad_timetable_entries (tenant_id,institution_id,academic_year_id,offering_id,offering_subject_id,subject_id,weekday,period_number,start_time,end_time,room_label,notes,created_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+                ->execute([$tenant,$institution,$year,$offeringId,$subjectId,(int)$subject['subject_id'],$weekday,$period,$start,$end,$room===''?null:$room,$notes===''?null:$notes,$user->userId]);
             $this->db->commit();
         } catch(Throwable $exception) {
             if($this->db->inTransaction()) $this->db->rollBack();
