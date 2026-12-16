@@ -36,7 +36,7 @@ CREATE TABLE hst_visitors (
     CONSTRAINT ck_hst_visitor_expected_dates CHECK (expected_until IS NULL OR expected_until >= expected_at),
     CONSTRAINT fk_hst_visitor_allocation FOREIGN KEY (tenant_id,institution_id,allocation_id) REFERENCES hst_allocations (tenant_id,institution_id,allocation_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT fk_hst_visitor_creator FOREIGN KEY (tenant_id,created_by_user_id) REFERENCES auth_users (tenant_id,user_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT fk_hst_visitor_decider FOREIGN KEY (tenant_id,approved_by_user_id) REFERENCES auth_users (tenant_id,user_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT fk_hst_visitor_decider FOREIGN KEY (tenant_id,decided_by_user_id) REFERENCES auth_users (tenant_id,user_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT fk_hst_visitor_checkin_user FOREIGN KEY (tenant_id,checked_in_by_user_id) REFERENCES auth_users (tenant_id,user_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT fk_hst_visitor_checkout_user FOREIGN KEY (tenant_id,checked_out_by_user_id) REFERENCES auth_users (tenant_id,user_id) ON UPDATE RESTRICT ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Hostel visitor requests, warden decisions and gate visit log';
