@@ -93,7 +93,7 @@ final class TransportController
         foreach($routes as $r)$html.='<tr><td>'.$this->e($r['route_code']).'</td><td>'.$this->e($r['route_name']).'</td><td>'.$this->e($r['start_location']).'</td><td>'.$this->e($r['end_location']).'</td><td>'.$this->e((string)($r['estimated_duration_minutes']??'—')).'</td><td>'.(int)$r['stop_count'].'</td><td>'.$this->e($r['status']).$this->statusForm($context,'route',(int)$r['route_id'],$r['status'],$user,$context).'</td></tr>';
         if($routes===[])$html.='<tr><td colspan="7">No routes configured.</td></tr>';
         $html.='</table></section><section><h2>Route stops</h2><table><tr><th>Route</th><th>Order</th><th>Stop</th><th>Landmark</th><th>Pickup</th><th>Drop-off</th><th>Status</th></tr>';
-        foreach($stops as $s)$html.='<tr><td>'.$this->e($s['route_code'].' — '.$s['route_name']).'</td><td>'.(int)$s['stop_sequence'].'</td><td>'.$this->e($s['stop_name']).'</td><td>'.$this->e((string)($s['landmark']??'—')).'</td><td>'.$this->e((string)($s['pickup_time']??'—')).'</td><td>'.$this->e((string)($s['dropoff_time']??'—')).'</td><td>'.$this->e($s['status']).'</td></tr>';
+        foreach($stops as $s)$html.='<tr><td>'.$this->e($s['route_code'].' — '.$s['route_name']).'</td><td>'.(int)$s['stop_sequence'].'</td><td>'.$this->e($s['stop_name']).'</td><td>'.$this->e((string)($s['landmark']??'—')).'</td><td>'.$this->e((string)($s['pickup_time']??'—')).'</td><td>'.$this->e((string)($s['dropoff_time']??'—')).'</td><td>'.$this->e($s['status']).$this->statusForm($context,'stop',(int)$s['route_stop_id'],$s['status'],$user,$context).'</td></tr>';
         if($stops===[])$html.='<tr><td colspan="7">No stops configured.</td></tr>';
         $html.='</table></section>';
         }
@@ -197,7 +197,7 @@ final class TransportController
     public function updateStatus(Request $request): Response
     {
         if(!$this->csrf($request))return Response::html('Invalid session token.',419);
-        $type=$this->input($request,'record_type');$map=['vehicle'=>['trn_vehicles','vehicle_id','transport.vehicles.manage',['active','maintenance','inactive','retired']],'driver'=>['trn_drivers','driver_id','transport.drivers.manage',['active','on_leave','suspended','inactive']],'route'=>['trn_routes','route_id','transport.routes.manage',['active','inactive']]];
+        $type=$this->input($request,'record_type');$map=['vehicle'=>['trn_vehicles','vehicle_id','transport.vehicles.manage',['active','maintenance','inactive','retired']],'driver'=>['trn_drivers','driver_id','transport.drivers.manage',['active','on_leave','suspended','inactive']],'route'=>['trn_routes','route_id','transport.routes.manage',['active','inactive']],'stop'=>['trn_route_stops','route_stop_id','transport.routes.manage',['active','inactive']]];
         if(!isset($map[$type]))return Response::html('Invalid transport record type.',422);
         [$table,$key,$permission,$allowed]=$map[$type];
         $scope=$this->scope($request,$permission,true);if($scope instanceof Response)return $scope;
@@ -232,9 +232,9 @@ final class TransportController
     private function allows($u,TenantContext $c,string $p):bool{return (new AuthorizationService($this->db))->allows($u,$p,$c);}
     private function statusForm(TenantContext $c,string $type,int $id,string $status,$u,TenantContext $ctx):string
     {
-        $permission=['vehicle'=>'transport.vehicles.manage','driver'=>'transport.drivers.manage','route'=>'transport.routes.manage'][$type];
+        $permission=['vehicle'=>'transport.vehicles.manage','driver'=>'transport.drivers.manage','route'=>'transport.routes.manage','stop'=>'transport.routes.manage'][$type];
         if(!$this->allows($u,$ctx,$permission))return '';
-        $options=['vehicle'=>['active','maintenance','inactive','retired'],'driver'=>['active','on_leave','suspended','inactive'],'route'=>['active','inactive']][$type];
+        $options=['vehicle'=>['active','maintenance','inactive','retired'],'driver'=>['active','on_leave','suspended','inactive'],'route'=>['active','inactive'],'stop'=>['active','inactive']][$type];
         $html='<form method="post" action="/transport/status" style="display:inline">'.$this->hidden($c).'<input type="hidden" name="record_type" value="'.$type.'"><input type="hidden" name="record_id" value="'.$id.'"><select name="status">';
         foreach($options as $option)$html.='<option value="'.$option.'"'.($status===$option?' selected':'').'>'.ucwords(str_replace('_',' ',$option)).'</option>';
         return $html.'</select><button>Save</button></form>';
