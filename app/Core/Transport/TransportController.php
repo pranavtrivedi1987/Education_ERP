@@ -224,8 +224,8 @@ final class TransportController
     private function id(Request $r,string $key):int{$v=$r->input($key,0);return is_scalar($v)&&ctype_digit((string)$v)?(int)$v:0;}
     private function required(Request $r,string $key,int $max):string{$v=$this->input($r,$key);if($v===''||mb_strlen($v)>$max)throw new InvalidArgumentException('A required field is missing or too long: '.$key);return $v;}
     private function optional(Request $r,string $key,int $max):?string{$v=$this->input($r,$key);if(mb_strlen($v)>$max)throw new InvalidArgumentException('Field is too long: '.$key);return $v===''?null:$v;}
-    private function date(Request $r,string $key):?string{$v=$this->input($r,$key);if($v==='')return null;$d=\DateTimeImmutable::createFromFormat('!Y-m-d',$v);return $d&&$d->format('Y-m-d')===$v?$v:null;}
-    private function time(Request $r,string $key):?string{$v=$this->input($r,$key);if($v==='')return null;return preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/',$v)?$v.':00':null;}
+    private function date(Request $r,string $key):?string{$v=$this->input($r,$key);if($v==='')return null;return TransportPolicy::isValidIsoDate($v)?$v:null;}
+    private function time(Request $r,string $key):?string{$v=$this->input($r,$key);if($v==='')return null;return TransportPolicy::normalizeTime($v);}
     private function csrf(Request $r):bool{return CsrfTokenManager::isValid($this->input($r,'csrf_token'));}
     private function audit(int $tenant,int $institution,int $user,string $event,string $entity,int $id):void{$q=$this->db->prepare('INSERT INTO sys_audit_logs (tenant_id,institution_id,actor_user_id,event_key,module_key,entity_type,entity_id) VALUES (?,?,?,?,?,?,?)');$q->execute([$tenant,$institution,$user,$event,'transport',$entity,(string)$id]);}
     private function e(string $v):string{return htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
