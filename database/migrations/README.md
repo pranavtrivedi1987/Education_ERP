@@ -46,7 +46,8 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `028_staff_attendance_payroll_deductions.sql` | 1 | Institution-configurable finalized-attendance deduction factors and immutable payroll item attendance snapshots | CI-verified; not production-deployed |
 | `029_library_catalogue_circulation.sql` | 3 | Institution-scoped library catalogue, physical copies, student circulation, and permissions | CI-verified; not production-deployed |
 | `030_transport_management_foundation.sql` | 5 | Institution transport settings, vehicles, drivers, routes, ordered stops, and permissions | CI-verified; not production-deployed |
-| **Total** | **126** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, and transport management | **CI-verified; not production-deployed** |
+| `031_student_transport_allocations.sql` | 2 | Active-enrolment student route/stop allocations, optional vehicle/driver assignment, allocation history, and permissions | CI-verified; not production-deployed |
+| **Total** | **128** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, and transport management | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -276,3 +277,11 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Confirm transport settings and each transport capability have separate permissions, with administrator grants provisioned.
 - Confirm vehicle, driver, route, stop, status, and settings mutations are CSRF-protected and audit logged by the application.
 - Student allocations, route assignments to students, transport fees, vehicle maintenance workflows, and transport reporting are deferred to later phases.
+
+### 031 — Student transport allocations
+
+- Confirm allocations reference an active student enrolment in the same tenant and institution.
+- Confirm the selected route stop belongs to the selected route and institution; optional vehicle and driver links are also institution-scoped.
+- Verify one active allocation per enrolment, valid effective dates, and supported trip/status values.
+- Confirm create and status changes are CSRF-protected, transactional, audited, and recorded in append-only allocation history.
+- Suspended and ended allocations remain in history; ended allocations cannot be reactivated. Transport billing is deferred to Phase 4C.
