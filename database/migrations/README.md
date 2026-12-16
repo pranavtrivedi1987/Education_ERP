@@ -36,8 +36,10 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `018_timetable_management.sql` | 1 | Weekly offering/subject timetable slots and timetable permissions | CI-verified; not production-deployed |
 | `019_student_parent_portal.sql` | 1 | Explicit student/guardian account links and portal permissions | CI-verified; not production-deployed |
 | `020_student_fee_management.sql` | 0 | Student fee demand and collection permissions for enrolled learners | CI-verified; not production-deployed |
-| `021_staff_directory.sql` | 1 | Institution-scoped staff directory, employment status, and HR permissions | CI-verified; not production-deployed |\n| `022_staff_attendance.sql` | 2 | Institution-scoped daily staff attendance, check-in/out times, finalization, and HR permissions | CI-verified; not production-deployed |
-| **Total** | **109** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, and staff attendance | **CI-verified; not production-deployed** |
+| `021_staff_directory.sql` | 1 | Institution-scoped staff directory, employment status, and HR permissions | CI-verified; not production-deployed |
+| `022_staff_attendance.sql` | 2 | Institution-scoped daily staff attendance, check-in/out times, finalization, and HR permissions | CI-verified; not production-deployed |
+| `023_staff_leave_management.sql` | 2 | Institution leave categories, staff leave requests, approval decisions, cancellation, and HR permissions | CI-verified; not production-deployed |
+| **Total** | **111** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, and staff leave | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
