@@ -75,7 +75,7 @@ final class InventoryController
 
         if ($canStock || $canCatalog) {
             $html .= '<section><h2>Stock catalogue and balances</h2><p>On-hand quantities are calculated from posted receipt, adjustment, issue and return movements.</p>'
-                .$this->table($items,['sku'=>'SKU','item_name'=>'Item','category_name'=>'Category','unit_of_measure'=>'Unit','on_hand'=>'On hand','reorder_level'=>'Reorder level','status'=>'Status'])
+                .$this->table($items,$canStock?['sku'=>'SKU','item_name'=>'Item','category_name'=>'Category','unit_of_measure'=>'Unit','on_hand'=>'On hand','reorder_level'=>'Reorder level','status'=>'Status']:['sku'=>'SKU','item_name'=>'Item','category_name'=>'Category','unit_of_measure'=>'Unit','reorder_level'=>'Reorder level','status'=>'Status'])
                 .'<h3>Locations</h3>'.$this->table($locations,['location_code'=>'Code','location_name'=>'Location','location_type'=>'Type','status'=>'Status']).'</section>';
         }
 
