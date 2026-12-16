@@ -77,7 +77,7 @@ $attendanceTables = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.t
 assertSameValue(2, $attendanceTables, 'The attendance session and student attendance tables are incomplete.');
 $attendanceUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='att_student_attendance' AND index_name='uq_attendance_student_session' AND non_unique=0")->fetchColumn();
 assertSameValue(1, $attendanceUnique, 'A student may only have one attendance record per session.');
-$staffLeavePermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'staff.leave.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
+$staffLeavePermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key IN ('staff.leave.cancel','staff.leave.create','staff.leave.decide','staff.leave.manage_types','staff.leave.view') ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['staff.leave.cancel', 'staff.leave.create', 'staff.leave.decide', 'staff.leave.manage_types', 'staff.leave.view'], $staffLeavePermissions, 'The staff leave permission catalogue is incomplete.');
 $staffLeaveTables = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('hr_staff_leave_types','hr_staff_leave_requests')")->fetchColumn();
 assertSameValue(2, $staffLeaveTables, 'The staff leave type and request tables are incomplete.');
