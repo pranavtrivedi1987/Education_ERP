@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(111, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(112, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(24, $migrationCount, 'All twenty-four numbered migrations must be recorded.');
+assertSameValue(25, $migrationCount, 'All twenty-five numbered migrations must be recorded.');
 
 $languageCodes = $pdo->query('SELECT language_code FROM sys_languages ORDER BY language_code')->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['en', 'gu', 'hi'], $languageCodes, 'The initial language catalogue is incomplete.');
@@ -83,6 +83,12 @@ $staffLeaveTables = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.t
 assertSameValue(2, $staffLeaveTables, 'The staff leave type and request tables are incomplete.');
 $staffLeaveUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='hr_staff_leave_types' AND index_name='uq_hr_leave_code' AND non_unique=0")->fetchColumn();
 assertSameValue(1, $staffLeaveUnique, 'Leave category codes must be unique per institution.');
+$holidayPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'staff.holidays.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['staff.holidays.manage', 'staff.holidays.view'], $holidayPermissions, 'The staff holiday permission catalogue is incomplete.');
+$holidayTable = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='hr_institution_holidays'")->fetchColumn();
+assertSameValue(1, $holidayTable, 'The institution holiday calendar table is missing.');
+$holidayUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='hr_institution_holidays' AND index_name='uq_hr_holiday_date' AND non_unique=0")->fetchColumn();
+assertSameValue(1, $holidayUnique, 'Holiday dates must be unique per institution.');
 $staffAttendancePermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'staff.attendance.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['staff.attendance.finalize', 'staff.attendance.mark', 'staff.attendance.view'], $staffAttendancePermissions, 'The staff attendance permission catalogue is incomplete.');
 $staffAttendanceTables = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('hr_staff_attendance_sessions','hr_staff_attendance_records')")->fetchColumn();
@@ -219,7 +225,7 @@ try {
 }
 
 printf(
-    "MariaDB verification passed: %d tables, %d migrations, en/gu/hi seeds, finance, student and staff attendance, and examination permissions, attendance and examination schemas, central student identity linkage, cross-tenant FK rejection, and main-campus uniqueness.\n",
+    "MariaDB verification passed: %d tables, %d migrations, en/gu/hi seeds, finance, student and staff attendance, staff holiday calendar, and examination permissions, attendance and examination schemas, central student identity linkage, cross-tenant FK rejection, and main-campus uniqueness.\n",
     $tableCount,
     $migrationCount
 );
