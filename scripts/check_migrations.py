@@ -38,6 +38,7 @@ EXPECTED_TABLES = {
     "023_staff_leave_management.sql": 2,
     "024_staff_holiday_calendar.sql": 1,
     "025_staff_leave_entitlements.sql": 1,
+    "026_staff_payroll.sql": 3,
 }
 
 
