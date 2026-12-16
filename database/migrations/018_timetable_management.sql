@@ -22,7 +22,7 @@ CREATE TABLE acad_timetable_entries (
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
     PRIMARY KEY (timetable_entry_id),
-    UNIQUE KEY uq_timetable_offering_slot (tenant_id,institution_id,academic_year_id,offering_id,weekday,period_number),
+    KEY idx_timetable_offering_slot (tenant_id,institution_id,academic_year_id,offering_id,weekday,period_number),
     KEY idx_timetable_week_view (tenant_id,institution_id,academic_year_id,weekday,start_time),
     KEY idx_timetable_room_conflict (tenant_id,institution_id,weekday,room_label,start_time,end_time,status),
     CONSTRAINT ck_timetable_weekday CHECK (weekday BETWEEN 1 AND 7),
