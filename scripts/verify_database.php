@@ -324,7 +324,8 @@ printf(
     $migrationCount
 );
 
-\n$canteenTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'can_%' ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
+
+$canteenTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'can_%' ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['can_categories','can_items','can_meal_sessions','can_order_lines','can_orders'], $canteenTables, 'Canteen and mess tables are incomplete.');
 $canteenPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'canteen.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['canteen.catalog.manage','canteen.orders.create','canteen.orders.manage','canteen.sessions.manage','canteen.view'], $canteenPermissions, 'Canteen permissions are incomplete.');
