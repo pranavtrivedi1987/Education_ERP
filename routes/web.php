@@ -221,6 +221,12 @@ return static function (Router $router): void {
     $router->post('/hostel/fees/demands/create', static fn (Request $request): Response => $hostel()->createDemand($request));
     $router->post('/hostel/fees/payments', static fn (Request $request): Response => $hostel()->recordPayment($request));
 
+    $visitorController = static fn (): HostelVisitorController => new HostelVisitorController(Connection::connect());
+    $router->get('/hostel/visitors', static fn (Request $request): Response => $visitorController()->index($request));
+    $router->post('/hostel/visitors/create', static fn (Request $request): Response => $visitorController()->create($request));
+    $router->post('/hostel/visitors/decision', static fn (Request $request): Response => $visitorController()->decide($request));
+    $router->post('/hostel/visitors/gate', static fn (Request $request): Response => $visitorController()->gate($request));
+
     $transport = static fn (): TransportController => new TransportController(Connection::connect());
     $studentTransportAllocations = static fn (): StudentTransportAllocationController => new StudentTransportAllocationController(Connection::connect());
     $transportFinance = static fn (): TransportFinanceController => new TransportFinanceController(Connection::connect());
