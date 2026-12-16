@@ -461,6 +461,7 @@ $test('inventory money, purchase dates and movement types are constrained', stat
         $assert($rejected, 'Invalid purchase date range must be rejected.');
     }
     EducationERP\Core\Inventory\InventoryPolicy::validateMovementType('issue');
+    EducationERP\Core\Inventory\InventoryPolicy::validateMovementType('opening');
     $rejected=false;
     try { EducationERP\Core\Inventory\InventoryPolicy::validateMovementType('transfer'); }
     catch (InvalidArgumentException) { $rejected=true; }
