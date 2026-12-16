@@ -365,7 +365,7 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Confirm transfers close the prior stay and create the destination stay in one transaction.
 - Confirm fee demands are unique per allocation/plan/period and collections use shared posted finance payments and receipts; overpayments are rejected.
 - Confirm seven hostel permissions are provisioned to active tenant and institution administrator roles.
-- No room/bed bulk import, visitor management, warden duty rosters, mess billing, or production data changes are included.
+- No room/bed bulk import, warden duty rosters, mess billing, or production data changes are included.
 
 
 ### 037 — Hostel visitor management
