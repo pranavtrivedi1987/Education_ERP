@@ -547,9 +547,6 @@ $test('hostel visitor approvals and gate lifecycle require valid transitions', s
     }
 });
 
-fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
-exit($failed > 0 ? 1 : 0);
-
 $test('canteen policy validates menu prices and item names', static function () use ($assert): void {
     $assert(EducationERP\Core\Canteen\CanteenPolicy::validateItem('Gujarati Thali','125.5') === '125.50', 'Menu prices must normalize to two decimals.');
     foreach ([['','10'],['Item','-1'],['Item','1.999'],['Item','1e3']] as [$name,$price]) {
@@ -567,3 +564,6 @@ $test('canteen policy validates meal session dates and times', static function (
     EducationERP\Core\Canteen\CanteenPolicy::validateQuantity(500);
     foreach ([0,501] as $q) { $rejected=false; try { EducationERP\Core\Canteen\CanteenPolicy::validateQuantity($q); } catch (InvalidArgumentException) { $rejected=true; } $assert($rejected, 'Order quantity bounds must be enforced.'); }
 });
+
+fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
+exit($failed > 0 ? 1 : 0);
