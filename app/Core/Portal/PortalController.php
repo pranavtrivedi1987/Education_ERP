@@ -1,0 +1,155 @@
+<?php
+
+declare(strict_types=1);
+
+namespace EducationERP\Core\Portal;
+
+use EducationERP\Core\Auth\AuthenticatedUser;
+use EducationERP\Core\Auth\AuthenticationGuard;
+use EducationERP\Core\Auth\AuthorizationException;
+use EducationERP\Core\Auth\AuthorizationService;
+use EducationERP\Core\Http\Request;
+use EducationERP\Core\Http\Response;
+use EducationERP\Core\MultiTenancy\TenantContext;
+use EducationERP\Core\MultiTenancy\TenantContextResolver;
+use EducationERP\Core\Security\CsrfTokenManager;
+use PDO;
+use Throwable;
+
+final class PortalController
+{
+    public function __construct(private readonly PDO $db) {}
+
+    public function home(Request $request): Response
+    {
+        $scope=$this->scope($request);
+        if($scope instanceof Response) return $scope;
+        [$user,$context]=$scope;
+        $tenant=$user->tenantId; $institution=(int)$context->institutionId;
+        $links=$this->rows(
+            "SELECT l.portal_account_link_id,l.link_type,s.student_id,s.student_number,s.first_name,s.middle_name,s.last_name,s.status AS student_status,
+                    e.enrollment_id,e.academic_year_id,e.offering_id,e.enrollment_number,e.status AS enrollment_status,o.offering_name,y.year_name
+             FROM portal_account_links l
+             INNER JOIN stu_students s ON s.tenant_id=l.tenant_id AND s.student_id=l.student_id
+             LEFT JOIN stu_student_enrollments e ON e.tenant_id=l.tenant_id AND e.institution_id=l.institution_id AND e.student_id=l.student_id AND e.status='active'
+             LEFT JOIN acad_academic_offerings o ON o.tenant_id=e.tenant_id AND o.institution_id=e.institution_id AND o.academic_year_id=e.academic_year_id AND o.offering_id=e.offering_id
+             LEFT JOIN acad_academic_years y ON y.tenant_id=e.tenant_id AND y.institution_id=e.institution_id AND y.academic_year_id=e.academic_year_id
+             WHERE l.tenant_id=? AND l.institution_id=? AND l.user_id=? AND l.status='active' AND s.deleted_at IS NULL
+             ORDER BY s.first_name,s.last_name,s.student_number",
+            [$tenant,$institution,$user->userId]
+        );
+        $body='<h1>Student &amp; parent portal</h1><p>Read-only access to linked student information.</p>';
+        if($links===[]) $body.='<p>No student profile is linked to this account at this institution. Contact the institution office to request access.</p>';
+        foreach($links as $link) {
+            $studentId=(int)$link['student_id']; $enrollmentId=(int)($link['enrollment_id']??0);
+            $name=trim($link['first_name'].' '.($link['middle_name']??'').' '.($link['last_name']??''));
+            $body.='<section><h2>'.$this->e($name).'</h2><p><strong>'.$this->e($link['student_number']).'</strong> · '.$this->e(ucfirst($link['link_type']).' account')
+                .' · Student status: '.$this->e($link['student_status']).'</p>';
+            if($enrollmentId>0) {
+                $attendance=$this->one("SELECT COUNT(*) AS total, SUM(a.attendance_status IN ('present','late')) AS attended FROM att_student_attendance a INNER JOIN att_attendance_sessions x ON x.tenant_id=a.tenant_id AND x.institution_id=a.institution_id AND x.attendance_session_id=a.attendance_session_id WHERE a.tenant_id=? AND a.institution_id=? AND a.enrollment_id=? AND x.status='finalized'",[$tenant,$institution,$enrollmentId]);
+                $total=(int)($attendance['total']??0); $attended=(int)($attendance['attended']??0);
+                $percent=$total>0?number_format(($attended/$total)*100,1).'%':'—';
+                $body.='<p>Current class/offering: '.$this->e((string)$link['offering_name']).' · Academic year: '.$this->e((string)$link['year_name'])
+                    .' · Attendance: '.$attended.'/'.$total.' ('.$percent.')</p>';
+                $slots=$this->rows("SELECT weekday,period_number,start_time,end_time,room_label FROM acad_timetable_entries WHERE tenant_id=? AND institution_id=? AND academic_year_id=? AND offering_id=? AND status='active' ORDER BY weekday,period_number",[$tenant,$institution,(int)$link['academic_year_id'],(int)$link['offering_id']]);
+                if($slots!==[]) {
+                    $days=[1=>'Monday',2=>'Tuesday',3=>'Wednesday',4=>'Thursday',5=>'Friday',6=>'Saturday',7=>'Sunday'];
+                    $body.='<h3>Weekly timetable</h3><table><tr><th>Day</th><th>Period</th><th>Time</th><th>Room</th></tr>';
+                    foreach($slots as $slot) $body.='<tr><td>'.$days[(int)$slot['weekday']].'</td><td>'.(int)$slot['period_number'].'</td><td>'.$this->e(substr($slot['start_time'],0,5).'–'.substr($slot['end_time'],0,5)).'</td><td>'.$this->e((string)($slot['room_label']??'—')).'</td></tr>';
+                    $body.='</table>';
+                }
+                $results=$this->rows("SELECT a.exam_name,sub.exam_date,s.subject_name,r.result_status,r.marks_obtained,sub.maximum_marks,sub.passing_marks,r.remarks FROM exam_student_results r INNER JOIN exam_assessment_subjects sub ON sub.tenant_id=r.tenant_id AND sub.institution_id=r.institution_id AND sub.academic_year_id=r.academic_year_id AND sub.offering_id=r.offering_id AND sub.exam_assessment_subject_id=r.exam_assessment_subject_id INNER JOIN exam_assessments a ON a.tenant_id=sub.tenant_id AND a.institution_id=sub.institution_id AND a.academic_year_id=sub.academic_year_id AND a.offering_id=sub.offering_id AND a.exam_assessment_id=sub.exam_assessment_id INNER JOIN acad_subjects s ON s.tenant_id=sub.tenant_id AND s.institution_id=sub.institution_id AND s.subject_id=sub.subject_id WHERE r.tenant_id=? AND r.institution_id=? AND r.enrollment_id=? AND a.status='published' ORDER BY sub.exam_date DESC,a.exam_name,s.subject_name",[$tenant,$institution,$enrollmentId]);
+                $body.='<h3>Published examination results</h3><table><tr><th>Examination</th><th>Date</th><th>Subject</th><th>Result</th><th>Marks</th></tr>';
+                foreach($results as $result) {
+                    $marks=$result['result_status']==='present'?$result['marks_obtained'].' / '.$result['maximum_marks']:$result['result_status'];
+                    $body.='<tr><td>'.$this->e($result['exam_name']).'</td><td>'.$this->e($result['exam_date']).'</td><td>'.$this->e($result['subject_name']).'</td><td>'.$this->e(ucfirst($result['result_status'])).'</td><td>'.$this->e((string)$marks).'</td></tr>';
+                }
+                if($results===[]) $body.='<tr><td colspan="5">No published results are available.</td></tr>';
+                $body.='</table>';
+            } else $body.='<p>No active enrollment is recorded for this student at this institution.</p>';
+            $body.='</section>';
+        }
+        return Response::html($this->page($body,$institution));
+    }
+
+    public function links(Request $request): Response
+    {
+        $scope=$this->scope($request,'portal.links.manage');
+        if($scope instanceof Response) return $scope;
+        [$user,$context]=$scope; $tenant=$user->tenantId; $institution=(int)$context->institutionId;
+        $students=$this->rows("SELECT DISTINCT s.student_id,s.student_number,s.first_name,s.last_name FROM stu_students s INNER JOIN stu_student_enrollments e ON e.tenant_id=s.tenant_id AND e.student_id=s.student_id WHERE s.tenant_id=? AND e.institution_id=? AND e.status='active' AND s.deleted_at IS NULL ORDER BY s.first_name,s.last_name,s.student_number",[$tenant,$institution]);
+        $users=$this->rows("SELECT u.user_id,u.username,u.first_name,u.last_name,u.email FROM auth_user_institutions ui INNER JOIN auth_users u ON u.tenant_id=ui.tenant_id AND u.user_id=ui.user_id WHERE ui.tenant_id=? AND ui.institution_id=? AND ui.status='active' AND u.status='active' AND u.deleted_at IS NULL ORDER BY u.first_name,u.last_name,u.username",[$tenant,$institution]);
+        $links=$this->rows("SELECT l.portal_account_link_id,l.link_type,l.status,u.username,s.student_number,s.first_name,s.last_name,g.first_name AS guardian_first,g.last_name AS guardian_last FROM portal_account_links l INNER JOIN auth_users u ON u.tenant_id=l.tenant_id AND u.user_id=l.user_id INNER JOIN stu_students s ON s.tenant_id=l.tenant_id AND s.student_id=l.student_id LEFT JOIN stu_guardians g ON g.tenant_id=l.tenant_id AND g.guardian_id=l.guardian_id WHERE l.tenant_id=? AND l.institution_id=? ORDER BY l.status,l.created_at DESC",[$tenant,$institution]);
+        $body='<h1>Portal account links</h1><p>Only explicitly linked accounts can view student information. Link an existing active user to a student or one of that student’s guardians.</p><form method="post" action="/admin/portal-links/create">'.$this->csrf($institution)
+            .'<div class="grid"><label>Account<select name="user_id" required><option value="">Select account</option>';
+        foreach($users as $u) $body.='<option value="'.(int)$u['user_id'].'">'.$this->e($u['username'].' — '.trim($u['first_name'].' '.($u['last_name']??'')).' '.($u['email']??'')).'</option>';
+        $body.='</select></label><label>Student<select name="student_id" required><option value="">Select student</option>';
+        foreach($students as $s) $body.='<option value="'.(int)$s['student_id'].'">'.$this->e($s['student_number'].' — '.trim($s['first_name'].' '.($s['last_name']??''))).'</option>';
+        $body.='</select></label><label>Account type<select name="link_type"><option value="student">Student</option><option value="guardian">Parent / guardian</option></select></label><label>Guardian ID (required for parent / guardian)<input type="number" name="guardian_id" min="1"></label></div><button>Create link</button></form><h2>Existing links</h2><table><tr><th>Account</th><th>Student</th><th>Type</th><th>Guardian</th><th>Status</th><th>Action</th></tr>';
+        foreach($links as $link) {
+            $body.='<tr><td>'.$this->e($link['username']).'</td><td>'.$this->e($link['student_number'].' — '.trim($link['first_name'].' '.($link['last_name']??''))).'</td><td>'.$this->e($link['link_type']).'</td><td>'.$this->e(trim(($link['guardian_first']??'').' '.($link['guardian_last']??''))).'</td><td>'.$this->e($link['status']).'</td><td>';
+            if($link['status']==='active') $body.='<form method="post" action="/admin/portal-links/revoke">'.$this->csrf($institution).'<input type="hidden" name="portal_account_link_id" value="'.(int)$link['portal_account_link_id'].'"><button>Revoke</button></form>';
+            else $body.='—';
+            $body.='</td></tr>';
+        }
+        if($links===[]) $body.='<tr><td colspan="6">No portal accounts linked yet.</td></tr>';
+        $body.='</table><p><a href="/portal?institution_id='.$institution.'">Open portal</a></p>';
+        return Response::html($this->page($body,$institution));
+    }
+
+    public function createLink(Request $request): Response
+    {
+        $scope=$this->scope($request,'portal.links.manage',true);
+        if($scope instanceof Response) return $scope;
+        [$user,$context]=$scope; $tenant=$user->tenantId; $institution=(int)$context->institutionId;
+        $userId=$this->id($request,'user_id'); $studentId=$this->id($request,'student_id'); $guardianId=$this->id($request,'guardian_id');
+        $type=$this->input($request,'link_type');
+        if($userId<1||$studentId<1||!in_array($type,['student','guardian'],true)||($type==='guardian'&&$guardianId<1)||($type==='student'&&$guardianId!==0)) return Response::html('Enter a valid account, student, and matching account type.',422);
+        $account=$this->one("SELECT u.user_id FROM auth_users u INNER JOIN auth_user_institutions ui ON ui.tenant_id=u.tenant_id AND ui.user_id=u.user_id WHERE u.tenant_id=? AND u.user_id=? AND ui.institution_id=? AND ui.status='active' AND u.status='active' AND u.deleted_at IS NULL",[$tenant,$userId,$institution]);
+        if(!$account) return Response::html('The selected account is not an active member of this institution.',422);
+        $enrolled=$this->one("SELECT student_id FROM stu_student_enrollments WHERE tenant_id=? AND institution_id=? AND student_id=? AND status='active' LIMIT 1",[$tenant,$institution,$studentId]);
+        if(!$enrolled) return Response::html('The selected student has no active enrollment at this institution.',422);
+        if($type==='guardian'&&!$this->one("SELECT guardian_id FROM stu_student_guardians WHERE tenant_id=? AND student_id=? AND guardian_id=?",[$tenant,$studentId,$guardianId])) return Response::html('The selected guardian is not linked to this student.',422);
+        try {
+            $q=$this->db->prepare("INSERT INTO portal_account_links (tenant_id,institution_id,user_id,student_id,link_type,guardian_id,created_by_user_id) VALUES (?,?,?,?,?,?,?)");
+            $q->execute([$tenant,$institution,$userId,$studentId,$type,$type==='guardian'?$guardianId:null,$user->userId]);
+        } catch(Throwable $exception) {
+            return Response::html('Portal account link was not created. This account may already be linked to this student.',409);
+        }
+        return Response::redirect('/admin/portal-links?institution_id='.$institution);
+    }
+
+    public function revokeLink(Request $request): Response
+    {
+        $scope=$this->scope($request,'portal.links.manage',true);
+        if($scope instanceof Response) return $scope;
+        [$user,$context]=$scope; $institution=(int)$context->institutionId; $tenant=$user->tenantId;
+        $linkId=$this->id($request,'portal_account_link_id');
+        if($linkId<1) return Response::html('A valid portal link is required.',422);
+        $q=$this->db->prepare("UPDATE portal_account_links SET status='revoked',revoked_at=CURRENT_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND portal_account_link_id=? AND status='active'");
+        $q->execute([$tenant,$institution,$linkId]);
+        if($q->rowCount()!==1) return Response::html('Active portal link not found.',404);
+        return Response::redirect('/admin/portal-links?institution_id='.$institution);
+    }
+
+    private function scope(Request $request,?string $permission=null,bool $post=false):array|Response
+    {
+        $user=(new AuthenticationGuard($this->db))->user();
+        if(!$user) return Response::redirect('/login');
+        if($post&&!CsrfTokenManager::isValid($this->input($request,'_csrf'))) return Response::html('Invalid or expired CSRF token.',419);
+        $institution=$this->id($request,'institution_id');
+        if($institution<1) return Response::html('Choose an institution first.',400);
+        try {
+            $context=(new TenantContextResolver($this->db))->forInstitution($user,$institution);
+            if($permission!==null&&!(new AuthorizationService($this->db))->allows($user,$permission,$context)) return Response::html('You do not have permission to manage portal links.',403);
+        } catch(AuthorizationException) { return Response::html('You are not authorized for this institution.',403); }
+        return [$user,$context];
+    }
+    private function rows(string $sql,array $params):array{$q=$this->db->prepare($sql);$q->execute($params);return $q->fetchAll(PDO::FETCH_ASSOC);}
+    private function one(string $sql,array $params):?array{$q=$this->db->prepare($sql);$q->execute($params);$r=$q->fetch(PDO::FETCH_ASSOC);return $r?:null;}
+    private function csrf(int $institution):string{return '<input type="hidden" name="_csrf" value="'.$this->e(CsrfTokenManager::token()).'"><input type="hidden" name="institution_id" value="'.$institution.'">';}
+    private function page(string $body,int $institution):string{return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Student &amp; parent portal</title><style>body{font:16px system-ui,sans-serif;background:#f5f7fb;color:#172033;margin:0}main{max-width:1200px;margin:2rem auto;padding:1.5rem;background:#fff;border-radius:12px}nav,.grid{display:flex;gap:1rem;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}section{border:1px solid #dbe2ea;border-radius:10px;padding:1rem;margin:1rem 0}label{display:flex;flex-direction:column;gap:.35rem}input,select{font:inherit;padding:.5rem;border:1px solid #9aa7b8;border-radius:6px}button{padding:.6rem .9rem;background:#1d4ed8;color:#fff;border:0;border-radius:6px;cursor:pointer}table{width:100%;border-collapse:collapse;margin:1rem 0}th,td{text-align:left;padding:.6rem;border-bottom:1px solid #e2e8f0}</style></head><body><main><nav><a href="/dashboard">Dashboard</a> · <a href="/portal?institution_id='.$institution.'">My portal</a> · <a href="/admin/portal-links?institution_id='.$institution.'">Portal account links</a> · <a href="/students?institution_id='.$institution.'">Students</a></nav>'.$body.'</main></body></html>';}
+    private function id(Request $r,string $k):int{$v=$r->input($k,0);return is_scalar($v)&&ctype_digit((string)$v)?(int)$v:0;}
+    private function input(Request $r,string $k):string{$v=$r->input($k,'');return is_scalar($v)?trim((string)$v):'';}
+    private function e(string $v):string{return htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
+}
