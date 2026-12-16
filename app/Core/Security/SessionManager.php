@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace EducationERP\Core\Security;
+
+use RuntimeException;
+
+final class SessionManager
+{
+    public static function start(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            return;
+        }
+
+        if (headers_sent()) {
+            throw new RuntimeException('Session cannot start after response output has begun.');
+        }
+
+        ini_set('session.use_strict_mode', '1');
+        ini_set('session.use_only_cookies', '1');
+        ini_set('session.use_trans_sid', '0');
+        ini_set('session.cookie_httponly', '1');
+        ini_set('session.cookie_samesite', (string) env('SESSION_SAME_SITE', 'Lax'));
+
+        $secureCookie = (bool) env('SESSION_SECURE_COOKIE', env('APP_ENV', 'production') !== 'local');
+        $sessionPath = storage_path('sessions');
+
+        if (!is_dir($sessionPath) && !mkdir($sessionPath, 0770, true) && !is_dir($sessionPath)) {
+            throw new RuntimeException('The private session directory could not be created.');
+        }
+
+        session_save_path($sessionPath);
+
+        if (session_save_path() !== $sessionPath) {
+            throw new RuntimeException('The private session directory could not be configured.');
+        }
+        $lifetimeMinutes = max(5, (int) env('SESSION_LIFETIME', 120));
+
+        session_name('EDUERPSESSID');
+        session_set_cookie_params([
+            'lifetime' => $lifetimeMinutes * 60,
+            'path' => '/',
+            'secure' => $secureCookie,
+            'httponly' => true,
+            'samesite' => (string) env('SESSION_SAME_SITE', 'Lax'),
+        ]);
+
+        if (!session_start()) {
+            throw new RuntimeException('The application session could not be started.');
+        }
+    }
+
+    public static function regenerate(): void
+    {
+        self::start();
+
+        if (!session_regenerate_id(true)) {
+            throw new RuntimeException('The application session ID could not be rotated.');
+        }
+    }
+
+    public static function destroy(): void
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            return;
+        }
+
+        $_SESSION = [];
+        $params = session_get_cookie_params();
+
+        if (ini_get('session.use_cookies')) {
+            setcookie(session_name(), '', [
+                'expires' => time() - 42000,
+                'path' => $params['path'] ?: '/',
+                'domain' => $params['domain'],
+                'secure' => $params['secure'],
+                'httponly' => $params['httponly'],
+                'samesite' => $params['samesite'] ?? 'Lax',
+            ]);
+        }
+
+        session_destroy();
+    }
+}
