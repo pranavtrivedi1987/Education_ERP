@@ -44,7 +44,9 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `026_staff_payroll.sql` | 3 | Effective-dated staff salary assignments, monthly payroll runs, immutable payroll item snapshots, and payroll permissions | CI-verified; not production-deployed |
 | `027_staff_payroll_payments.sql` | 1 | Append-only manual payment ledger for finalized staff payroll, unique institution payment references, and payment-recording permission | CI-verified; not production-deployed |
 | `028_staff_attendance_payroll_deductions.sql` | 1 | Institution-configurable finalized-attendance deduction factors and immutable payroll item attendance snapshots | CI-verified; not production-deployed |
-| **Total** | **118** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, and attendance-based payroll deductions | **CI-verified; not production-deployed** |
+| `029_library_catalogue_circulation.sql` | 3 | Institution-scoped library catalogue, physical copies, student circulation, and permissions | CI-verified; not production-deployed |
+| `030_transport_management_foundation.sql` | 5 | Institution transport settings, vehicles, drivers, routes, ordered stops, and permissions | CI-verified; not production-deployed |
+| **Total** | **126** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, and transport management | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -263,3 +265,14 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Confirm catalogue and circulation permissions are separate and administrator grants are provisioned.
 - Due dates must be valid ISO dates, cannot precede issue date, and cannot exceed 365 days.
 - This milestone covers student circulation only. Staff borrowing, reservations, fines, barcode scanning, acquisition, and inter-library transfers are not included.
+
+
+### 030 — Transport management foundation
+
+- Confirm transport settings, vehicles, drivers, routes, and route stops are institution-scoped with tenant/institution composite foreign keys.
+- Verify vehicle registration numbers, driver licence numbers, route codes, and stop sequence numbers are unique within an institution.
+- Verify optional driver-to-staff links cannot cross tenant or institution boundaries.
+- Verify seating capacity and stop sequence checks, route stop ordering, and vehicle/driver/route status values.
+- Confirm transport settings and each transport capability have separate permissions, with administrator grants provisioned.
+- Confirm vehicle, driver, route, stop, status, and settings mutations are CSRF-protected and audit logged by the application.
+- Student allocations, route assignments to students, transport fees, vehicle maintenance workflows, and transport reporting are deferred to later phases.
