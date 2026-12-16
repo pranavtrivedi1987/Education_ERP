@@ -350,11 +350,11 @@ final class InventoryController
                 $balance=$this->balance($tenant,$institution,$item,$location);
                 if((float)$quantity>(float)$balance+0.000001)throw new InvalidArgumentException('Insufficient stock at the selected location.');
             }
-            $this->postTransaction($tenant,$institution,$user->userId,$type,$date,$reference,$notes,null,[
+            $transactionId=$this->postTransaction($tenant,$institution,$user->userId,$type,$date,$reference,$notes,null,[
                 ['item_id'=>$item,'location_id'=>$location,'quantity'=>$quantity,'unit_cost'=>$stockItem['default_unit_cost'],'purchase_order_line_id'=>null,'related_transaction_line_id'=>null,'notes'=>$notes]
             ]);
             $event=match($type){'adjustment_in'=>'inventory.stock.adjusted_in','adjustment_out'=>'inventory.stock.adjusted_out','issue'=>'inventory.stock.issued'};
-            $this->audit($tenant,$institution,$user->userId,$event,'inv_stock_transactions',(int)$this->db->lastInsertId());
+            $this->audit($tenant,$institution,$user->userId,$event,'inv_stock_transactions',$transactionId);
             $this->db->commit();
         } catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
         catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Inventory movement failed: '.$e->getMessage());return Response::html('Unable to post stock movement. Verify item, location and quantity.',409);}
@@ -379,10 +379,10 @@ final class InventoryController
                 WHERE rl.tenant_id=? AND rl.institution_id=? AND rl.related_transaction_line_id=?",[$tenant,$institution,$issueLineId]);
             $outstanding=number_format((float)$issue['quantity']-(float)$returned['quantity'],3,'.','');
             $quantity=InventoryPolicy::validateReturnQuantity($quantityInput,$outstanding);
-            $this->postTransaction($tenant,$institution,$user->userId,'return',$date,null,$notes,null,[
+            $transactionId=$this->postTransaction($tenant,$institution,$user->userId,'return',$date,null,$notes,null,[
                 ['item_id'=>(int)$issue['item_id'],'location_id'=>(int)$issue['location_id'],'quantity'=>$quantity,'unit_cost'=>$issue['unit_cost'],'purchase_order_line_id'=>null,'related_transaction_line_id'=>$issueLineId,'notes'=>$notes]
             ]);
-            $transactionId=(int)$this->db->lastInsertId();$this->audit($tenant,$institution,$user->userId,'inventory.stock.returned','inv_stock_transactions',$transactionId);
+            $this->audit($tenant,$institution,$user->userId,'inventory.stock.returned','inv_stock_transactions',$transactionId);
             $this->db->commit();
         } catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
         catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Inventory return failed: '.$e->getMessage());return Response::html('Unable to record stock return.',409);}
