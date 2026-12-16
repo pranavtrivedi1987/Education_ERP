@@ -40,7 +40,8 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `022_staff_attendance.sql` | 2 | Institution-scoped daily staff attendance, check-in/out times, finalization, and HR permissions | CI-verified; not production-deployed |
 | `023_staff_leave_management.sql` | 2 | Institution leave categories, staff leave requests, approval decisions, cancellation, and HR permissions | CI-verified; not production-deployed |
 | `024_staff_holiday_calendar.sql` | 1 | Institution-scoped public, institutional, and optional holiday calendar with HR permissions | CI-verified; not production-deployed |
-| **Total** | **112** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, and holiday calendar | **CI-verified; not production-deployed** |
+| `025_staff_leave_entitlements.sql` | 1 | Annual institution-scoped paid-leave entitlements for staff, with balance-management permissions | CI-verified; not production-deployed |
+| **Total** | **113** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, and leave entitlements | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -204,3 +205,12 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Confirm view/manage permissions are granted to system tenant/institution administrators under the HR entitlement.
 - Test create, deactivate, and reactivate actions, CSRF rejection, duplicate dates, and cross-institution isolation.
 - Active public and institutional holidays are excluded from displayed staff leave duration; optional holidays remain informational. Weekends, leave entitlement balances, accrual, and payroll are not calculated.
+
+
+### 025 — Staff leave entitlements
+
+- Confirm each staff member has at most one entitlement per paid leave category and calendar year within an institution.
+- Verify non-negative decimal entitlements and tenant/institution composite foreign keys.
+- Confirm balance view/manage permissions and administrator grants.
+- Test entitlement create/update, approved leave balance calculation, holiday exclusion, insufficient-balance rejection, unpaid leave behavior, and cross-institution isolation.
+- Entitlements are manually assigned. No automatic accrual, carry-forward, encashment, payroll integration, or retroactive adjustment ledger is included.
