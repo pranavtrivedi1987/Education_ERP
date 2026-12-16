@@ -106,6 +106,7 @@ final class TimetableController
         if(!$subject) return Response::html('The selected subject is not assigned to this offering.',422);
         $this->db->beginTransaction();
         try {
+            $this->db->prepare("SELECT institution_id FROM org_institutions WHERE tenant_id=? AND institution_id=? FOR UPDATE")->execute([$tenant,$institution]);
             $this->db->prepare("SELECT offering_id FROM acad_academic_offerings WHERE tenant_id=? AND institution_id=? AND academic_year_id=? AND offering_id=? FOR UPDATE")->execute([$tenant,$institution,$year,$offeringId]);
             $slot=$this->one("SELECT timetable_entry_id FROM acad_timetable_entries WHERE tenant_id=? AND institution_id=? AND academic_year_id=? AND offering_id=? AND weekday=? AND period_number=? AND status='active' FOR UPDATE",[$tenant,$institution,$year,$offeringId,$weekday,$period]);
             if($slot) throw new RuntimeException('This period is already occupied in the selected offering.');
