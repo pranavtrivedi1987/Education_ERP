@@ -7,6 +7,14 @@ use EducationERP\Installer\InstallerController;
 use EducationERP\Core\Admissions\FeeReceiptPdf;
 $passed = 0; $failed = 0;
 
+$test = static function (string $name, callable $callback) use (&$passed, &$failed): void {
+    try { $callback(); $passed++; fwrite(STDOUT, "[PASS] {$name}\n"); }
+    catch (Throwable $exception) { $failed++; fwrite(STDERR, "[FAIL] {$name}: {$exception->getMessage()}\n"); }
+};
+$assert = static function (bool $condition, string $message = 'Assertion failed'): void {
+    if (!$condition) throw new RuntimeException($message);
+};
+
 $test('attendance payroll deductions use weighted day factors and exact integer cents', static function () use ($assert): void {
     $result = EducationERP\Core\Staff\StaffAttendancePayrollCalculator::calculate(310000,310000,31,
         ['absent'=>1,'half_day'=>2,'late'=>1,'excused'=>1],
@@ -27,14 +35,6 @@ $test('attendance payroll calculator rejects invalid factors and excessive atten
         fn()=>EducationERP\Core\Staff\StaffAttendancePayrollCalculator::calculate(10000,10000,1,['absent'=>2],['absent'=>1.0],0),
     ] as $case){$rejected=false;try{$case();}catch(InvalidArgumentException){$rejected=true;}$assert($rejected,'Invalid attendance inputs must be rejected.');}
 });
-
-$test = static function (string $name, callable $callback) use (&$passed, &$failed): void {
-    try { $callback(); $passed++; fwrite(STDOUT, "[PASS] {$name}\n"); }
-    catch (Throwable $exception) { $failed++; fwrite(STDERR, "[FAIL] {$name}: {$exception->getMessage()}\n"); }
-};
-$assert = static function (bool $condition, string $message = 'Assertion failed'): void {
-    if (!$condition) throw new RuntimeException($message);
-};
 $test('fee receipt PDF is valid and safely escapes receipt text', static function () use ($assert): void {
     $pdf = FeeReceiptPdf::render([
         'institution_name' => 'Example School',
