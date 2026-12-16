@@ -21,6 +21,7 @@ use EducationERP\Core\Portal\PortalController;
 use EducationERP\Core\Finance\StudentFinanceController;
 use EducationERP\Core\Library\LibraryController;
 use EducationERP\Core\Inventory\InventoryController;
+use EducationERP\Core\Hostel\HostelController;
 use EducationERP\Core\Transport\TransportController;
 use EducationERP\Core\Transport\StudentTransportAllocationController;
 use EducationERP\Core\Transport\TransportFinanceController;
@@ -207,6 +208,18 @@ return static function (Router $router): void {
     $router->post('/inventory/movement', static fn (Request $request): Response => $inventory()->movement($request));
     $router->post('/inventory/return', static fn (Request $request): Response => $inventory()->returnStock($request));
 
+
+    $hostel = static fn (): HostelController => new HostelController(Connection::connect());
+    $router->get('/hostel', static fn (Request $request): Response => $hostel()->index($request));
+    $router->post('/hostel/building', static fn (Request $request): Response => $hostel()->createBuilding($request));
+    $router->post('/hostel/room', static fn (Request $request): Response => $hostel()->createRoom($request));
+    $router->post('/hostel/bed', static fn (Request $request): Response => $hostel()->createBed($request));
+    $router->post('/hostel/allocations/create', static fn (Request $request): Response => $hostel()->allocate($request));
+    $router->post('/hostel/allocations/status', static fn (Request $request): Response => $hostel()->updateStay($request));
+    $router->post('/hostel/allocations/transfer', static fn (Request $request): Response => $hostel()->transfer($request));
+    $router->post('/hostel/fees/plans/create', static fn (Request $request): Response => $hostel()->createFeePlan($request));
+    $router->post('/hostel/fees/demands/create', static fn (Request $request): Response => $hostel()->createDemand($request));
+    $router->post('/hostel/fees/payments', static fn (Request $request): Response => $hostel()->recordPayment($request));
 
     $transport = static fn (): TransportController => new TransportController(Connection::connect());
     $studentTransportAllocations = static fn (): StudentTransportAllocationController => new StudentTransportAllocationController(Connection::connect());
