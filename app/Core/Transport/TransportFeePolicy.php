@@ -10,7 +10,7 @@ final class TransportFeePolicy
 {
     public static function validateMoney(string $amount): string
     {
-        if (!preg_match('/^\\d{1,11}(?:\\.\\d{1,2})?$/', $amount) || (float) $amount <= 0) {
+        if (!preg_match('/^\d{1,11}(?:\.\d{1,2})?$/', $amount) || (float) $amount <= 0) {
             throw new InvalidArgumentException('Enter a valid transport fee greater than zero.');
         }
         return number_format((float) $amount, 2, '.', '');
