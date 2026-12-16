@@ -104,7 +104,8 @@ The CLI migration runner is `php bin/migrate.php migrate`. It is intended for ex
 3. Build the white-label installation wizard and tenant/institution/campus provisioning.
 4. Build authentication, roles, permissions, and academic setup. Phase 3A authentication entry is merged; Phase 3B adds institution-scoped user creation, custom role creation with permission delegation limits, and initial academic-year/catalogue management.
 5. Deliver the complete Admission Management workflow. Phase 3D starts with inquiry intake, family/student records, pipeline status history, notes, and follow-ups; private document uploads/verification, fee demand/payment, and enrollment linking remain future admission milestones.
-6. Implement the remaining ERP modules: student/parent portal, enrolled-student fee billing and collection, staff directory and HR, fees/accounts, academics, timetable, attendance, examinations, staff/HR/payroll and payroll payment tracking, staff self-service, library (initial catalogue and student circulation delivered in Phase 3AB), transport, inventory, canteen, hostel, certificates, communication, reports/analytics, mobile apps, and integrations.
+6. Transport delivery: Phase 4A provides fleet/routes, Phase 4B provides student allocations, and Phase 4C adds transport fee plans, period demands, collections, and shared ERP receipts. Vehicle maintenance/compliance and transport reports remain later milestones.
+7. Implement the remaining ERP modules: student/parent portal, enrolled-student fee billing and collection, staff directory and HR, fees/accounts, academics, timetable, attendance, examinations, staff/HR/payroll and payroll payment tracking, staff self-service, library (initial catalogue and student circulation delivered in Phase 3AB), transport, inventory, canteen, hostel, certificates, communication, reports/analytics, mobile apps, and integrations.
 
 ## Licensing
 
