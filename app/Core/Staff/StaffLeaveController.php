@@ -103,15 +103,51 @@ final class StaffLeaveController
         return Response::redirect('/staff/leave?institution_id='.$institution);
     }
 
+    public function saveEntitlement(Request $request):Response
+    {
+        $scope=$this->scope($request,'staff.leave.balance.manage',true);if($scope instanceof Response)return $scope;
+        [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;
+        $staffId=$this->id($request,'staff_id');$typeId=$this->id($request,'leave_type_id');
+        $year=$this->input($request,'leave_year');$days=$this->input($request,'entitled_days');
+        if($staffId<1||$typeId<1||!preg_match('/^20[0-9]{2}$/',$year)||!preg_match('/^[0-9]{1,4}(?:\.[0-9]{1,2})?$/',$days)||(float)$days>9999)return Response::html('Enter a valid staff member, paid leave category, year, and entitlement days.',422);
+        if(!$this->one("SELECT staff_id FROM hr_staff_members WHERE tenant_id=? AND institution_id=? AND staff_id=? AND status IN ('active','on_leave')",[$tenant,$institution,$staffId]))return Response::html('Select an active staff member in this institution.',422);
+        if(!$this->one("SELECT leave_type_id FROM hr_staff_leave_types WHERE tenant_id=? AND institution_id=? AND leave_type_id=? AND is_active=1 AND is_paid=1",[$tenant,$institution,$typeId]))return Response::html('Select an active paid leave category in this institution.',422);
+        try{
+            $q=$this->db->prepare('INSERT INTO hr_staff_leave_entitlements (tenant_id,institution_id,staff_id,leave_type_id,leave_year,entitled_days,created_by_user_id,updated_by_user_id) VALUES (?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE entitled_days=VALUES(entitled_days),updated_by_user_id=VALUES(updated_by_user_id)');
+            $q->execute([$tenant,$institution,$staffId,$typeId,(int)$year,(float)$days,$user->userId,$user->userId]);
+            $row=$this->one('SELECT leave_entitlement_id FROM hr_staff_leave_entitlements WHERE tenant_id=? AND institution_id=? AND staff_id=? AND leave_type_id=? AND leave_year=?',[$tenant,$institution,$staffId,$typeId,(int)$year]);
+            $this->audit($request,$tenant,$institution,$user->userId,'staff.leave.entitlement_saved',(int)$row['leave_entitlement_id'],['staff_id'=>$staffId,'leave_type_id'=>$typeId,'leave_year'=>(int)$year,'entitled_days'=>(float)$days]);
+        }catch(Throwable $e){return Response::html('Could not save this leave entitlement.',409);}
+        return Response::redirect('/staff/leave?institution_id='.$institution.'&balance_year='.(int)$year);
+    }
+
     public function decide(Request $request):Response
     {
         $scope=$this->scope($request,'staff.leave.decide',true);if($scope instanceof Response)return $scope;
         [$user,$context]=$scope;$id=$this->id($request,'leave_request_id');$decision=$this->input($request,'decision');$note=$this->input($request,'decision_note');
         if($id<1||!in_array($decision,['approve','reject'],true)||mb_strlen($note)>1000)return Response::html('Invalid leave decision.',422);
-        $status=$decision==='approve'?'approved':'rejected';$tenant=$user->tenantId;$institution=(int)$context->institutionId;
-        $q=$this->db->prepare("UPDATE hr_staff_leave_requests SET status=?,decided_by_user_id=?,decided_at=CURRENT_TIMESTAMP(6),decision_note=? WHERE tenant_id=? AND institution_id=? AND leave_request_id=? AND status='pending'");
-        $q->execute([$status,$user->userId,$note===''?null:$note,$tenant,$institution,$id]);if($q->rowCount()!==1)return Response::html('Request not found or it has already been reviewed.',409);
-        $this->audit($request,$tenant,$institution,$user->userId,'staff.leave.'.$status,$id,['decision_note'=>$note]);
+        $tenant=$user->tenantId;$institution=(int)$context->institutionId;$status=$decision==='approve'?'approved':'rejected';
+        $this->db->beginTransaction();
+        try{
+            $q=$this->db->prepare("SELECT r.staff_id,r.leave_type_id,r.start_date,r.end_date,r.day_part,t.is_paid FROM hr_staff_leave_requests r INNER JOIN hr_staff_leave_types t ON t.tenant_id=r.tenant_id AND t.institution_id=r.institution_id AND t.leave_type_id=r.leave_type_id WHERE r.tenant_id=? AND r.institution_id=? AND r.leave_request_id=? AND r.status='pending' FOR UPDATE");
+            $q->execute([$tenant,$institution,$id]);$requestRow=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$requestRow)throw new RuntimeException('Request not found or it has already been reviewed.');
+            if($decision==='approve'&&(int)$requestRow['is_paid']===1){
+                $year=(int)substr($requestRow['start_date'],0,4);$staffId=(int)$requestRow['staff_id'];$typeId=(int)$requestRow['leave_type_id'];
+                $staffLock=$this->db->prepare('SELECT staff_id FROM hr_staff_members WHERE tenant_id=? AND institution_id=? AND staff_id=? FOR UPDATE');$staffLock->execute([$tenant,$institution,$staffId]);
+                $entitlement=$this->one('SELECT entitled_days FROM hr_staff_leave_entitlements WHERE tenant_id=? AND institution_id=? AND staff_id=? AND leave_type_id=? AND leave_year=? FOR UPDATE',[$tenant,$institution,$staffId,$typeId,$year]);
+                if(!$entitlement)throw new RuntimeException('Assign an annual paid-leave entitlement before approving this request.');
+                $usedRows=$this->rows("SELECT start_date,end_date,day_part FROM hr_staff_leave_requests WHERE tenant_id=? AND institution_id=? AND staff_id=? AND leave_type_id=? AND status='approved' AND YEAR(start_date)=? AND YEAR(end_date)=?",[$tenant,$institution,$staffId,$typeId,$year,$year]);
+                $used=0.0;foreach($usedRows as $usedRow)$used+=(float)$this->days($usedRow['start_date'],$usedRow['end_date'],$usedRow['day_part'],$tenant,$institution);
+                $requested=(float)$this->days($requestRow['start_date'],$requestRow['end_date'],$requestRow['day_part'],$tenant,$institution);
+                if($used+$requested>(float)$entitlement['entitled_days']+0.00001)throw new RuntimeException('Insufficient paid-leave balance. Assign a higher entitlement or reject the request.');
+            }
+            $update=$this->db->prepare("UPDATE hr_staff_leave_requests SET status=?,decided_by_user_id=?,decided_at=CURRENT_TIMESTAMP(6),decision_note=? WHERE tenant_id=? AND institution_id=? AND leave_request_id=? AND status='pending'");
+            $update->execute([$status,$user->userId,$note===''?null:$note,$tenant,$institution,$id]);
+            if($update->rowCount()!==1)throw new RuntimeException('Request could not be updated.');
+            $this->audit($request,$tenant,$institution,$user->userId,'staff.leave.'.$status,$id,['decision_note'=>$note]);
+            $this->db->commit();
+        }catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),409);}
         return Response::redirect('/staff/leave?institution_id='.$institution);
     }
 
