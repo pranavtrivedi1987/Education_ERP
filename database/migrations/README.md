@@ -36,7 +36,7 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `018_timetable_management.sql` | 1 | Weekly offering/subject timetable slots and timetable permissions | CI-verified; not production-deployed |
 | `019_student_parent_portal.sql` | 1 | Explicit student/guardian account links and portal permissions | CI-verified; not production-deployed |
 | `020_student_fee_management.sql` | 0 | Student fee demand and collection permissions for enrolled learners | CI-verified; not production-deployed |
-| **Total** | **107** | Initial foundation plus admissions, student records, attendance, examinations, timetable, and student fee workflows | **CI-verified; not production-deployed** |
+| **Total** | **106** | Initial foundation plus admissions, student records, attendance, examinations, timetable, and student fee workflows | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
