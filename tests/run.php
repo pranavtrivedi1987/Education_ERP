@@ -325,23 +325,23 @@ $test('transport policy accepts strict ISO dates and 24-hour times only', static
 });
 
 $test('student transport allocation policy validates date ranges', static function () use ($assert): void {
-    EducationERP\\Core\\Transport\\StudentTransportAllocationPolicy::validateDates('2026-12-16', '2027-03-31');
-    EducationERP\\Core\\Transport\\StudentTransportAllocationPolicy::validateDates('2026-12-16', null);
+    EducationERP\Core\Transport\StudentTransportAllocationPolicy::validateDates('2026-12-16', '2027-03-31');
+    EducationERP\Core\Transport\StudentTransportAllocationPolicy::validateDates('2026-12-16', null);
     foreach ([['2026-02-30', null], ['2026-12-16', '2026-12-15']] as [$start, $end]) {
         $rejected = false;
-        try { EducationERP\\Core\\Transport\\StudentTransportAllocationPolicy::validateDates($start, $end); }
+        try { EducationERP\Core\Transport\StudentTransportAllocationPolicy::validateDates($start, $end); }
         catch (InvalidArgumentException) { $rejected = true; }
         $assert($rejected, 'Invalid or reversed transport allocation dates must be rejected.');
     }
 });
 $test('student transport allocation policy restricts trip types and lifecycle states', static function () use ($assert): void {
-    foreach (['both', 'pickup_only', 'dropoff_only'] as $trip) EducationERP\\Core\\Transport\\StudentTransportAllocationPolicy::validateTripType($trip);
-    foreach (['active', 'suspended', 'ended'] as $status) EducationERP\\Core\\Transport\\StudentTransportAllocationPolicy::validateStatus($status);
+    foreach (['both', 'pickup_only', 'dropoff_only'] as $trip) EducationERP\Core\Transport\StudentTransportAllocationPolicy::validateTripType($trip);
+    foreach (['active', 'suspended', 'ended'] as $status) EducationERP\Core\Transport\StudentTransportAllocationPolicy::validateStatus($status);
     foreach ([['trip', 'unknown'], ['status', 'deleted']] as [$kind, $value]) {
         $rejected = false;
         try {
-            if ($kind === 'trip') EducationERP\\Core\\Transport\\StudentTransportAllocationPolicy::validateTripType($value);
-            else EducationERP\\Core\\Transport\\StudentTransportAllocationPolicy::validateStatus($value);
+            if ($kind === 'trip') EducationERP\Core\Transport\StudentTransportAllocationPolicy::validateTripType($value);
+            else EducationERP\Core\Transport\StudentTransportAllocationPolicy::validateStatus($value);
         } catch (InvalidArgumentException) { $rejected = true; }
         $assert($rejected, 'Unsupported transport allocation values must be rejected.');
     }
