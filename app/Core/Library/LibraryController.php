@@ -82,7 +82,7 @@ final class LibraryController
         [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;
         try{
             $copyId=$this->id($request,'book_copy_id');$enrollmentId=$this->id($request,'enrollment_id');$due=$this->required($request,'due_date',10);
-            $today=gmdate('Y-m-d');$this->validDate($due);if($due<$today)throw new \InvalidArgumentException('Due date cannot be earlier than today.');
+            $today=gmdate('Y-m-d');LibraryCirculationPolicy::validateDates($today,$due);
             $this->db->beginTransaction();
             $copy=$this->one("SELECT book_copy_id,status FROM lib_book_copies WHERE tenant_id=? AND institution_id=? AND book_copy_id=? FOR UPDATE",[$tenant,$institution,$copyId]);
             if(!$copy||$copy['status']!=='available')throw new \InvalidArgumentException('This copy is not available for issue.');
@@ -91,8 +91,9 @@ final class LibraryController
             $q=$this->db->prepare("INSERT INTO lib_loans (tenant_id,institution_id,book_copy_id,enrollment_id,issue_date,due_date,issued_by_user_id) VALUES (?,?,?,?,UTC_DATE(),?,?)");
             $q->execute([$tenant,$institution,$copyId,$enrollmentId,$due,$user->userId]);
             $loanId=(int)$this->db->lastInsertId();
-            $this->db->prepare("UPDATE lib_book_copies SET status='issued' WHERE tenant_id=? AND institution_id=? AND book_copy_id=? AND status='available'")->execute([$tenant,$institution,$copyId]);
-            if($this->db->lastInsertId()==='-1'){} // no-op: affected rows are checked below
+            $copyUpdate=$this->db->prepare("UPDATE lib_book_copies SET status='issued' WHERE tenant_id=? AND institution_id=? AND book_copy_id=? AND status='available'");
+            $copyUpdate->execute([$tenant,$institution,$copyId]);
+            if($copyUpdate->rowCount()!==1)throw new \RuntimeException('Copy availability changed during issue.');
             $this->audit($tenant,$institution,$user->userId,'library.copy.issued','lib_loans',$loanId);
             $this->db->commit();
         }catch(\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
