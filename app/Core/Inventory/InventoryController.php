@@ -320,7 +320,8 @@ final class InventoryController
             $counts=$this->one("SELECT COUNT(*) AS total_lines,SUM(received_quantity>=quantity) AS complete_lines FROM inv_purchase_order_lines WHERE tenant_id=? AND institution_id=? AND purchase_order_id=?",[$tenant,$institution,$line['purchase_order_id']]);
             $status=(int)$counts['complete_lines']===(int)$counts['total_lines']?'received':'partially_received';
             $this->db->prepare('UPDATE inv_purchase_orders SET status=? WHERE tenant_id=? AND institution_id=? AND purchase_order_id=?')->execute([$status,$tenant,$institution,$line['purchase_order_id']]);
-            $this->audit($tenant,$institution,$user->userId,'inventory.stock.received','inv_stock_transactions',$receiptTransactionId);\n            $this->audit($tenant,$institution,$user->userId,'inventory.purchase.received','inv_purchase_orders',(int)$line['purchase_order_id']);
+            $this->audit($tenant,$institution,$user->userId,'inventory.stock.received','inv_stock_transactions',$receiptTransactionId);
+            $this->audit($tenant,$institution,$user->userId,'inventory.purchase.received','inv_purchase_orders',(int)$line['purchase_order_id']);
             $this->db->commit();
         } catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
         catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Inventory receipt failed: '.$e->getMessage());return Response::html('Unable to post receipt. Check the purchase line and available location.',409);}
