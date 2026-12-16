@@ -306,15 +306,10 @@ final class ExaminationController
                 INNER JOIN stu_students s ON s.tenant_id=e.tenant_id AND s.student_id=e.student_id
                 LEFT JOIN exam_student_results r ON r.tenant_id=e.tenant_id AND r.institution_id=e.institution_id AND r.exam_assessment_subject_id=? AND r.enrollment_id=e.enrollment_id
                 WHERE e.tenant_id=? AND e.institution_id=? AND e.academic_year_id=? AND e.offering_id=? AND e.status='active' AND s.status='active' AND s.deleted_at IS NULL AND r.exam_student_result_id IS NULL");
-            $stale = $this->db->prepare("SELECT COUNT(*) FROM exam_student_results r
-                LEFT JOIN stu_student_enrollments e ON e.tenant_id=r.tenant_id AND e.institution_id=r.institution_id AND e.enrollment_id=r.enrollment_id AND e.academic_year_id=r.academic_year_id AND e.offering_id=r.offering_id AND e.status='active'
-                INNER JOIN exam_assessment_subjects es ON es.tenant_id=r.tenant_id AND es.institution_id=r.institution_id AND es.exam_assessment_subject_id=r.exam_assessment_subject_id
-                WHERE r.tenant_id=? AND r.institution_id=? AND es.exam_assessment_id=? AND e.enrollment_id IS NULL");
             foreach ($subjects as $subject) {
                 $missing->execute([(int) $subject['exam_assessment_subject_id'], $tenant, $institution, (int) $exam['academic_year_id'], (int) $exam['offering_id']]);
-                $stale->execute([$tenant, $institution, $examId]);
-                if ((int) $missing->fetchColumn() !== 0 || (int) $stale->fetchColumn() !== 0) {
-                    throw new \RuntimeException('Every current active student must have a result for every scheduled subject. Reload rosters and correct marks before publication.');
+                if ((int) $missing->fetchColumn() !== 0) {
+                    throw new \RuntimeException('Every current active student must have a result for every scheduled subject before publication.');
                 }
             }
             $this->db->prepare("UPDATE exam_assessments SET status='published',published_by_user_id=?,published_at=CURRENT_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND exam_assessment_id=?")
