@@ -47,7 +47,8 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `029_library_catalogue_circulation.sql` | 3 | Institution-scoped library catalogue, physical copies, student circulation, and permissions | CI-verified; not production-deployed |
 | `030_transport_management_foundation.sql` | 5 | Institution transport settings, vehicles, drivers, routes, ordered stops, and permissions | CI-verified; not production-deployed |
 | `031_student_transport_allocations.sql` | 2 | Active-enrolment student route/stop allocations, optional vehicle/driver assignment, allocation history, and permissions | CI-verified; not production-deployed |
-| **Total** | **128** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, and transport management | **CI-verified; not production-deployed** |
+| `032_transport_fees_and_collections.sql` | 3 | Institution transport fee plans, student allocation billing demands, shared-payment allocations, receipts, and permissions | CI-verified; not production-deployed |
+| **Total** | **131** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, and transport management and billing | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -278,6 +279,15 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Confirm vehicle, driver, route, stop, status, and settings mutations are CSRF-protected and audit logged by the application.
 - Student allocations, route assignments to students, transport fees, vehicle maintenance workflows, and transport reporting are deferred to later phases.
 
+
+### 032 — Transport fees and collections
+
+- Verify institution-scoped fee plans, supported billing cycles, positive amounts, and effective date ranges.
+- Verify each demand references an active student transport allocation and an institution-scoped fee plan, snapshots its amount/currency, and is unique for the allocation, plan, and billing period.
+- Verify monthly and annual demands cover complete calendar periods; term demands use explicit dates; one-time demands use one date.
+- Verify payment allocations reference both the shared institution-scoped `fin_payments` record and the transport demand, and only posted payments reduce balances.
+- Verify collections create one shared financial receipt per payment, prevent overpayment, support partial payment, and record audit events in the same transaction.
+- Verify transport fee permissions are granted to existing tenant/institution administrator roles. No payment gateway integration or production data changes are included.
 ### 031 — Student transport allocations
 
 - Confirm allocations reference an active student enrolment in the same tenant and institution.
