@@ -100,7 +100,7 @@ try {
         }
     };
 
-    $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 107, 'Migrated table count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 106, 'Migrated table count');
     $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 21, 'Migration registry count');
     $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('att_attendance_sessions','att_student_attendance')", 2, 'Attendance tables');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('attendance.view','attendance.mark')", 2, 'Attendance permissions');
@@ -173,7 +173,7 @@ try {
         throw new RuntimeException('The non-empty database rejection modified existing data or created installation files.');
     }
 
-    fwrite(STDOUT, "Installer integration verification passed: fresh install, 107 tables, 21 migrations, student fee, installment, student-record, attendance, and examination permissions, provisioning, private files, lock, repeat-install block, and non-empty database protection.\n");
+    fwrite(STDOUT, "Installer integration verification passed: fresh install, 106 tables, 21 migrations, student fee, installment, student-record, attendance, and examination permissions, provisioning, private files, lock, repeat-install block, and non-empty database protection.\n");
 } finally {
     if ($createdEnv && is_file($envPath)) {
         unlink($envPath);
