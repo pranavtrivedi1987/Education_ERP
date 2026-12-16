@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Hostel;
+namespace EducationERP\Core\Hostel;
 
 use InvalidArgumentException;
 
@@ -32,8 +32,8 @@ final class HostelVisitorPolicy
     public static function validateSchedule(string $arrival, ?string $until): void
     {
         foreach (array_filter([$arrival,$until]) as $value) {
-            $date = \\DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i', $value);
-            if (!$date || $date->format('Y-m-d\\TH:i') !== $value) throw new InvalidArgumentException('Enter valid visitor arrival and departure times.');
+            $date = \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $value);
+            if (!$date || $date->format('Y-m-d\TH:i') !== $value) throw new InvalidArgumentException('Enter valid visitor arrival and departure times.');
         }
         if ($until !== null && $until < $arrival) throw new InvalidArgumentException('Expected departure cannot precede arrival.');
     }
