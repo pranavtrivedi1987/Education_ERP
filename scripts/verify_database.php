@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(133, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(141, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(35, $migrationCount, 'All thirty-four numbered migrations must be recorded.');
+assertSameValue(36, $migrationCount, 'All thirty-five numbered migrations must be recorded.');
 
 
 $libraryTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('lib_books','lib_book_copies','lib_loans') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
@@ -49,6 +49,16 @@ assertSameValue(['trn_compliance_documents','trn_vehicle_maintenance'], $vehicle
 $vehicleOperationsPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key IN ('transport.maintenance.view','transport.maintenance.manage','transport.compliance.view','transport.compliance.manage','transport.compliance.download') ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['transport.compliance.download','transport.compliance.manage','transport.compliance.view','transport.maintenance.manage','transport.maintenance.view'], $vehicleOperationsPermissions, 'Vehicle maintenance and compliance permissions are incomplete.');
 $transportReportPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key IN ('transport.reports.view','transport.reports.export') ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
+$inventoryTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'inv_%' ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['inv_categories','inv_items','inv_locations','inv_purchase_order_lines','inv_purchase_orders','inv_stock_transaction_lines','inv_stock_transactions','inv_suppliers'], $inventoryTables, 'Inventory management tables are incomplete.');
+$inventoryPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'inventory.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['inventory.catalog.manage','inventory.catalog.view','inventory.purchases.approve','inventory.purchases.manage','inventory.purchases.view','inventory.stock.adjust','inventory.stock.issue','inventory.stock.return','inventory.stock.view'], $inventoryPermissions, 'Inventory permissions are incomplete.');
+$inventoryAdministratorGrants = (int) $pdo->query("SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key LIKE 'inventory.%' AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL")->fetchColumn();
+assertSameValue(9, $inventoryAdministratorGrants, 'Inventory administrator permission grants are incomplete.');
+$inventoryStockForeignKeys = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='inv_stock_transaction_lines' AND CONSTRAINT_NAME IN ('fk_inv_stock_line_transaction','fk_inv_stock_line_item','fk_inv_stock_line_location') AND REFERENCED_TABLE_NAME IS NOT NULL")->fetchColumn();
+assertSameValue(3, $inventoryStockForeignKeys, 'Stock movement lines must enforce institution-scoped transaction, item and location references.');
+$inventoryPurchaseForeignKeys = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='inv_purchase_order_lines' AND CONSTRAINT_NAME IN ('fk_inv_po_line_order','fk_inv_po_line_item') AND REFERENCED_TABLE_NAME IS NOT NULL")->fetchColumn();
+assertSameValue(2, $inventoryPurchaseForeignKeys, 'Purchase order lines must enforce institution-scoped order and item references.');
 assertSameValue(['transport.reports.export','transport.reports.view'], $transportReportPermissions, 'Transport report permissions are incomplete.');
 $maintenanceVehicleForeignKey = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='trn_vehicle_maintenance' AND CONSTRAINT_NAME='fk_trn_vehicle_maintenance_vehicle' AND COLUMN_NAME IN ('tenant_id','institution_id','vehicle_id')")->fetchColumn();
 assertSameValue(3, $maintenanceVehicleForeignKey, 'Maintenance records must reference vehicles within the same institution.');
