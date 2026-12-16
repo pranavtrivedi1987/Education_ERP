@@ -27,7 +27,15 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `009_admission_application_permissions.sql` | 0 | Application creation, editing, assessment, and approval permissions for existing administrator roles | CI-verified; not production-deployed |
 | `010_admission_document_permissions.sql` | 0 | Private admission document view, upload, verification, and download permissions | CI-verified; not production-deployed |
 | `011_admission_finance_and_enrollment.sql` | 0 | Link prospective students to central student identity; add admission fee, payment, and enrollment permissions | CI-verified; not production-deployed |
-| **Total** | **105** | Initial foundation plus admissions, student records, attendance, examinations, and timetable workflows | **CI-verified; not production-deployed** |
+| `012_admission_refund_workflow.sql` | 1 | Admission refund requests, approval, processing history | CI-verified; not production-deployed |
+| `013_admission_concession_approval.sql` | 2 | Concession requests and auditable approval decisions | CI-verified; not production-deployed |
+| `014_admission_recurring_installments.sql` | 1 | Recurring fee installment schedule | CI-verified; not production-deployed |
+| `015_student_records_permissions.sql` | 0 | Student record view/edit/status permissions | CI-verified; not production-deployed |
+| `016_student_attendance.sql` | 2 | Attendance sessions and student attendance records | CI-verified; not production-deployed |
+| `017_examinations_and_results.sql` | 3 | Examination schedules, subject marks, and student results | CI-verified; not production-deployed |
+| `018_timetable_management.sql` | 1 | Weekly offering/subject timetable slots and timetable permissions | CI-verified; not production-deployed |
+| `019_student_parent_portal.sql` | 1 | Explicit student/guardian account links and portal permissions | CI-verified; not production-deployed |
+| **Total** | **106** | Initial foundation plus admissions, student records, attendance, examinations, and timetable workflows | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -154,3 +162,11 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Verify the original payment remains posted; refund events are appended to `fin_refund_history` with actor, status transition, comments, and external refund reference.
 - Test tenant/institution isolation, CSRF rejection, concurrent requests against one payment, duplicate processing, and over-refund rejection.
 - A processed status records an externally completed refund; the application does not initiate bank, UPI, card, or payment-gateway transfers.
+
+
+### 019 — Student and parent portal
+
+- Link only existing active institution accounts to an actively enrolled student or an explicitly related guardian.
+- Verify the portal account mapping is tenant/institution scoped and guardian links reference the exact student-guardian relationship.
+- Confirm portal pages expose only linked students, finalized attendance, active timetable slots, and published examination results.
+- Test link creation/revocation, CSRF rejection, inactive account/enrollment rejection, and cross-institution isolation.
