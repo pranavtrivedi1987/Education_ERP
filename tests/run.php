@@ -349,23 +349,23 @@ $test('student transport allocation policy restricts trip types and lifecycle st
 
 
 $test('transport fee policy validates positive monetary amounts', static function () use ($assert): void {
-    $assert(EducationERP\\Core\\Transport\\TransportFeePolicy::validateMoney('125.50') === '125.50', 'Valid transport fee should be normalized to two decimals.');
-    $assert(EducationERP\\Core\\Transport\\TransportFeePolicy::validateMoney('10') === '10.00', 'Whole amounts should be normalized.');
+    $assert(EducationERP\Core\Transport\TransportFeePolicy::validateMoney('125.50') === '125.50', 'Valid transport fee should be normalized to two decimals.');
+    $assert(EducationERP\Core\Transport\TransportFeePolicy::validateMoney('10') === '10.00', 'Whole amounts should be normalized.');
     foreach (['0','-1','1.999','abc'] as $amount) {
         $rejected = false;
-        try { EducationERP\\Core\\Transport\\TransportFeePolicy::validateMoney($amount); }
+        try { EducationERP\Core\Transport\TransportFeePolicy::validateMoney($amount); }
         catch (InvalidArgumentException) { $rejected = true; }
         $assert($rejected, 'Invalid or zero transport fee amounts must be rejected.');
     }
 });
 $test('transport fee policy validates complete billing periods', static function () use ($assert): void {
-    EducationERP\\Core\\Transport\\TransportFeePolicy::validatePeriod('monthly','2026-12-01','2026-12-31');
-    EducationERP\\Core\\Transport\\TransportFeePolicy::validatePeriod('annual','2026-01-01','2026-12-31');
-    EducationERP\\Core\\Transport\\TransportFeePolicy::validatePeriod('term','2026-04-01','2026-07-31');
-    EducationERP\\Core\\Transport\\TransportFeePolicy::validatePeriod('one_time','2026-12-16','2026-12-16');
+    EducationERP\Core\Transport\TransportFeePolicy::validatePeriod('monthly','2026-12-01','2026-12-31');
+    EducationERP\Core\Transport\TransportFeePolicy::validatePeriod('annual','2026-01-01','2026-12-31');
+    EducationERP\Core\Transport\TransportFeePolicy::validatePeriod('term','2026-04-01','2026-07-31');
+    EducationERP\Core\Transport\TransportFeePolicy::validatePeriod('one_time','2026-12-16','2026-12-16');
     foreach ([['monthly','2026-12-02','2026-12-31'],['annual','2026-01-01','2026-11-30'],['one_time','2026-12-15','2026-12-16'],['monthly','2026-12-31','2026-12-01'],['unknown','2026-12-01','2026-12-31']] as [$cycle,$start,$end]) {
         $rejected = false;
-        try { EducationERP\\Core\\Transport\\TransportFeePolicy::validatePeriod($cycle,$start,$end); }
+        try { EducationERP\Core\Transport\TransportFeePolicy::validatePeriod($cycle,$start,$end); }
         catch (InvalidArgumentException) { $rejected = true; }
         $assert($rejected, 'Invalid billing cycles or periods must be rejected.');
     }
