@@ -36,9 +36,9 @@ final class InventoryController
         $canPurchaseApprove = $this->allows($user, $context, 'inventory.purchases.approve');
         $canStock = $this->allows($user, $context, 'inventory.stock.view') || $this->allows($user, $context, 'inventory.stock.adjust') || $this->allows($user, $context, 'inventory.stock.issue') || $this->allows($user, $context, 'inventory.stock.return');
 
-        $suppliers = $canCatalog ? $this->rows("SELECT supplier_id,supplier_code,supplier_name,status FROM inv_suppliers WHERE tenant_id=? AND institution_id=? ORDER BY supplier_name LIMIT 500", [$tenant,$institution]) : [];
+        $suppliers = ($canCatalog || $canPurchases) ? $this->rows("SELECT supplier_id,supplier_code,supplier_name,status FROM inv_suppliers WHERE tenant_id=? AND institution_id=? ORDER BY supplier_name LIMIT 500", [$tenant,$institution]) : [];
         $categories = $canCatalog ? $this->rows("SELECT category_id,category_code,category_name,status FROM inv_categories WHERE tenant_id=? AND institution_id=? ORDER BY category_name LIMIT 500", [$tenant,$institution]) : [];
-        $items = $canCatalog || $canStock ? $this->rows(
+        $items = $canCatalog || $canStock || $canPurchases ? $this->rows(
             "SELECT i.item_id,i.sku,i.item_name,i.unit_of_measure,i.reorder_level,i.default_unit_cost,i.status,c.category_name,
              COALESCE(SUM(CASE WHEN t.transaction_type IN ('opening','receipt','adjustment_in','return') THEN l.quantity WHEN t.transaction_type IN ('adjustment_out','issue') THEN -l.quantity ELSE 0 END),0) AS on_hand
              FROM inv_items i LEFT JOIN inv_categories c ON c.tenant_id=i.tenant_id AND c.institution_id=i.institution_id AND c.category_id=i.category_id
@@ -47,7 +47,7 @@ final class InventoryController
              WHERE i.tenant_id=? AND i.institution_id=? GROUP BY i.item_id,i.sku,i.item_name,i.unit_of_measure,i.reorder_level,i.default_unit_cost,i.status,c.category_name ORDER BY i.item_name LIMIT 1000",
             [$tenant,$institution]
         ) : [];
-        $locations = $canStock || $canCatalog ? $this->rows("SELECT location_id,location_code,location_name,location_type,status FROM inv_locations WHERE tenant_id=? AND institution_id=? ORDER BY location_name LIMIT 300", [$tenant,$institution]) : [];
+        $locations = $canStock || $canCatalog || $canPurchases ? $this->rows("SELECT location_id,location_code,location_name,location_type,status FROM inv_locations WHERE tenant_id=? AND institution_id=? ORDER BY location_name LIMIT 300", [$tenant,$institution]) : [];
 
         $html = '<h1>Inventory management</h1><p>Institution-scoped suppliers, item catalogue, purchasing, receiving, stock movements and low-stock monitoring. Posted stock movements are retained as an append-only register.</p>';
         $html .= '<p><a href="/dashboard">Dashboard</a> · <a href="/library?institution_id='.$institution.'">Library</a></p>';
@@ -186,11 +186,11 @@ final class InventoryController
             $contact=$this->optional($request,'contact_name',150);$phone=$this->optional($request,'phone',40);$email=$this->optional($request,'email',190);
             $tax=$this->optional($request,'tax_registration_number',40);$address=$this->optional($request,'address',1000);
             if($email!==null&&!filter_var($email,FILTER_VALIDATE_EMAIL))throw new InvalidArgumentException('Enter a valid supplier email address.');
-            $q=$this->db->prepare('INSERT INTO inv_suppliers (tenant_id,institution_id,supplier_code,supplier_name,contact_name,phone,email,tax_registration_number,address,created_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,?)');
+            $this->db->beginTransaction();\n            $q=$this->db->prepare('INSERT INTO inv_suppliers (tenant_id,institution_id,supplier_code,supplier_name,contact_name,phone,email,tax_registration_number,address,created_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,?)');
             $q->execute([$user->tenantId,$context->institutionId,$code,$name,$contact,$phone,$email,$tax,$address,$user->userId]);
-            $id=(int)$this->db->lastInsertId();$this->audit($user->tenantId,$context->institutionId,$user->userId,'inventory.supplier.created','inv_suppliers',$id);
+            $id=(int)$this->db->lastInsertId();$this->audit($user->tenantId,$context->institutionId,$user->userId,'inventory.supplier.created','inv_suppliers',$id);$this->db->commit();
         } catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
-        catch(Throwable $e){error_log('Inventory supplier create failed: '.$e->getMessage());return Response::html('Unable to create supplier. Check that its code is unique.',409);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Inventory supplier create failed: '.$e->getMessage());return Response::html('Unable to create supplier. Check that its code is unique.',409);}
         return $this->redirect($context);
     }
 
@@ -201,11 +201,11 @@ final class InventoryController
         [$user,$context]=$scope;
         try {
             $code=$this->required($request,'category_code',40);$name=$this->required($request,'category_name',150);
-            $q=$this->db->prepare('INSERT INTO inv_categories (tenant_id,institution_id,category_code,category_name,created_by_user_id) VALUES (?,?,?,?,?)');
+            $this->db->beginTransaction();\n            $q=$this->db->prepare('INSERT INTO inv_categories (tenant_id,institution_id,category_code,category_name,created_by_user_id) VALUES (?,?,?,?,?)');
             $q->execute([$user->tenantId,$context->institutionId,$code,$name,$user->userId]);
-            $id=(int)$this->db->lastInsertId();$this->audit($user->tenantId,$context->institutionId,$user->userId,'inventory.category.created','inv_categories',$id);
+            $id=(int)$this->db->lastInsertId();$this->audit($user->tenantId,$context->institutionId,$user->userId,'inventory.category.created','inv_categories',$id);$this->db->commit();
         } catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
-        catch(Throwable $e){error_log('Inventory category create failed: '.$e->getMessage());return Response::html('Unable to create category. Check that its code is unique.',409);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Inventory category create failed: '.$e->getMessage());return Response::html('Unable to create category. Check that its code is unique.',409);}
         return $this->redirect($context);
     }
 
@@ -221,11 +221,11 @@ final class InventoryController
             $cost=InventoryPolicy::validateMoney($this->input($request,'default_unit_cost'));
             $description=$this->optional($request,'description',1000);
             if($category>0&&!$this->one("SELECT category_id FROM inv_categories WHERE tenant_id=? AND institution_id=? AND category_id=? AND status='active'",[$user->tenantId,$context->institutionId,$category]))throw new InvalidArgumentException('Select an active category from this institution.');
-            $q=$this->db->prepare('INSERT INTO inv_items (tenant_id,institution_id,category_id,sku,item_name,unit_of_measure,reorder_level,default_unit_cost,description,created_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,?)');
+            $this->db->beginTransaction();\n            $q=$this->db->prepare('INSERT INTO inv_items (tenant_id,institution_id,category_id,sku,item_name,unit_of_measure,reorder_level,default_unit_cost,description,created_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,?)');
             $q->execute([$user->tenantId,$context->institutionId,$category?:null,$sku,$name,$unit,$reorder,$cost,$description,$user->userId]);
-            $id=(int)$this->db->lastInsertId();$this->audit($user->tenantId,$context->institutionId,$user->userId,'inventory.item.created','inv_items',$id);
+            $id=(int)$this->db->lastInsertId();$this->audit($user->tenantId,$context->institutionId,$user->userId,'inventory.item.created','inv_items',$id);$this->db->commit();
         } catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
-        catch(Throwable $e){error_log('Inventory item create failed: '.$e->getMessage());return Response::html('Unable to create item. Check its SKU and category.',409);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Inventory item create failed: '.$e->getMessage());return Response::html('Unable to create item. Check its SKU and category.',409);}
         return $this->redirect($context);
     }
 
@@ -237,11 +237,11 @@ final class InventoryController
         try {
             $code=$this->required($request,'location_code',40);$name=$this->required($request,'location_name',150);
             $type=$this->input($request,'location_type');if(!in_array($type,['store','warehouse','laboratory','library','office','other'],true))throw new InvalidArgumentException('Choose a supported stock location type.');
-            $q=$this->db->prepare('INSERT INTO inv_locations (tenant_id,institution_id,location_code,location_name,location_type,created_by_user_id) VALUES (?,?,?,?,?,?)');
+            $this->db->beginTransaction();\n            $q=$this->db->prepare('INSERT INTO inv_locations (tenant_id,institution_id,location_code,location_name,location_type,created_by_user_id) VALUES (?,?,?,?,?,?)');
             $q->execute([$user->tenantId,$context->institutionId,$code,$name,$type,$user->userId]);
-            $id=(int)$this->db->lastInsertId();$this->audit($user->tenantId,$context->institutionId,$user->userId,'inventory.location.created','inv_locations',$id);
+            $id=(int)$this->db->lastInsertId();$this->audit($user->tenantId,$context->institutionId,$user->userId,'inventory.location.created','inv_locations',$id);$this->db->commit();
         } catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
-        catch(Throwable $e){error_log('Inventory location create failed: '.$e->getMessage());return Response::html('Unable to create location. Check that its code is unique.',409);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Inventory location create failed: '.$e->getMessage());return Response::html('Unable to create location. Check that its code is unique.',409);}
         return $this->redirect($context);
     }
 
