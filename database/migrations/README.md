@@ -35,7 +35,8 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `017_examinations_and_results.sql` | 3 | Examination schedules, subject marks, and student results | CI-verified; not production-deployed |
 | `018_timetable_management.sql` | 1 | Weekly offering/subject timetable slots and timetable permissions | CI-verified; not production-deployed |
 | `019_student_parent_portal.sql` | 1 | Explicit student/guardian account links and portal permissions | CI-verified; not production-deployed |
-| **Total** | **106** | Initial foundation plus admissions, student records, attendance, examinations, and timetable workflows | **CI-verified; not production-deployed** |
+| `020_student_fee_management.sql` | 0 | Student fee demand and collection permissions for enrolled learners | CI-verified; not production-deployed |
+| **Total** | **107** | Initial foundation plus admissions, student records, attendance, examinations, timetable, and student fee workflows | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -170,3 +171,12 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Verify the portal account mapping is tenant/institution scoped and guardian links reference the exact student-guardian relationship.
 - Confirm portal pages expose only linked students, finalized attendance, active timetable slots, and published examination results.
 - Test link creation/revocation, CSRF rejection, inactive account/enrollment rejection, and cross-institution isolation.
+
+
+### 020 — Student fee management
+
+- Confirm student fee view, demand, and collection permissions are active and granted to institution administrators.
+- Verify fee demands target active enrollments and only use active structures matching the enrollment's academic year and offering.
+- Verify mandatory fee items are snapshotted into each demand and duplicate structure demands are rejected.
+- Verify posted payments cannot exceed outstanding balances, external references are unique, allocations and receipts are created atomically, and demand status tracks partial/full payment.
+- Test CSRF rejection, tenant/institution isolation, duplicate references, and concurrent collection attempts.
