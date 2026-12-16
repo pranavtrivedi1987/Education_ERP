@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(107, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(109, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(22, $migrationCount, 'All twenty-two numbered migrations must be recorded.');
+assertSameValue(23, $migrationCount, 'All twenty-three numbered migrations must be recorded.');
 
 $languageCodes = $pdo->query('SELECT language_code FROM sys_languages ORDER BY language_code')->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['en', 'gu', 'hi'], $languageCodes, 'The initial language catalogue is incomplete.');
@@ -77,6 +77,12 @@ $attendanceTables = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.t
 assertSameValue(2, $attendanceTables, 'The attendance session and student attendance tables are incomplete.');
 $attendanceUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='att_student_attendance' AND index_name='uq_attendance_student_session' AND non_unique=0")->fetchColumn();
 assertSameValue(1, $attendanceUnique, 'A student may only have one attendance record per session.');
+$staffAttendancePermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'staff.attendance.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['staff.attendance.finalize', 'staff.attendance.mark', 'staff.attendance.view'], $staffAttendancePermissions, 'The staff attendance permission catalogue is incomplete.');
+$staffAttendanceTables = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('hr_staff_attendance_sessions','hr_staff_attendance_records')")->fetchColumn();
+assertSameValue(2, $staffAttendanceTables, 'The staff attendance session and record tables are incomplete.');
+$staffAttendanceUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='hr_staff_attendance_records' AND index_name='uq_hr_staff_attendance_session' AND non_unique=0")->fetchColumn();
+assertSameValue(1, $staffAttendanceUnique, 'A staff member may only have one attendance record per session.');
 $examPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'exams.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['exams.manage', 'exams.marks', 'exams.view'], $examPermissions, 'The examination permission catalogue is incomplete.');
 $examTables = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('exam_assessments','exam_assessment_subjects','exam_student_results')")->fetchColumn();
@@ -207,7 +213,7 @@ try {
 }
 
 printf(
-    "MariaDB verification passed: %d tables, %d migrations, en/gu/hi seeds, finance, attendance, and examination permissions, attendance and examination schemas, central student identity linkage, cross-tenant FK rejection, and main-campus uniqueness.\n",
+    "MariaDB verification passed: %d tables, %d migrations, en/gu/hi seeds, finance, student and staff attendance, and examination permissions, attendance and examination schemas, central student identity linkage, cross-tenant FK rejection, and main-campus uniqueness.\n",
     $tableCount,
     $migrationCount
 );
