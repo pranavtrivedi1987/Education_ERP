@@ -35,6 +35,7 @@ EXPECTED_TABLES = {
     "020_student_fee_management.sql": 0,
     "021_staff_directory.sql": 1,
     "022_staff_attendance.sql": 2,
+    "023_staff_leave_management.sql": 2,
 }
 
 
