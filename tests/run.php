@@ -547,5 +547,23 @@ $test('hostel visitor approvals and gate lifecycle require valid transitions', s
     }
 });
 
+$test('canteen policy validates menu prices and item names', static function () use ($assert): void {
+    $assert(EducationERP\Core\Canteen\CanteenPolicy::validateItem('Gujarati Thali','125.5') === '125.50', 'Menu prices must normalize to two decimals.');
+    foreach ([['','10'],['Item','-1'],['Item','1.999'],['Item','1e3']] as [$name,$price]) {
+        $rejected=false; try { EducationERP\Core\Canteen\CanteenPolicy::validateItem($name,$price); } catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Invalid menu item names or prices must be rejected.');
+    }
+});
+$test('canteen policy validates meal session dates and times', static function () use ($assert): void {
+    EducationERP\Core\Canteen\CanteenPolicy::validateSession('Lunch','2026-12-16','12:00','14:00');
+    foreach ([['Lunch','2026-02-30','12:00','14:00'],['Lunch','2026-12-16','14:00','12:00'],['','2026-12-16','12:00','14:00'],['Lunch','2026-12-16','24:00','25:00']] as $v) {
+        $rejected=false; try { EducationERP\Core\Canteen\CanteenPolicy::validateSession(...$v); } catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Invalid meal session details must be rejected.');
+    }
+    EducationERP\Core\Canteen\CanteenPolicy::validateQuantity(1);
+    EducationERP\Core\Canteen\CanteenPolicy::validateQuantity(500);
+    foreach ([0,501] as $q) { $rejected=false; try { EducationERP\Core\Canteen\CanteenPolicy::validateQuantity($q); } catch (InvalidArgumentException) { $rejected=true; } $assert($rejected, 'Order quantity bounds must be enforced.'); }
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
