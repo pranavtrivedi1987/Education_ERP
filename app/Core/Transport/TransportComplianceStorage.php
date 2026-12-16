@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Transport;
+namespace EducationERP\Core\Transport;
 
-use EducationERP\\Installer\\InstallerPreflight;
+use EducationERP\Installer\InstallerPreflight;
 use RuntimeException;
 
 final class TransportComplianceStorage
@@ -21,8 +21,8 @@ final class TransportComplianceStorage
         $metadata=self::inspect($temporaryPath);
         $original=$upload['name']??'document';
         if(!is_string($original))$original='document';
-        $original=basename(str_replace('\\\\','/',$original));
-        $original=preg_replace('/[\\x00-\\x1F\\x7F]/u','',$original)??'';
+        $original=basename(str_replace('\\','/',$original));
+        $original=preg_replace('/[\x00-\x1F\x7F]/u','',$original)??'';
         $original=mb_substr(trim($original),0,255);
         if($original==='')$original='document.'.$metadata['extension'];
         $relative='transport/'.$tenantId.'/'.$institutionId.'/'.$documentId;
@@ -42,8 +42,8 @@ final class TransportComplianceStorage
         if(!is_file($path)||is_link($path)||!is_readable($path))throw new RuntimeException('The compliance file is not readable.');
         $size=filesize($path);
         if(!is_int($size)||$size<1||$size>self::MAX_FILE_SIZE)throw new RuntimeException('Compliance files must be between 1 byte and 10 MB.');
-        if(!class_exists(\\finfo::class))throw new RuntimeException('The server file-inspection extension is unavailable.');
-        $mime=(new \\finfo(FILEINFO_MIME_TYPE))->file($path);
+        if(!class_exists(\finfo::class))throw new RuntimeException('The server file-inspection extension is unavailable.');
+        $mime=(new \finfo(FILEINFO_MIME_TYPE))->file($path);
         $allowed=['application/pdf'=>'pdf','image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];
         if(!is_string($mime)||!isset($allowed[$mime]))throw new RuntimeException('Only PDF, JPEG, PNG, and WEBP compliance files are accepted.');
         return ['mime_type'=>$mime,'extension'=>$allowed[$mime],'file_size_bytes'=>$size];
@@ -51,7 +51,7 @@ final class TransportComplianceStorage
 
     public function resolve(string $storageKey): ?string
     {
-        if(!preg_match('#^transport/[1-9][0-9]*/[1-9][0-9]*/[1-9][0-9]*/[a-f0-9]{48}\\.(pdf|jpg|png|webp)$#D',$storageKey))return null;
+        if(!preg_match('#^transport/[1-9][0-9]*/[1-9][0-9]*/[1-9][0-9]*/[a-f0-9]{48}\.(pdf|jpg|png|webp)$#D',$storageKey))return null;
         $root=$this->privateRoot();$path=$root.DIRECTORY_SEPARATOR.str_replace('/',DIRECTORY_SEPARATOR,$storageKey);
         $realRoot=realpath($root);$realPath=realpath($path);
         if($realRoot===false||$realPath===false||!is_file($realPath)||is_link($path))return null;
