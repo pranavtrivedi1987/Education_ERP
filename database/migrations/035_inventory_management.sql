@@ -148,7 +148,7 @@ CREATE TABLE inv_purchase_order_lines (
     quantity DECIMAL(13,3) NOT NULL,
     received_quantity DECIMAL(13,3) NOT NULL DEFAULT 0.000,
     unit_cost DECIMAL(13,2) NOT NULL,
-    line_total DECIMAL(16,2) AS (ROUND(quantity * unit_cost,2)) PERSISTENT,
+    line_total DECIMAL(24,2) AS (ROUND(quantity * unit_cost,2)) PERSISTENT,
     notes VARCHAR(500) NULL,
     PRIMARY KEY (purchase_order_line_id),
     UNIQUE KEY uq_inv_purchase_order_lines_scope (tenant_id,institution_id,purchase_order_line_id),
