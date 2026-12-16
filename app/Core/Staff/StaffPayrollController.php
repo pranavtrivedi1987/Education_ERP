@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+namespace EducationERP\Core\Staff;
+
+use EducationERP\Core\Auth\AuthenticationGuard;
+use EducationERP\Core\Auth\AuthorizationException;
+use EducationERP\Core\Auth\AuthorizationService;
+use EducationERP\Core\Http\Request;
+use EducationERP\Core\Http\Response;
+use EducationERP\Core\MultiTenancy\TenantContext;
+use EducationERP\Core\MultiTenancy\TenantContextResolver;
+use EducationERP\Core\Security\CsrfTokenManager;
+use PDO;
+use Throwable;
+
+final class StaffPayrollController
+{
+    public function __construct(private readonly PDO $db) {}
+
+    public function index(Request $request): Response
+    {
+        $scope=$this->scope($request,'staff.payroll.view');
+        if($scope instanceof Response)return $scope;
+        [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;
+        $staff=$this->rows("SELECT staff_id,employee_number,first_name,last_name,designation FROM hr_staff_members WHERE tenant_id=? AND institution_id=? AND status IN ('active','on_leave') ORDER BY first_name,last_name,employee_number",[$tenant,$institution]);
+        $assignments=$this->rows("SELECT a.*,s.employee_number,s.first_name,s.last_name FROM hr_staff_salary_assignments a INNER JOIN hr_staff_members s ON s.tenant_id=a.tenant_id AND s.institution_id=a.institution_id AND s.staff_id=a.staff_id WHERE a.tenant_id=? AND a.institution_id=? ORDER BY a.effective_from DESC,a.salary_assignment_id DESC LIMIT 300",[$tenant,$institution]);
+        $runs=$this->rows("SELECT * FROM hr_payroll_runs WHERE tenant_id=? AND institution_id=? ORDER BY period_start DESC,payroll_run_id DESC LIMIT 36",[$tenant,$institution]);
+        $html='<h1>Staff payroll</h1><p>Manage effective-dated monthly salary assignments, prepare monthly payroll, and issue finalized payslips.</p><p><strong>Calculation rule:</strong> fixed monthly basic, allowances, and deductions are prorated by eligible calendar days in the month. Attendance-based deductions, tax calculations, statutory contributions, bank transfers, and automatic payslip email are not included.</p>';
+        if($this->allows($user,$context,'staff.payroll.manage')){
+            $html.='<section><h2>Assign monthly salary</h2><form method="post" action="/staff/payroll/assignment">'.$this->hidden($context).'<label>Staff member<select name="staff_id" required><option value="">Select staff</option>';
+            foreach($staff as $s)$html.='<option value="'.(int)$s['staff_id'].'">'.$this->e($s['employee_number'].' — '.$s['first_name'].' '.$s['last_name'].' ('.$s['designation'].')').'</option>';
+            $html.='</select></label><div class="grid"><label>Effective from<input type="date" name="effective_from" required></label><label>Effective to (optional)<input type="date" name="effective_to"></label><label>Currency<input name="currency_code" value="INR" minlength="3" maxlength="3" required></label><label>Monthly basic<input type="number" name="monthly_basic" min="0" step="0.01" required></label><label>Monthly allowances<input type="number" name="monthly_allowances" min="0" step="0.01" value="0" required></label><label>Monthly deductions<input type="number" name="monthly_deductions" min="0" step="0.01" value="0" required></label></div><label>Notes<input name="notes" maxlength="500"></label><button>Save salary assignment</button></form></section>';
+            $html.='<section><h2>Prepare monthly payroll</h2><form method="post" action="/staff/payroll/create">'.$this->hidden($context).'<label>Payroll month<input type="month" name="payroll_month" required></label><button>Create draft payroll</button></form></section>';
+        }
+        $html.='<section><h2>Salary assignments</h2><table><tr><th>Employee</th><th>Effective period</th><th>Basic</th><th>Allowances</th><th>Deductions</th><th>Currency</th><th>Status</th></tr>';
+        foreach($assignments as $a)$html.='<tr><td>'.$this->e($a['employee_number'].' — '.$a['first_name'].' '.$a['last_name']).'</td><td>'.$this->e($a['effective_from'].' to '.($a['effective_to']??'open')).'</td><td>'.$this->money($a['monthly_basic']).'</td><td>'.$this->money($a['monthly_allowances']).'</td><td>'.$this->money($a['monthly_deductions']).'</td><td>'.$this->e($a['currency_code']).'</td><td>'.$this->e($a['status']).'</td></tr>';
+        if($assignments===[])$html.='<tr><td colspan="7">No salary assignments yet.</td></tr>';
+        $html.='</table></section><section><h2>Payroll runs</h2><table><tr><th>Period</th><th>Run</th><th>Staff</th><th>Gross</th><th>Deductions</th><th>Net</th><th>Status / action</th></tr>';
+        foreach($runs as $run){
+            $html.='<tr><td>'.$this->e($run['period_start'].' to '.$run['period_end']).'</td><td>'.$this->e($run['run_number']).'</td><td>'.(int)$run['staff_count'].'</td><td>'.$this->money($run['gross_total']).' '.$this->e($run['currency_code']).'</td><td>'.$this->money($run['deduction_total']).'</td><td>'.$this->money($run['net_total']).'</td><td>'.$this->e($run['status']).' · <a href="/staff/payroll/run?institution_id='.$institution.'&payroll_run_id='.(int)$run['payroll_run_id'].'">Open</a></td></tr>';
+        }
+        if($runs===[])$html.='<tr><td colspan="7">No payroll runs yet.</td></tr>';
+        $html.='</table></section>';
+        return $this->page($html,$context);
+    }
+
+    public function saveAssignment(Request $request): Response
+    {
+        if(!$this->csrf($request))return Response::html('Invalid session token.',419);
+        $scope=$this->scope($request,'staff.payroll.manage',true);if($scope instanceof Response)return $scope;
+        [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;
+        try{
+            $staffId=$this->id($request,'staff_id');$from=$this->date($request,'effective_from');$to=$this->date($request,'effective_to');
+            $currency=strtoupper($this->input($request,'currency_code'));$basic=$this->amount($request,'monthly_basic');$allowance=$this->amount($request,'monthly_allowances');$deduction=$this->amount($request,'monthly_deductions');$notes=mb_substr($this->input($request,'notes'),0,500);
+            if($staffId<1||$from===null||($this->input($request,'effective_to')!==''&&$to===null)||($to!==null&&$to<$from))throw new \InvalidArgumentException('Enter a valid staff member and effective date range.');
+            if(!preg_match('/^[A-Z]{3}$/',$currency))throw new \InvalidArgumentException('Currency must be a three-letter ISO code.');
+            if($basic+$allowance<$deduction)throw new \InvalidArgumentException('Monthly deductions cannot exceed basic plus allowances.');
+            $this->db->beginTransaction();
+            $staff=$this->one('SELECT staff_id FROM hr_staff_members WHERE tenant_id=? AND institution_id=? AND staff_id=? FOR UPDATE',[$tenant,$institution,$staffId]);
+            if(!$staff)throw new \InvalidArgumentException('Staff member not found in this institution.');
+            $overlap=$this->one("SELECT salary_assignment_id FROM hr_staff_salary_assignments WHERE tenant_id=? AND institution_id=? AND staff_id=? AND status='active' AND effective_from<=COALESCE(?, '9999-12-31') AND (effective_to IS NULL OR effective_to>=?) LIMIT 1 FOR UPDATE",[$tenant,$institution,$staffId,$to,$from]);
+            if($overlap)throw new \InvalidArgumentException('This salary period overlaps an existing active assignment. End the earlier assignment before adding another.');
+            $q=$this->db->prepare("INSERT INTO hr_staff_salary_assignments (tenant_id,institution_id,staff_id,effective_from,effective_to,currency_code,monthly_basic,monthly_allowances,monthly_deductions,status,notes,created_by_user_id,updated_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,'active',?,?,?)");
+            $q->execute([$tenant,$institution,$staffId,$from,$to,$currency,$basic,$allowance,$deduction,$notes?:null,$user->userId,$user->userId]);
+            $id=(int)$this->db->lastInsertId();$this->audit($request,$tenant,$institution,$user->userId,'staff.salary_assignment.created',$id,['staff_id'=>$staffId,'effective_from'=>$from,'effective_to'=>$to,'currency_code'=>$currency]);
+            $this->db->commit();return Response::redirect('/staff/payroll?institution_id='.$institution);
+        }catch(\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Salary assignment failed: '.$e->getMessage());return Response::html('Unable to save salary assignment.',500);}
+    }
+
+    public function createRun(Request $request): Response
+    {
+        if(!$this->csrf($request))return Response::html('Invalid session token.',419);
+        $scope=$this->scope($request,'staff.payroll.manage',true);if($scope instanceof Response)return $scope;
+        [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;$month=$this->input($request,'payroll_month');
+        if(!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/',$month))return Response::html('Select a valid payroll month.',422);
+        $start=$month.'-01';$end=(new \DateTimeImmutable($start))->modify('last day of this month')->format('Y-m-d');$calendarDays=(int)(new \DateTimeImmutable($start))->format('t');
+        try{
+            $this->db->beginTransaction();
+            $exists=$this->one('SELECT payroll_run_id FROM hr_payroll_runs WHERE tenant_id=? AND institution_id=? AND period_start=? AND period_end=? FOR UPDATE',[$tenant,$institution,$start,$end]);
+            if($exists)throw new \InvalidArgumentException('A payroll run already exists for this month.');
+            $eligible=$this->rows("SELECT s.staff_id,s.employee_number,s.first_name,s.middle_name,s.last_name,s.designation,s.hire_date,s.exit_date,a.salary_assignment_id,a.currency_code,a.monthly_basic,a.monthly_allowances,a.monthly_deductions,a.effective_from,a.effective_to FROM hr_staff_members s INNER JOIN hr_staff_salary_assignments a ON a.tenant_id=s.tenant_id AND a.institution_id=s.institution_id AND a.staff_id=s.staff_id AND a.status='active' AND a.effective_from<=? AND (a.effective_to IS NULL OR a.effective_to>=?) WHERE s.tenant_id=? AND s.institution_id=? AND s.hire_date<=? AND (s.exit_date IS NULL OR s.exit_date>=?) AND s.status IN ('active','on_leave','resigned','retired') ORDER BY s.employee_number FOR UPDATE",[$end,$start,$tenant,$institution,$end,$start]);
+            if($eligible===[])throw new \InvalidArgumentException('No staff have a salary assignment covering this month.');
+            $currencies=array_values(array_unique(array_column($eligible,'currency_code')));if(count($currencies)!==1)throw new \InvalidArgumentException('A payroll run must use one currency. Prepare separate runs after assigning a consistent currency.');
+            $number='PAY-'.$month.'-'.strtoupper(bin2hex(random_bytes(3)));
+            $q=$this->db->prepare("INSERT INTO hr_payroll_runs (tenant_id,institution_id,period_start,period_end,run_number,status,currency_code,created_by_user_id) VALUES (?,?,?,?,?,'draft',?,?)");
+            $q->execute([$tenant,$institution,$start,$end,$number,$currencies[0],$user->userId]);$runId=(int)$this->db->lastInsertId();
+            $insert=$this->db->prepare('INSERT INTO hr_payroll_items (tenant_id,institution_id,payroll_run_id,staff_id,salary_assignment_id,employee_number,staff_name,designation,calendar_days,paid_days,basic_amount,allowance_amount,deduction_amount,gross_amount,net_amount) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+            $grossTotal=0;$deductionTotal=0;$netTotal=0;
+            foreach($eligible as $s){
+                $eligibleFrom=max($start,$s['hire_date'],$s['effective_from']);$eligibleTo=min($end,$s['exit_date']??$end,$s['effective_to']??$end);
+                $paidDays=(int)(new \DateTimeImmutable($eligibleFrom))->diff(new \DateTimeImmutable($eligibleTo))->days+1;
+                if($paidDays<1)continue;
+                $factor=$paidDays/$calendarDays;
+                $basic=$this->cents($s['monthly_basic'],$factor);$allowance=$this->cents($s['monthly_allowances'],$factor);$deduction=$this->cents($s['monthly_deductions'],$factor);
+                $gross=$basic+$allowance;$net=$gross-$deduction;
+                $name=trim($s['first_name'].' '.($s['middle_name']??'').' '.($s['last_name']??''));
+                $insert->execute([$tenant,$institution,$runId,(int)$s['staff_id'],(int)$s['salary_assignment_id'],$s['employee_number'],$name,$s['designation'],$calendarDays,$paidDays,number_format($basic/100,2,'.',''),number_format($allowance/100,2,'.',''),number_format($deduction/100,2,'.',''),number_format($gross/100,2,'.',''),number_format($net/100,2,'.','')]);
+                $grossTotal+=$gross;$deductionTotal+=$deduction;$netTotal+=$net;
+            }
+            if($insert->rowCount()===0)throw new \InvalidArgumentException('No eligible paid days were found for this payroll month.');
+            $update=$this->db->prepare('UPDATE hr_payroll_runs SET staff_count=?,gross_total=?,deduction_total=?,net_total=? WHERE tenant_id=? AND institution_id=? AND payroll_run_id=?');
+            $update->execute([$insert->rowCount(),number_format($grossTotal/100,2,'.',''),number_format($deductionTotal/100,2,'.',''),number_format($netTotal/100,2,'.',''),$tenant,$institution,$runId]);
+            $this->audit($request,$tenant,$institution,$user->userId,'staff.payroll_run.created',$runId,['period_start'=>$start,'period_end'=>$end,'staff_count'=>$insert->rowCount(),'net_total'=>number_format($netTotal/100,2,'.','')]);
+            $this->db->commit();return Response::redirect('/staff/payroll/run?institution_id='.$institution.'&payroll_run_id='.$runId);
+        }catch(\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Payroll run creation failed: '.$e->getMessage());return Response::html('Unable to prepare payroll run.',500);}
+    }
+
+    public function run(Request $request): Response
+    {
+        $scope=$this->scope($request,'staff.payroll.view');if($scope instanceof Response)return $scope;
+        [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;$id=$this->id($request,'payroll_run_id');
+        $run=$this->one('SELECT * FROM hr_payroll_runs WHERE tenant_id=? AND institution_id=? AND payroll_run_id=?',[$tenant,$institution,$id]);
+        if(!$run)return Response::html('Payroll run not found.',404);
+        $items=$this->rows('SELECT * FROM hr_payroll_items WHERE tenant_id=? AND institution_id=? AND payroll_run_id=? ORDER BY employee_number',[$tenant,$institution,$id]);
+        $html='<h1>Payroll '.$this->e($run['period_start']).'</h1><p>Run '.$this->e($run['run_number']).' · '.$this->e($run['status']).' · '.$this->e($run['currency_code']).'</p><p>Gross '.$this->money($run['gross_total']).' · Deductions '.$this->money($run['deduction_total']).' · Net '.$this->money($run['net_total']).'</p><p>Paid days are prorated against calendar days. This run is a snapshot; later salary changes do not alter it.</p><table><tr><th>Employee</th><th>Paid days</th><th>Basic</th><th>Allowances</th><th>Deductions</th><th>Net</th><th>Payslip</th></tr>';
+        foreach($items as $item)$html.='<tr><td>'.$this->e($item['employee_number'].' — '.$item['staff_name']).'</td><td>'.$this->e($item['paid_days']).'/'.(int)$item['calendar_days'].'</td><td>'.$this->money($item['basic_amount']).'</td><td>'.$this->money($item['allowance_amount']).'</td><td>'.$this->money($item['deduction_amount']).'</td><td>'.$this->money($item['net_amount']).'</td><td><a href="/staff/payroll/payslip?institution_id='.$institution.'&payroll_item_id='.(int)$item['payroll_item_id'].'">View</a></td></tr>';
+        if($items===[])$html.='<tr><td colspan="7">No payroll items.</td></tr>';
+        $html.='</table>';
+        if($run['status']==='draft'&&$this->allows($user,$context,'staff.payroll.finalize'))$html.='<form method="post" action="/staff/payroll/finalize">'.$this->hidden($context).'<input type="hidden" name="payroll_run_id" value="'.$id.'"><button>Finalize payroll and lock payslips</button></form>';
+        return $this->page($html,$context);
+    }
+
+    public function finalize(Request $request): Response
+    {
+        if(!$this->csrf($request))return Response::html('Invalid session token.',419);
+        $scope=$this->scope($request,'staff.payroll.finalize',true);if($scope instanceof Response)return $scope;
+        [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;$id=$this->id($request,'payroll_run_id');
+        try{
+            $this->db->beginTransaction();$run=$this->one("SELECT payroll_run_id,status FROM hr_payroll_runs WHERE tenant_id=? AND institution_id=? AND payroll_run_id=? FOR UPDATE",[$tenant,$institution,$id]);
+            if(!$run||$run['status']!=='draft')throw new \InvalidArgumentException('Only an existing draft payroll run can be finalized.');
+            $count=(int)$this->one('SELECT COUNT(*) AS total FROM hr_payroll_items WHERE tenant_id=? AND institution_id=? AND payroll_run_id=?',[$tenant,$institution,$id])['total'];
+            if($count<1)throw new \InvalidArgumentException('An empty payroll run cannot be finalized.');
+            $q=$this->db->prepare("UPDATE hr_payroll_runs SET status='finalized',finalized_by_user_id=?,finalized_at=UTC_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND payroll_run_id=? AND status='draft'");
+            $q->execute([$user->userId,$tenant,$institution,$id]);if($q->rowCount()!==1)throw new \RuntimeException('Payroll run changed during finalization.');
+            $this->audit($request,$tenant,$institution,$user->userId,'staff.payroll_run.finalized',$id,['staff_count'=>$count]);
+            $this->db->commit();return Response::redirect('/staff/payroll/run?institution_id='.$institution.'&payroll_run_id='.$id);
+        }catch(\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Payroll finalization failed: '.$e->getMessage());return Response::html('Unable to finalize payroll.',500);}
+    }
+
+    public function payslip(Request $request): Response
+    {
+        $scope=$this->scope($request,'staff.payroll.view');if($scope instanceof Response)return $scope;
+        [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;$id=$this->id($request,'payroll_item_id');
+        $item=$this->one("SELECT i.*,r.period_start,r.period_end,r.run_number,r.status AS run_status,r.currency_code AS run_currency FROM hr_payroll_items i INNER JOIN hr_payroll_runs r ON r.tenant_id=i.tenant_id AND r.institution_id=i.institution_id AND r.payroll_run_id=i.payroll_run_id WHERE i.tenant_id=? AND i.institution_id=? AND i.payroll_item_id=?",[$tenant,$institution,$id]);
+        if(!$item)return Response::html('Payslip not found.',404);
+        if($item['run_status']!=='finalized')return Response::html('Payslips are available only after payroll is finalized.',403);
+        $html='<h1>Payslip</h1><p><strong>'.$this->e($item['staff_name']).'</strong> · '.$this->e($item['employee_number']).'</p><p>'.$this->e($item['designation']).'</p><p>Payroll period: '.$this->e($item['period_start']).' to '.$this->e($item['period_end']).'</p><p>Run: '.$this->e($item['run_number']).' · Paid days: '.$this->e($item['paid_days']).'/'.(int)$item['calendar_days'].'</p><table><tr><th>Earnings</th><th>Amount ('.$this->e($item['run_currency']).')</th></tr><tr><td>Basic</td><td>'.$this->money($item['basic_amount']).'</td></tr><tr><td>Allowances</td><td>'.$this->money($item['allowance_amount']).'</td></tr><tr><th>Gross</th><th>'.$this->money($item['gross_amount']).'</th></tr><tr><td>Deductions</td><td>'.$this->money($item['deduction_amount']).'</td></tr><tr><th>Net payable</th><th>'.$this->money($item['net_amount']).'</th></tr></table><p><button onclick="window.print()">Print payslip</button></p>';
+        return $this->page($html,$context);
+    }
+
+    private function scope(Request $r,string $permission,bool $post=false):array|Response
+    {
+        $user=(new AuthenticationGuard($this->db))->user();if(!$user)return Response::redirect('/login');
+        $institution=$this->id($r,'institution_id');if($institution<1)return Response::html('Choose an institution first.',400);
+        try{$context=(new TenantContextResolver($this->db))->forInstitution($user,$institution);if(!(new AuthorizationService($this->db))->allows($user,$permission,$context))return Response::html('You do not have permission or the staff module is not enabled.',403);}
+        catch(AuthorizationException){return Response::html('You are not authorized for this institution.',403);}
+        return [$user,$context];
+    }
+    private function allows($u,TenantContext $c,string $p):bool{return (new AuthorizationService($this->db))->allows($u,$p,$c);}
+    private function audit(Request $r,int $t,int $i,int $u,string $event,int $id,array $data):void
+    {
+        $ip=$r->server('REMOTE_ADDR');if(!is_string($ip)||filter_var($ip,FILTER_VALIDATE_IP)===false)$ip=null;
+        $agent=$r->header('user-agent');if($agent!==null)$agent=mb_substr($agent,0,500);
+        $q=$this->db->prepare('INSERT INTO sys_audit_logs (tenant_id,institution_id,actor_user_id,event_key,module_key,entity_type,entity_id,ip_address,user_agent,after_data) VALUES (?,?,?,?,?,?,?,INET6_ATON(?),?,?)');
+        $q->execute([$t,$i,$u,$event,'hr','hr_payroll_runs',(string)$id,$ip,$agent,json_encode($data,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)]);
+    }
+    private function rows(string $s,array $p=[]):array{$q=$this->db->prepare($s);$q->execute($p);return $q->fetchAll(PDO::FETCH_ASSOC);}
+    private function one(string $s,array $p=[]):?array{return $this->rows($s,$p)[0]??null;}
+    private function hidden(TenantContext $c):string{return '<input type="hidden" name="institution_id" value="'.(int)$c->institutionId.'"><input type="hidden" name="csrf_token" value="'.$this->e(CsrfTokenManager::token()).'">';}
+    private function page(string $body,TenantContext $c):Response{$i=(int)$c->institutionId;$html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Staff payroll</title><style>body{font:16px system-ui,sans-serif;background:#f5f7fb;color:#172033;margin:0}main{max-width:1200px;margin:2rem auto;padding:1.5rem;background:#fff;border-radius:12px}a{color:#1d4ed8}section{border-top:1px solid #dbe2ea;margin-top:2rem;padding-top:1rem}form{padding:1rem;border:1px solid #dbe2ea;border-radius:8px;margin:.7rem 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1rem}label{display:flex;flex-direction:column;gap:.35rem;margin:.5rem 0}input,select{font:inherit;padding:.55rem;border:1px solid #9aa7b8;border-radius:6px}button{padding:.65rem 1rem;background:#1d4ed8;color:#fff;border:0;border-radius:6px;cursor:pointer}table{width:100%;border-collapse:collapse;margin:.7rem 0}th,td{text-align:left;padding:.6rem;border-bottom:1px solid #e2e8f0}</style></head><body><main><nav><a href="/dashboard">Dashboard</a> · <a href="/staff?institution_id='.$i.'">Staff directory</a> · <a href="/staff/payroll?institution_id='.$i.'">Staff payroll</a></nav>'.$body.'</main></body></html>';return Response::html($html);}
+    private function input(Request $r,string $k):string{$v=$r->input($k,'');return is_scalar($v)?trim((string)$v):'';}
+    private function id(Request $r,string $k):int{$v=$r->input($k,0);return is_scalar($v)&&ctype_digit((string)$v)?(int)$v:0;}
+    private function date(Request $r,string $k):?string{$v=$this->input($r,$k);if($v==='')return null;$d=\DateTimeImmutable::createFromFormat('!Y-m-d',$v);return $d&&$d->format('Y-m-d')===$v?$v:null;}
+    private function amount(Request $r,string $k):string{$v=$this->input($r,$k);if(!preg_match('/^\d{1,11}(?:\.\d{1,2})?$/',$v))throw new \InvalidArgumentException('Enter valid non-negative amounts with up to two decimal places.');return number_format((float)$v,2,'.','');}
+    private function cents(string|int|float $v,float $factor):int{return (int)round((float)$v*100*$factor,0,PHP_ROUND_HALF_UP);}
+    private function money(string|int|float $v):string{return number_format((float)$v,2,'.',',');}
+    private function csrf(Request $r):bool{$t=$r->input('csrf_token');return is_string($t)&&CsrfTokenManager::isValid($t);}
+    private function e(string $v):string{return htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
+}
