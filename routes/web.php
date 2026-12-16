@@ -15,6 +15,7 @@ use EducationERP\Core\Admissions\AdmissionInstallmentController;
 use EducationERP\Core\Admissions\AdmissionFinanceReportController;
 use EducationERP\Core\Students\StudentController;
 use EducationERP\Core\Attendance\AttendanceController;
+use EducationERP\Core\Examinations\ExaminationController;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
@@ -111,6 +112,13 @@ return static function (Router $router): void {
     $attendance = static fn (): AttendanceController => new AttendanceController(Connection::connect());
     $router->get('/attendance', static fn (Request $request): Response => $attendance()->index($request));
     $router->post('/attendance/mark', static fn (Request $request): Response => $attendance()->mark($request));
+
+    $exams = static fn (): ExaminationController => new ExaminationController(Connection::connect());
+    $router->get('/exams', static fn (Request $request): Response => $exams()->index($request));
+    $router->post('/exams/create', static fn (Request $request): Response => $exams()->create($request));
+    $router->post('/exams/schedule', static fn (Request $request): Response => $exams()->schedule($request));
+    $router->post('/exams/marks', static fn (Request $request): Response => $exams()->saveMarks($request));
+    $router->post('/exams/publish', static fn (Request $request): Response => $exams()->publish($request));
 
     $installer = new InstallerController();
     $router->get('/install', static fn (Request $request): Response => $installer->show());
