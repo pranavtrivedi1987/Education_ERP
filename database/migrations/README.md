@@ -36,7 +36,8 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `018_timetable_management.sql` | 1 | Weekly offering/subject timetable slots and timetable permissions | CI-verified; not production-deployed |
 | `019_student_parent_portal.sql` | 1 | Explicit student/guardian account links and portal permissions | CI-verified; not production-deployed |
 | `020_student_fee_management.sql` | 0 | Student fee demand and collection permissions for enrolled learners | CI-verified; not production-deployed |
-| **Total** | **106** | Initial foundation plus admissions, student records, attendance, examinations, timetable, and student fee workflows | **CI-verified; not production-deployed** |
+| `021_staff_directory.sql` | 1 | Institution-scoped staff directory, employment status, and HR permissions | CI-verified; not production-deployed |
+| **Total** | **107** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, and staff directory | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -180,3 +181,14 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Verify mandatory fee items are snapshotted into each demand and duplicate structure demands are rejected.
 - Verify posted payments cannot exceed outstanding balances, external references are unique, allocations and receipts are created atomically, and demand status tracks partial/full payment.
 - Test CSRF rejection, tenant/institution isolation, duplicate references, and concurrent collection attempts.
+
+
+### 021 — Staff directory
+
+- Verify each staff member belongs to exactly one tenant and institution and has a unique institution employee number.
+- Verify optional department and linked user references remain within the same institution/tenant.
+- Verify active departments only can be assigned through the staff workflow.
+- Verify employment type, status, hire date, and exit date constraints; exit dates cannot precede hire dates.
+- Confirm view/create/edit permissions are granted to existing system tenant/institution administrators and remain subject to the HR module entitlement.
+- Test tenant/institution isolation, duplicate employee numbers, invalid department references, CSRF rejection, and status transitions.
+- This milestone is a staff directory and basic employment lifecycle only; payroll, leave, staff attendance, and statutory calculations are not included.
