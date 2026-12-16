@@ -32,7 +32,10 @@ $errors = 0;
 $update = $db->prepare('UPDATE sys_file_registry SET scan_status=? WHERE file_id=? AND tenant_id=? AND scan_status=\'pending\'');
 
 foreach ($pending as $file) {
-    $storage = match ((string) $file['owner_module']) {\n        'admissions' => $admissionStorage,\n        'transport' => $transportStorage,\n        default => null,\n    };
+    $storage = match ((string) $file['owner_module']) {
+        'admissions' => $admissionStorage,\n        'transport' => $transportStorage,
+        default => null,
+    };
     $path = $storage?->resolve((string) $file['storage_key']);
     if ($path === null) {
         $status = 'error';
