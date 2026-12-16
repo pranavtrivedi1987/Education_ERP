@@ -36,8 +36,8 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `018_timetable_management.sql` | 1 | Weekly offering/subject timetable slots and timetable permissions | CI-verified; not production-deployed |
 | `019_student_parent_portal.sql` | 1 | Explicit student/guardian account links and portal permissions | CI-verified; not production-deployed |
 | `020_student_fee_management.sql` | 0 | Student fee demand and collection permissions for enrolled learners | CI-verified; not production-deployed |
-| `021_staff_directory.sql` | 1 | Institution-scoped staff directory, employment status, and HR permissions | CI-verified; not production-deployed |
-| **Total** | **107** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, and staff directory | **CI-verified; not production-deployed** |
+| `021_staff_directory.sql` | 1 | Institution-scoped staff directory, employment status, and HR permissions | CI-verified; not production-deployed |\n| `022_staff_attendance.sql` | 2 | Institution-scoped daily staff attendance, check-in/out times, finalization, and HR permissions | CI-verified; not production-deployed |
+| **Total** | **109** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, and staff attendance | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -192,3 +192,4 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Confirm view/create/edit permissions are granted to existing system tenant/institution administrators and remain subject to the HR module entitlement.
 - Test tenant/institution isolation, duplicate employee numbers, invalid department references, CSRF rejection, and status transitions.
 - This milestone is a staff directory and basic employment lifecycle only; payroll, leave, staff attendance, and statutory calculations are not included.
+\n\n### 022 — Staff attendance\n\n- Confirm daily attendance sessions are unique per institution and date.\n- Verify attendance records reference staff members in the same tenant and institution.\n- Verify each staff member can have only one record per session.\n- Verify statuses are limited to present, absent, late, half-day, and excused; check-out cannot precede check-in.\n- Confirm view, mark, and finalize permissions are granted to system tenant/institution administrators under the HR entitlement.\n- Test CSRF rejection, institution isolation, exact active-staff roster validation, duplicate submissions, and finalized-session immutability.\n- Attendance does not automatically create or approve leave, payroll, overtime, or statutory calculations.\n
