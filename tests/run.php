@@ -433,5 +433,52 @@ $test('transport report CSV values neutralize spreadsheet formulas', static func
     $assert(EducationERP\Core\Transport\TransportReportPolicy::csvValue('-1') === "'-1", 'Minus-prefixed values must be neutralized.');
     $assert(EducationERP\Core\Transport\TransportReportPolicy::csvValue('Normal text') === 'Normal text', 'Ordinary text must remain unchanged.');
 });
+
+$test('inventory quantities and zero reorder thresholds are validated exactly', static function () use ($assert): void {
+    $assert(EducationERP\Core\Inventory\InventoryPolicy::validateQuantity('12.5') === '12.500', 'Inventory quantities must normalize to three decimal places.');
+    $assert(EducationERP\Core\Inventory\InventoryPolicy::validateQuantityOrZero('0') === '0.000', 'A zero reorder threshold must be accepted.');
+    foreach (['0','-1','1.1234','1e3','01.5',''] as $value) {
+        $rejected=false;
+        try { EducationERP\Core\Inventory\InventoryPolicy::validateQuantity($value); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Invalid or non-positive inventory quantity must be rejected: '.$value);
+    }
+});
+$test('inventory money, purchase dates and movement types are constrained', static function () use ($assert): void {
+    $assert(EducationERP\Core\Inventory\InventoryPolicy::validateMoney('125.5') === '125.50', 'Inventory money must normalize to cents.');
+    $assert(EducationERP\Core\Inventory\InventoryPolicy::validateMoney('0') === '0.00', 'Zero unit cost must be supported.');
+    foreach (['-1','1.999','1e3',''] as $value) {
+        $rejected=false;
+        try { EducationERP\Core\Inventory\InventoryPolicy::validateMoney($value); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Invalid unit cost must be rejected: '.$value);
+    }
+    EducationERP\Core\Inventory\InventoryPolicy::validateDateRange('2026-12-01','2026-12-31');
+    foreach ([['2026-02-30',null],['2026-12-31','2026-12-01']] as [$date,$expected]) {
+        $rejected=false;
+        try { EducationERP\Core\Inventory\InventoryPolicy::validateDateRange($date,$expected); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Invalid purchase date range must be rejected.');
+    }
+    EducationERP\Core\Inventory\InventoryPolicy::validateMovementType('issue');
+    $rejected=false;
+    try { EducationERP\Core\Inventory\InventoryPolicy::validateMovementType('transfer'); }
+    catch (InvalidArgumentException) { $rejected=true; }
+    $assert($rejected, 'Unsupported inventory movement types must be rejected.');
+});
+$test('inventory receipt and return quantities cannot exceed outstanding quantities', static function () use ($assert): void {
+    $assert(EducationERP\Core\Inventory\InventoryPolicy::validateReceiptQuantity('2.5','5.000') === '2.500', 'Partial supplier receipts must be supported.');
+    $assert(EducationERP\Core\Inventory\InventoryPolicy::validateReturnQuantity('1','2.000') === '1.000', 'Partial stock returns must be supported.');
+    foreach ([['6','5.000'],['0','5.000']] as [$quantity,$outstanding]) {
+        $rejected=false;
+        try { EducationERP\Core\Inventory\InventoryPolicy::validateReceiptQuantity($quantity,$outstanding); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Receipt quantity must be positive and no greater than outstanding.');
+    }
+    $rejected=false;
+    try { EducationERP\Core\Inventory\InventoryPolicy::validateReturnQuantity('3','2.000'); }
+    catch (InvalidArgumentException) { $rejected=true; }
+    $assert($rejected, 'Returned quantity cannot exceed previous issue quantity.');
+});
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
