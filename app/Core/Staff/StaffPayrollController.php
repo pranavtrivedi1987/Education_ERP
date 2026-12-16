@@ -90,8 +90,9 @@ final class StaffPayrollController
             $insert=$this->db->prepare('INSERT INTO hr_payroll_items (tenant_id,institution_id,payroll_run_id,staff_id,salary_assignment_id,employee_number,staff_name,designation,calendar_days,paid_days,basic_amount,allowance_amount,deduction_amount,gross_amount,net_amount) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
             $grossTotal=0;$deductionTotal=0;$netTotal=0;$itemCount=0;$seenStaff=[];
             foreach($eligible as $s){
-                $staffKey=(int)$s['staff_id'];if(isset($seenStaff[$staffKey]))throw new \\InvalidArgumentException('More than one salary assignment overlaps this month for a staff member. Keep one assignment per staff member per payroll month.');$seenStaff[$staffKey]=true;
+                $staffKey=(int)$s['staff_id'];if(isset($seenStaff[$staffKey]))throw new \InvalidArgumentException('More than one salary assignment overlaps this month for a staff member. Keep one assignment per staff member per payroll month.');$seenStaff[$staffKey]=true;
                 $eligibleFrom=max($start,$s['hire_date'],$s['effective_from']);$eligibleTo=min($end,$s['exit_date']??$end,$s['effective_to']??$end);
+                if($eligibleFrom>$eligibleTo)continue;
                 $paidDays=(int)(new \DateTimeImmutable($eligibleFrom))->diff(new \DateTimeImmutable($eligibleTo))->days+1;
                 if($paidDays<1)continue;
                 $factor=$paidDays/$calendarDays;
@@ -101,7 +102,7 @@ final class StaffPayrollController
                 $insert->execute([$tenant,$institution,$runId,(int)$s['staff_id'],(int)$s['salary_assignment_id'],$s['employee_number'],$name,$s['designation'],$calendarDays,$paidDays,number_format($basic/100,2,'.',''),number_format($allowance/100,2,'.',''),number_format($deduction/100,2,'.',''),number_format($gross/100,2,'.',''),number_format($net/100,2,'.','')]);
                 $grossTotal+=$gross;$deductionTotal+=$deduction;$netTotal+=$net;$itemCount++;
             }
-            if($insert->rowCount()===0)throw new \InvalidArgumentException('No eligible paid days were found for this payroll month.');
+            if($itemCount===0)throw new \InvalidArgumentException('No eligible paid days were found for this payroll month.');
             $update=$this->db->prepare('UPDATE hr_payroll_runs SET staff_count=?,gross_total=?,deduction_total=?,net_total=? WHERE tenant_id=? AND institution_id=? AND payroll_run_id=?');
             $update->execute([$itemCount,number_format($grossTotal/100,2,'.',''),number_format($deductionTotal/100,2,'.',''),number_format($netTotal/100,2,'.',''),$tenant,$institution,$runId]);
             $this->audit($request,$tenant,$institution,$user->userId,'staff.payroll_run.created',$runId,['period_start'=>$start,'period_end'=>$end,'staff_count'=>$itemCount,'net_total'=>number_format($netTotal/100,2,'.','')]);
