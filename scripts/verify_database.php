@@ -26,7 +26,7 @@ $tableCount = (int) $pdo->query(
 assertSameValue(133, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(34, $migrationCount, 'All thirty-three numbered migrations must be recorded.');
+assertSameValue(35, $migrationCount, 'All thirty-four numbered migrations must be recorded.');
 
 
 $libraryTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('lib_books','lib_book_copies','lib_loans') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
@@ -48,6 +48,8 @@ $vehicleOperationsTables = $pdo->query("SELECT table_name FROM information_schem
 assertSameValue(['trn_compliance_documents','trn_vehicle_maintenance'], $vehicleOperationsTables, 'Vehicle maintenance and compliance tables are incomplete.');
 $vehicleOperationsPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key IN ('transport.maintenance.view','transport.maintenance.manage','transport.compliance.view','transport.compliance.manage','transport.compliance.download') ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['transport.compliance.download','transport.compliance.manage','transport.compliance.view','transport.maintenance.manage','transport.maintenance.view'], $vehicleOperationsPermissions, 'Vehicle maintenance and compliance permissions are incomplete.');
+$transportReportPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key IN ('transport.reports.view','transport.reports.export') ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['transport.reports.export','transport.reports.view'], $transportReportPermissions, 'Transport report permissions are incomplete.');
 $maintenanceVehicleForeignKey = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='trn_vehicle_maintenance' AND CONSTRAINT_NAME='fk_trn_vehicle_maintenance_vehicle' AND COLUMN_NAME IN ('tenant_id','institution_id','vehicle_id')")->fetchColumn();
 assertSameValue(3, $maintenanceVehicleForeignKey, 'Maintenance records must reference vehicles within the same institution.');
 $complianceVehicleForeignKey = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='trn_compliance_documents' AND CONSTRAINT_NAME='fk_trn_compliance_vehicle' AND COLUMN_NAME IN ('tenant_id','institution_id','vehicle_id')")->fetchColumn();
