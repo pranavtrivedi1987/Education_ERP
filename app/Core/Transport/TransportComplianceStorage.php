@@ -69,6 +69,8 @@ final class TransportComplianceStorage
         $root=$this->privateRoot();$directory=$root.DIRECTORY_SEPARATOR.str_replace('/',DIRECTORY_SEPARATOR,$relative);
         if(!is_dir($directory)&&!mkdir($directory,0750,true)&&!is_dir($directory))throw new RuntimeException('Private transport storage could not be created.');
         if(is_link($directory))throw new RuntimeException('Private transport storage cannot be a symbolic link.');
+        $realRoot=realpath($root);$realDirectory=realpath($directory);
+        if($realRoot===false||$realDirectory===false||!str_starts_with($realDirectory,rtrim($realRoot,DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR))throw new RuntimeException('Private transport storage resolved outside its protected root.');
         @chmod($directory,0750);return $directory;
     }
 
