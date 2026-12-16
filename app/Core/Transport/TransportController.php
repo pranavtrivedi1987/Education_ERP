@@ -21,18 +21,22 @@ final class TransportController
 
     public function index(Request $request): Response
     {
-        $scope=$this->scope($request,'transport.settings.view');
+        $scope=$this->scope($request,'transport.index');
         if($scope instanceof Response)return $scope;
         [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;
         $settings=$this->one('SELECT * FROM trn_institution_settings WHERE tenant_id=? AND institution_id=?',[$tenant,$institution])
             ?? ['is_enabled'=>1,'emergency_contact_name'=>null,'emergency_contact_phone'=>null,'notes'=>null];
-        $vehicles=$this->rows('SELECT * FROM trn_vehicles WHERE tenant_id=? AND institution_id=? ORDER BY registration_number LIMIT 300',[$tenant,$institution]);
-        $drivers=$this->rows('SELECT * FROM trn_drivers WHERE tenant_id=? AND institution_id=? ORDER BY full_name LIMIT 300',[$tenant,$institution]);
-        $routes=$this->rows('SELECT r.*,COUNT(s.route_stop_id) AS stop_count FROM trn_routes r LEFT JOIN trn_route_stops s ON s.tenant_id=r.tenant_id AND s.institution_id=r.institution_id AND s.route_id=r.route_id AND s.status=\'active\' WHERE r.tenant_id=? AND r.institution_id=? GROUP BY r.route_id ORDER BY r.route_name LIMIT 300',[$tenant,$institution]);
-        $stops=$this->rows('SELECT s.*,r.route_code,r.route_name FROM trn_route_stops s INNER JOIN trn_routes r ON r.tenant_id=s.tenant_id AND r.institution_id=s.institution_id AND r.route_id=s.route_id WHERE s.tenant_id=? AND s.institution_id=? ORDER BY r.route_name,s.stop_sequence LIMIT 1000',[$tenant,$institution]);
+        $canSettings=$this->allows($user,$context,'transport.settings.view')||$this->allows($user,$context,'transport.settings.manage');
+        $canVehicles=$this->allows($user,$context,'transport.vehicles.view')||$this->allows($user,$context,'transport.vehicles.manage');
+        $canDrivers=$this->allows($user,$context,'transport.drivers.view')||$this->allows($user,$context,'transport.drivers.manage');
+        $canRoutes=$this->allows($user,$context,'transport.routes.view')||$this->allows($user,$context,'transport.routes.manage');
+        $vehicles=$canVehicles?$this->rows('SELECT * FROM trn_vehicles WHERE tenant_id=? AND institution_id=? ORDER BY registration_number LIMIT 300',[$tenant,$institution]):[];
+        $drivers=$canDrivers?$this->rows('SELECT * FROM trn_drivers WHERE tenant_id=? AND institution_id=? ORDER BY full_name LIMIT 300',[$tenant,$institution]):[];
+        $routes=$canRoutes?$this->rows('SELECT r.*,COUNT(s.route_stop_id) AS stop_count FROM trn_routes r LEFT JOIN trn_route_stops s ON s.tenant_id=r.tenant_id AND s.institution_id=r.institution_id AND s.route_id=r.route_id AND s.status=\'active\' WHERE r.tenant_id=? AND r.institution_id=? GROUP BY r.route_id ORDER BY r.route_name LIMIT 300',[$tenant,$institution]):[];
+        $stops=$canRoutes?$this->rows('SELECT s.*,r.route_code,r.route_name FROM trn_route_stops s INNER JOIN trn_routes r ON r.tenant_id=s.tenant_id AND r.institution_id=s.institution_id AND r.route_id=s.route_id WHERE s.tenant_id=? AND s.institution_id=? ORDER BY r.route_name,s.stop_sequence LIMIT 1000',[$tenant,$institution]):[];
         $enabled=(int)$settings['is_enabled']===1;
         $html='<h1>Transport management</h1><p>Institution transport settings, fleet, driver records, routes and ordered stops. Student allocations and transport billing are planned separately.</p>';
-        if($this->allows($user,$context,'transport.settings.manage')){
+        if($canSettings && $this->allows($user,$context,'transport.settings.manage')){
             $html.='<section><h2>Transport settings</h2><form method="post" action="/transport/settings">'.$this->hidden($context)
                 .'<label><input type="checkbox" name="is_enabled" value="1"'.($enabled?' checked':'').'> Enable transport module for this institution</label>'
                 .'<div class="grid"><label>Emergency contact name<input name="emergency_contact_name" maxlength="150" value="'.$this->e((string)($settings['emergency_contact_name']??'')).'"></label>'
@@ -40,6 +44,7 @@ final class TransportController
                 .'<label>Notes<input name="notes" maxlength="500" value="'.$this->e((string)($settings['notes']??'')).'"></label><button>Save settings</button></form></section>';
         }
         if(!$enabled){$html.='<p><strong>Transport is disabled for this institution.</strong> Enable it in settings to manage vehicles, drivers and routes.</p>';return $this->page($html,$context);}
+        if($canVehicles){
         if($this->allows($user,$context,'transport.vehicles.manage')){
             $html.='<section><h2>Add vehicle</h2><form method="post" action="/transport/vehicle">'.$this->hidden($context)
                 .'<label>Registration number<input name="registration_number" maxlength="40" required></label>'
@@ -54,6 +59,8 @@ final class TransportController
         foreach($vehicles as $v)$html.='<tr><td>'.$this->e($v['registration_number']).'</td><td>'.$this->e($v['vehicle_type']).'</td><td>'.$this->e(trim(($v['make']??'').' '.($v['model']??''))).'</td><td>'.(int)$v['seating_capacity'].'</td><td>'.$this->e((string)($v['insurance_expiry']??'—')).'</td><td>'.$this->e((string)($v['fitness_expiry']??'—')).'</td><td>'.$this->e($v['status']).$this->statusForm($context,'vehicle',(int)$v['vehicle_id'],$v['status'],$user,$context).'</td></tr>';
         if($vehicles===[])$html.='<tr><td colspan="7">No vehicles recorded.</td></tr>';
         $html.='</table></section>';
+        }
+        if($canDrivers){
         if($this->allows($user,$context,'transport.drivers.manage')){
             $html.='<section><h2>Add driver</h2><form method="post" action="/transport/driver">'.$this->hidden($context)
                 .'<label>Full name<input name="full_name" maxlength="190" required></label><label>Phone<input name="phone" maxlength="40" required></label>'
@@ -67,6 +74,8 @@ final class TransportController
         foreach($drivers as $d)$html.='<tr><td>'.$this->e($d['full_name']).'</td><td>'.$this->e($d['phone']).'</td><td>'.$this->e($d['license_number']).'</td><td>'.$this->e((string)($d['license_class']??'—')).'</td><td>'.$this->e($d['license_expiry']).'</td><td>'.$this->e($d['status']).$this->statusForm($context,'driver',(int)$d['driver_id'],$d['status'],$user,$context).'</td></tr>';
         if($drivers===[])$html.='<tr><td colspan="6">No drivers recorded.</td></tr>';
         $html.='</table></section>';
+        }
+        if($canRoutes){
         if($this->allows($user,$context,'transport.routes.manage')){
             $html.='<section><h2>Create route</h2><form method="post" action="/transport/route">'.$this->hidden($context)
                 .'<label>Route code<input name="route_code" maxlength="40" required></label><label>Route name<input name="route_name" maxlength="150" required></label>'
@@ -86,6 +95,7 @@ final class TransportController
         foreach($stops as $s)$html.='<tr><td>'.$this->e($s['route_code'].' — '.$s['route_name']).'</td><td>'.(int)$s['stop_sequence'].'</td><td>'.$this->e($s['stop_name']).'</td><td>'.$this->e((string)($s['landmark']??'—')).'</td><td>'.$this->e((string)($s['pickup_time']??'—')).'</td><td>'.$this->e((string)($s['dropoff_time']??'—')).'</td><td>'.$this->e($s['status']).'</td></tr>';
         if($stops===[])$html.='<tr><td colspan="7">No stops configured.</td></tr>';
         $html.='</table></section>';
+        }
         return $this->page($html,$context);
     }
 
@@ -202,9 +212,20 @@ final class TransportController
     {
         $user=(new AuthenticationGuard($this->db))->user();if(!$user)return Response::redirect('/login');
         $institution=$this->id($r,'institution_id');if($institution<1)return Response::html('Choose an institution first.',400);
-        try{$context=(new TenantContextResolver($this->db))->forInstitution($user,$institution);if(!(new AuthorizationService($this->db))->allows($user,$permission,$context))return Response::html('You do not have permission or the transport module is not enabled.',403);}
-        catch(AuthorizationException){return Response::html('You are not authorized for this institution.',403);}
-        if(!str_starts_with($permission,'transport.settings.')&&!(int)($this->one('SELECT is_enabled FROM trn_institution_settings WHERE tenant_id=? AND institution_id=?',[$user->tenantId,$institution])['is_enabled']??1))return Response::html('Transport is disabled for this institution.',403);
+        try{
+            $context=(new TenantContextResolver($this->db))->forInstitution($user,$institution);
+            $authorization=new AuthorizationService($this->db);
+            if($permission==='transport.index'){
+                $allowed=false;
+                foreach(['transport.settings.view','transport.settings.manage','transport.vehicles.view','transport.vehicles.manage','transport.drivers.view','transport.drivers.manage','transport.routes.view','transport.routes.manage'] as $candidate){
+                    if($authorization->allows($user,$candidate,$context)){$allowed=true;break;}
+                }
+                if(!$allowed)return Response::html('You do not have permission or the transport module is not enabled.',403);
+            }elseif(!$authorization->allows($user,$permission,$context)){
+                return Response::html('You do not have permission or the transport module is not enabled.',403);
+            }
+        }catch(AuthorizationException){return Response::html('You are not authorized for this institution.',403);}
+        if($permission!=='transport.index'&&!str_starts_with($permission,'transport.settings.')&&!(int)($this->one('SELECT is_enabled FROM trn_institution_settings WHERE tenant_id=? AND institution_id=?',[$user->tenantId,$institution])['is_enabled']??1))return Response::html('Transport is disabled for this institution.',403);
         return [$user,$context];
     }
     private function allows($u,TenantContext $c,string $p):bool{return (new AuthorizationService($this->db))->allows($u,$p,$c);}
