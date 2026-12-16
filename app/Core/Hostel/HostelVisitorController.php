@@ -100,7 +100,7 @@ final class HostelVisitorController
             $v=$this->one('SELECT visitor_id,approval_status FROM hst_visitors WHERE tenant_id=? AND institution_id=? AND visitor_id=? FOR UPDATE',[$u->tenantId,$c->institutionId,$id]);
             if(!$v)throw new InvalidArgumentException('Visitor request not found.');
             HostelVisitorPolicy::validateDecision($v['approval_status'],$decision);
-            $q=$this->db->prepare('UPDATE hst_visitors SET approval_status=?,approved_by_user_id=?,approved_at=UTC_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND visitor_id=?');
+            $q=$this->db->prepare('UPDATE hst_visitors SET approval_status=?,decided_by_user_id=?,decided_at=UTC_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND visitor_id=?');
             $q->execute([$decision,$u->userId,$u->tenantId,$c->institutionId,$id]);
             $this->audit($u->tenantId,$c->institutionId,$u->userId,'hostel.visitor.'.$decision,$id);
             $this->db->commit();return Response::redirect('/hostel/visitors?institution_id='.$c->institutionId);
