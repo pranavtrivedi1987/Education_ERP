@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(99, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(101, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(16, $migrationCount, 'All sixteen numbered migrations must be recorded.');
+assertSameValue(17, $migrationCount, 'All seventeen numbered migrations must be recorded.');
 
 $languageCodes = $pdo->query('SELECT language_code FROM sys_languages ORDER BY language_code')->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['en', 'gu', 'hi'], $languageCodes, 'The initial language catalogue is incomplete.');
@@ -71,6 +71,12 @@ assertSameValue(
     'The student records permission catalogue is incomplete.'
 );
 
+$attendancePermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'attendance.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['attendance.mark', 'attendance.view'], $attendancePermissions, 'The attendance permission catalogue is incomplete.');
+$attendanceTables = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('att_attendance_sessions','att_student_attendance')")->fetchColumn();
+assertSameValue(2, $attendanceTables, 'The attendance session and student attendance tables are incomplete.');
+$attendanceUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='att_student_attendance' AND index_name='uq_attendance_student_session' AND non_unique=0")->fetchColumn();
+assertSameValue(1, $attendanceUnique, 'A student may only have one attendance record per session.');
 $documentPermissionCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('admission.document.view','admission.document.upload','admission.document.verify','admission.document.download')"
 )->fetchColumn();
@@ -183,7 +189,7 @@ try {
 }
 
 printf(
-    "MariaDB verification passed: %d tables, %d migrations, en/gu/hi seeds, finance permissions, central student identity linkage, cross-tenant FK rejection, and main-campus uniqueness.\n",
+    "MariaDB verification passed: %d tables, %d migrations, en/gu/hi seeds, finance and attendance permissions, student attendance schema, central student identity linkage, cross-tenant FK rejection, and main-campus uniqueness.\n",
     $tableCount,
     $migrationCount
 );
