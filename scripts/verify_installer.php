@@ -100,7 +100,7 @@ try {
         }
     };
 
-    $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 117, 'Migrated table count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 118, 'Migrated table count');
     $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 28, 'Migration registry count');
     $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('att_attendance_sessions','att_student_attendance')", 2, 'Attendance tables');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('attendance.view','attendance.mark')", 2, 'Attendance permissions');
