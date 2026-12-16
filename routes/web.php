@@ -192,7 +192,19 @@ return static function (Router $router): void {
     $router->get('/library', static fn (Request $request): Response => $library()->index($request));
     $router->post('/library/book', static fn (Request $request): Response => $library()->createBook($request));
     $router->post('/library/issue', static fn (Request $request): Response => $library()->issue($request));
-    $router->post('/library/return', static fn (Request $request): Response => $library()->returnCopy($request));
+    $router->post('/library/return', static fn (Request $request): Response => $library()->returnCopy($request));\n
+    $inventory = static fn (): InventoryController => new InventoryController(Connection::connect());
+    $router->get('/inventory', static fn (Request $request): Response => $inventory()->index($request));
+    $router->post('/inventory/supplier', static fn (Request $request): Response => $inventory()->createSupplier($request));
+    $router->post('/inventory/category', static fn (Request $request): Response => $inventory()->createCategory($request));
+    $router->post('/inventory/item', static fn (Request $request): Response => $inventory()->createItem($request));
+    $router->post('/inventory/location', static fn (Request $request): Response => $inventory()->createLocation($request));
+    $router->post('/inventory/purchase-order', static fn (Request $request): Response => $inventory()->createPurchaseOrder($request));
+    $router->post('/inventory/purchase-order/approve', static fn (Request $request): Response => $inventory()->approvePurchaseOrder($request));
+    $router->post('/inventory/receive', static fn (Request $request): Response => $inventory()->receive($request));
+    $router->post('/inventory/movement', static fn (Request $request): Response => $inventory()->movement($request));
+    $router->post('/inventory/return', static fn (Request $request): Response => $inventory()->returnStock($request));
+
 
     $transport = static fn (): TransportController => new TransportController(Connection::connect());
     $studentTransportAllocations = static fn (): StudentTransportAllocationController => new StudentTransportAllocationController(Connection::connect());
