@@ -22,6 +22,7 @@ use EducationERP\Core\Finance\StudentFinanceController;
 use EducationERP\Core\Library\LibraryController;
 use EducationERP\Core\Transport\TransportController;
 use EducationERP\Core\Transport\StudentTransportAllocationController;
+use EducationERP\Core\Transport\TransportFinanceController;
 use EducationERP\Core\Staff\StaffController;
 use EducationERP\Core\Staff\StaffSelfServiceController;
 use EducationERP\Core\Staff\StaffHolidayController;
@@ -193,6 +194,7 @@ return static function (Router $router): void {
 
     $transport = static fn (): TransportController => new TransportController(Connection::connect());
     $studentTransportAllocations = static fn (): StudentTransportAllocationController => new StudentTransportAllocationController(Connection::connect());
+    $transportFinance = static fn (): TransportFinanceController => new TransportFinanceController(Connection::connect());
     $router->get('/transport', static fn (Request $request): Response => $transport()->index($request));
     $router->post('/transport/settings', static fn (Request $request): Response => $transport()->saveSettings($request));
     $router->post('/transport/vehicle', static fn (Request $request): Response => $transport()->createVehicle($request));
@@ -203,6 +205,10 @@ return static function (Router $router): void {
     $router->get('/transport/allocations', static fn (Request $request): Response => $studentTransportAllocations()->index($request));
     $router->post('/transport/allocations/create', static fn (Request $request): Response => $studentTransportAllocations()->create($request));
     $router->post('/transport/allocations/status', static fn (Request $request): Response => $studentTransportAllocations()->updateStatus($request));
+    $router->get('/transport/fees', static fn (Request $request): Response => $transportFinance()->index($request));
+    $router->post('/transport/fees/plans/create', static fn (Request $request): Response => $transportFinance()->createPlan($request));
+    $router->post('/transport/fees/demands/create', static fn (Request $request): Response => $transportFinance()->createDemand($request));
+    $router->post('/transport/fees/payments', static fn (Request $request): Response => $transportFinance()->recordPayment($request));
 
     $installer = new InstallerController();
     $router->get('/install', static fn (Request $request): Response => $installer->show());
