@@ -88,7 +88,7 @@ final class StaffPayrollController
             $q=$this->db->prepare("INSERT INTO hr_payroll_runs (tenant_id,institution_id,period_start,period_end,run_number,status,currency_code,created_by_user_id) VALUES (?,?,?,?,?,'draft',?,?)");
             $q->execute([$tenant,$institution,$start,$end,$number,$currencies[0],$user->userId]);$runId=(int)$this->db->lastInsertId();
             $insert=$this->db->prepare('INSERT INTO hr_payroll_items (tenant_id,institution_id,payroll_run_id,staff_id,salary_assignment_id,employee_number,staff_name,designation,calendar_days,paid_days,basic_amount,allowance_amount,deduction_amount,gross_amount,net_amount) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
-            $grossTotal=0;$deductionTotal=0;$netTotal=0;
+            $grossTotal=0;$deductionTotal=0;$netTotal=0;$itemCount=0;
             foreach($eligible as $s){
                 $eligibleFrom=max($start,$s['hire_date'],$s['effective_from']);$eligibleTo=min($end,$s['exit_date']??$end,$s['effective_to']??$end);
                 $paidDays=(int)(new \DateTimeImmutable($eligibleFrom))->diff(new \DateTimeImmutable($eligibleTo))->days+1;
@@ -98,12 +98,12 @@ final class StaffPayrollController
                 $gross=$basic+$allowance;$net=$gross-$deduction;
                 $name=trim($s['first_name'].' '.($s['middle_name']??'').' '.($s['last_name']??''));
                 $insert->execute([$tenant,$institution,$runId,(int)$s['staff_id'],(int)$s['salary_assignment_id'],$s['employee_number'],$name,$s['designation'],$calendarDays,$paidDays,number_format($basic/100,2,'.',''),number_format($allowance/100,2,'.',''),number_format($deduction/100,2,'.',''),number_format($gross/100,2,'.',''),number_format($net/100,2,'.','')]);
-                $grossTotal+=$gross;$deductionTotal+=$deduction;$netTotal+=$net;
+                $grossTotal+=$gross;$deductionTotal+=$deduction;$netTotal+=$net;$itemCount++;
             }
             if($insert->rowCount()===0)throw new \InvalidArgumentException('No eligible paid days were found for this payroll month.');
             $update=$this->db->prepare('UPDATE hr_payroll_runs SET staff_count=?,gross_total=?,deduction_total=?,net_total=? WHERE tenant_id=? AND institution_id=? AND payroll_run_id=?');
-            $update->execute([$insert->rowCount(),number_format($grossTotal/100,2,'.',''),number_format($deductionTotal/100,2,'.',''),number_format($netTotal/100,2,'.',''),$tenant,$institution,$runId]);
-            $this->audit($request,$tenant,$institution,$user->userId,'staff.payroll_run.created',$runId,['period_start'=>$start,'period_end'=>$end,'staff_count'=>$insert->rowCount(),'net_total'=>number_format($netTotal/100,2,'.','')]);
+            $update->execute([$itemCount,number_format($grossTotal/100,2,'.',''),number_format($deductionTotal/100,2,'.',''),number_format($netTotal/100,2,'.',''),$tenant,$institution,$runId]);
+            $this->audit($request,$tenant,$institution,$user->userId,'staff.payroll_run.created',$runId,['period_start'=>$start,'period_end'=>$end,'staff_count'=>$itemCount,'net_total'=>number_format($netTotal/100,2,'.','')]);
             $this->db->commit();return Response::redirect('/staff/payroll/run?institution_id='.$institution.'&payroll_run_id='.$runId);
         }catch(\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
         catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Payroll run creation failed: '.$e->getMessage());return Response::html('Unable to prepare payroll run.',500);}
