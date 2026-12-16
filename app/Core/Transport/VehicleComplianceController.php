@@ -111,8 +111,8 @@ final class VehicleComplianceController
             if($status!=='completed'&&$completed!==null)throw new \InvalidArgumentException('A completion date is allowed only when completing the work.');
             $this->db->beginTransaction();$q=$this->db->prepare("UPDATE trn_vehicle_maintenance SET status=?,completed_date=?,updated_by_user_id=? WHERE tenant_id=? AND institution_id=? AND maintenance_id=?");
             $q->execute([$status,$completed,$user->userId,$t,$i,$id]);$this->audit($request,$t,$i,$user->userId,'transport.maintenance.status_updated','trn_vehicle_maintenance',$id,['status'=>$status]);$this->db->commit();return Response::redirect('/transport/maintenance?institution_id='.$i);
-        }catch(\InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
-        catch(Throwable $e){error_log('Transport maintenance status update failed: '.$e->getMessage());return Response::html('Unable to update maintenance record.',409);}
+        }catch(\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Transport maintenance status update failed: '.$e->getMessage());return Response::html('Unable to update maintenance record.',409);}
     }
 
     public function createComplianceDocument(Request $request): Response
