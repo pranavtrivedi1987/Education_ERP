@@ -27,7 +27,7 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `009_admission_application_permissions.sql` | 0 | Application creation, editing, assessment, and approval permissions for existing administrator roles | CI-verified; not production-deployed |
 | `010_admission_document_permissions.sql` | 0 | Private admission document view, upload, verification, and download permissions | CI-verified; not production-deployed |
 | `011_admission_finance_and_enrollment.sql` | 0 | Link prospective students to central student identity; add admission fee, payment, and enrollment permissions | CI-verified; not production-deployed |
-| **Total** | **95** | Initial foundation and first-release admission/fees data model; four workflow/permission migrations follow | **CI-verified; not production-deployed** |
+| **Total** | **105** | Initial foundation plus admissions, student records, attendance, examinations, and timetable workflows | **CI-verified; not production-deployed** |
 
 ## Import procedure
 

@@ -30,6 +30,7 @@ EXPECTED_TABLES = {
     "015_student_records_permissions.sql": 0,
     "016_student_attendance.sql": 2,
     "017_examinations_and_results.sql": 3,
+    "018_timetable_management.sql": 1,
 }
 
 

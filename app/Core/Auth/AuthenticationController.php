@@ -107,6 +107,7 @@ final class AuthenticationController
                 . '<a href="/admissions/applications?institution_id=' . $institutionId . '">Admission applications</a> · '
                 . '<a href="/students?institution_id=' . $institutionId . '">Students</a> · '
                 . '<a href="/attendance?institution_id=' . $institutionId . '">Attendance</a> · '
+                . '<a href="/timetable?institution_id=' . $institutionId . '">Timetable</a> · '
                 . '<a href="/exams?institution_id=' . $institutionId . '">Examinations / results</a></li>';
         }
         if ($items === '') {

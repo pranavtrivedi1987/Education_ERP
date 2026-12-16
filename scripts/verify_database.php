@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(104, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(105, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(18, $migrationCount, 'All eighteen numbered migrations must be recorded.');
+assertSameValue(19, $migrationCount, 'All nineteen numbered migrations must be recorded.');
 
 $languageCodes = $pdo->query('SELECT language_code FROM sys_languages ORDER BY language_code')->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['en', 'gu', 'hi'], $languageCodes, 'The initial language catalogue is incomplete.');
@@ -118,6 +118,11 @@ $concessionTables = (int) $pdo->query(
 )->fetchColumn();
 assertSameValue(2, $concessionTables, 'The concession request and history tables are incomplete.');
 
+
+$timetablePermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'timetable.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['timetable.manage', 'timetable.view'], $timetablePermissions, 'The timetable permission catalogue is incomplete.');
+$timetableTable = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='acad_timetable_entries'")->fetchColumn();
+assertSameValue(1, $timetableTable, 'The timetable entry table is missing.');
 
 $pdo->beginTransaction();
 
