@@ -16,6 +16,7 @@ use EducationERP\Core\Admissions\AdmissionFinanceReportController;
 use EducationERP\Core\Students\StudentController;
 use EducationERP\Core\Attendance\AttendanceController;
 use EducationERP\Core\Examinations\ExaminationController;
+use EducationERP\Core\Timetable\TimetableController;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
@@ -112,6 +113,11 @@ return static function (Router $router): void {
     $attendance = static fn (): AttendanceController => new AttendanceController(Connection::connect());
     $router->get('/attendance', static fn (Request $request): Response => $attendance()->index($request));
     $router->post('/attendance/mark', static fn (Request $request): Response => $attendance()->mark($request));
+
+    $timetable = static fn (): TimetableController => new TimetableController(Connection::connect());
+    $router->get('/timetable', static fn (Request $request): Response => $timetable()->index($request));
+    $router->post('/timetable/create', static fn (Request $request): Response => $timetable()->create($request));
+    $router->post('/timetable/cancel', static fn (Request $request): Response => $timetable()->cancel($request));
 
     $exams = static fn (): ExaminationController => new ExaminationController(Connection::connect());
     $router->get('/exams', static fn (Request $request): Response => $exams()->index($request));
