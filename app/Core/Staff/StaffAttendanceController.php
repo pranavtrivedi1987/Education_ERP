@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Staff;
+namespace EducationERP\Core\Staff;
 
-use EducationERP\\Core\\Auth\\AuthenticationGuard;
-use EducationERP\\Core\\Auth\\AuthorizationException;
-use EducationERP\\Core\\Auth\\AuthorizationService;
-use EducationERP\\Core\\Http\\Request;
-use EducationERP\\Core\\Http\\Response;
-use EducationERP\\Core\\MultiTenancy\\TenantContext;
-use EducationERP\\Core\\MultiTenancy\\TenantContextResolver;
-use EducationERP\\Core\\Security\\CsrfTokenManager;
+use EducationERP\Core\Auth\AuthenticationGuard;
+use EducationERP\Core\Auth\AuthorizationException;
+use EducationERP\Core\Auth\AuthorizationService;
+use EducationERP\Core\Http\Request;
+use EducationERP\Core\Http\Response;
+use EducationERP\Core\MultiTenancy\TenantContext;
+use EducationERP\Core\MultiTenancy\TenantContextResolver;
+use EducationERP\Core\Security\CsrfTokenManager;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -113,6 +113,6 @@ final class StaffAttendanceController
     private function input(Request $r,string $k):string{$v=$r->input($k,'');return is_scalar($v)?trim((string)$v):'';}
     private function id(Request $r,string $k):int{$v=$r->input($k,0);return is_scalar($v)&&ctype_digit((string)$v)?(int)$v:0;}
     private function validDate(string $v):bool{$d=\DateTimeImmutable::createFromFormat('!Y-m-d',$v);return $d&&$d->format('Y-m-d')===$v;}
-    private function time(Request $r,string $k):?string{$v=$this->input($r,$k);if($v==='')return null;return preg_match('/^(?:[01]\\d|2[0-3]):[0-5]\\d$/',$v)?$v.':00':throw new RuntimeException('Enter a valid check-in/check-out time.');}
+    private function time(Request $r,string $k):?string{$v=$this->input($r,$k);if($v==='')return null;return preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/',$v)?$v.':00':throw new RuntimeException('Enter a valid check-in/check-out time.');}
     private function e(string $v):string{return htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
 }
