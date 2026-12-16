@@ -18,8 +18,8 @@ CREATE TABLE hst_visitors (
     expected_until DATETIME NULL,
     approval_status ENUM('pending','approved','rejected','cancelled') NOT NULL DEFAULT 'pending',
     visit_status ENUM('not_arrived','checked_in','checked_out') NOT NULL DEFAULT 'not_arrived',
-    approved_by_user_id BIGINT UNSIGNED NULL,
-    approved_at DATETIME(6) NULL,
+    decided_by_user_id BIGINT UNSIGNED NULL,
+    decided_at DATETIME(6) NULL,
     checked_in_by_user_id BIGINT UNSIGNED NULL,
     checked_in_at DATETIME(6) NULL,
     checked_out_by_user_id BIGINT UNSIGNED NULL,
@@ -36,7 +36,7 @@ CREATE TABLE hst_visitors (
     CONSTRAINT ck_hst_visitor_expected_dates CHECK (expected_until IS NULL OR expected_until >= expected_at),
     CONSTRAINT fk_hst_visitor_allocation FOREIGN KEY (tenant_id,institution_id,allocation_id) REFERENCES hst_allocations (tenant_id,institution_id,allocation_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT fk_hst_visitor_creator FOREIGN KEY (tenant_id,created_by_user_id) REFERENCES auth_users (tenant_id,user_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT fk_hst_visitor_approver FOREIGN KEY (tenant_id,approved_by_user_id) REFERENCES auth_users (tenant_id,user_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT fk_hst_visitor_decider FOREIGN KEY (tenant_id,approved_by_user_id) REFERENCES auth_users (tenant_id,user_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT fk_hst_visitor_checkin_user FOREIGN KEY (tenant_id,checked_in_by_user_id) REFERENCES auth_users (tenant_id,user_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT fk_hst_visitor_checkout_user FOREIGN KEY (tenant_id,checked_out_by_user_id) REFERENCES auth_users (tenant_id,user_id) ON UPDATE RESTRICT ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Hostel visitor requests, warden decisions and gate visit log';
