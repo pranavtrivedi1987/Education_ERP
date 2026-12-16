@@ -8,7 +8,7 @@ use InvalidArgumentException;
 
 final class InventoryPolicy
 {
-    private const MOVEMENT_TYPES = ['adjustment_in','adjustment_out','issue','return'];
+    private const MOVEMENT_TYPES = ['opening','adjustment_in','adjustment_out','issue','return'];
 
     public static function validateQuantity(string $value): string
     {
