@@ -312,6 +312,8 @@ final class InventoryController
                 INNER JOIN inv_items i ON i.tenant_id=l.tenant_id AND i.institution_id=l.institution_id AND i.item_id=l.item_id
                 WHERE l.tenant_id=? AND l.institution_id=? AND l.purchase_order_line_id=? FOR UPDATE",[$tenant,$institution,$lineId]);
             if(!$line||!in_array($line['order_status'],['approved','ordered','partially_received'],true))throw new InvalidArgumentException('Select an approved purchase order line with outstanding quantity.');
+            $receiptItem=$this->one("SELECT item_id FROM inv_items WHERE tenant_id=? AND institution_id=? AND item_id=? AND status='active' FOR UPDATE",[$tenant,$institution,(int)$line['item_id']]);
+            if(!$receiptItem)throw new InvalidArgumentException('The purchased item is no longer active.');
             $location=$this->one("SELECT location_id FROM inv_locations WHERE tenant_id=? AND institution_id=? AND location_id=? AND status='active' FOR UPDATE",[$tenant,$institution,$locationId]);
             if(!$location)throw new InvalidArgumentException('Select an active stock location from this institution.');
             $outstanding=number_format((float)$line['quantity']-(float)$line['received_quantity'],3,'.','');
