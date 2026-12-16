@@ -46,9 +46,9 @@ CREATE TABLE hr_staff_members (
 
 INSERT INTO auth_permissions (permission_key, module_key, description, is_active)
 VALUES
-    ('staff.records.view', 'staff', 'View institution staff directory and employment records', 1),
-    ('staff.records.create', 'staff', 'Create institution staff records', 1),
-    ('staff.records.edit', 'staff', 'Edit institution staff details and employment status', 1)
+    ('staff.records.view', 'hr', 'View institution staff directory and employment records', 1),
+    ('staff.records.create', 'hr', 'Create institution staff records', 1),
+    ('staff.records.edit', 'hr', 'Edit institution staff details and employment status', 1)
 ON DUPLICATE KEY UPDATE
     module_key = VALUES(module_key),
     description = VALUES(description),
