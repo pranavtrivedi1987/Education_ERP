@@ -17,6 +17,7 @@ use EducationERP\Core\Students\StudentController;
 use EducationERP\Core\Attendance\AttendanceController;
 use EducationERP\Core\Examinations\ExaminationController;
 use EducationERP\Core\Timetable\TimetableController;
+use EducationERP\Core\Portal\PortalController;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
@@ -118,6 +119,12 @@ return static function (Router $router): void {
     $router->get('/timetable', static fn (Request $request): Response => $timetable()->index($request));
     $router->post('/timetable/create', static fn (Request $request): Response => $timetable()->create($request));
     $router->post('/timetable/cancel', static fn (Request $request): Response => $timetable()->cancel($request));
+
+    $portal = static fn (): PortalController => new PortalController(Connection::connect());
+    $router->get('/portal', static fn (Request $request): Response => $portal()->home($request));
+    $router->get('/admin/portal-links', static fn (Request $request): Response => $portal()->links($request));
+    $router->post('/admin/portal-links/create', static fn (Request $request): Response => $portal()->createLink($request));
+    $router->post('/admin/portal-links/revoke', static fn (Request $request): Response => $portal()->revokeLink($request));
 
     $exams = static fn (): ExaminationController => new ExaminationController(Connection::connect());
     $router->get('/exams', static fn (Request $request): Response => $exams()->index($request));
