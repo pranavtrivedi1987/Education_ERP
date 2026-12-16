@@ -42,7 +42,8 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `024_staff_holiday_calendar.sql` | 1 | Institution-scoped public, institutional, and optional holiday calendar with HR permissions | CI-verified; not production-deployed |
 | `025_staff_leave_entitlements.sql` | 1 | Annual institution-scoped paid-leave entitlements for staff, with balance-management permissions | CI-verified; not production-deployed |
 | `026_staff_payroll.sql` | 3 | Effective-dated staff salary assignments, monthly payroll runs, immutable payroll item snapshots, and payroll permissions | CI-verified; not production-deployed |
-| **Total** | **116** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, and payroll | **CI-verified; not production-deployed** |
+| `027_staff_payroll_payments.sql` | 1 | Append-only manual payment ledger for finalized staff payroll, unique institution payment references, and payment-recording permission | CI-verified; not production-deployed |
+| **Total** | **117** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, and payroll payment records | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -215,3 +216,14 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Confirm balance view/manage permissions and administrator grants.
 - Test entitlement create/update, approved leave balance calculation, holiday exclusion, insufficient-balance rejection, unpaid leave behavior, and cross-institution isolation.
 - Entitlements are manually assigned. No automatic accrual, carry-forward, encashment, payroll integration, or retroactive adjustment ledger is included.
+
+
+### 027 — Staff payroll payment register
+
+- Verify payments can only be recorded against payroll items from finalized runs.
+- Verify each payment reference is unique within its tenant and institution.
+- Verify payment amounts are positive and cumulative payments cannot exceed the item's net payable amount.
+- Confirm the payment ledger is append-only in the application; no edit, delete, or reversal UI is provided.
+- Confirm `staff.payroll.pay` is granted to system tenant/institution administrators and remains subject to the HR module entitlement.
+- Test CSRF rejection, cross-institution isolation, duplicate references, concurrent payment attempts, partial payments, and overpayment rejection.
+- Payment records document externally completed payments only. No bank, UPI, cheque, or cash transfer is initiated by this application.
