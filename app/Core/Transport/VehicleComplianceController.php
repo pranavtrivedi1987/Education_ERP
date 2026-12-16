@@ -109,8 +109,8 @@ final class VehicleComplianceController
             $completed=$this->date($request,'completed_date');
             if($status==='completed'&&($completed===null||$completed<$row['scheduled_date']))throw new \InvalidArgumentException('Enter a valid completion date on or after the scheduled date.');
             if($status!=='completed'&&$completed!==null)throw new \InvalidArgumentException('A completion date is allowed only when completing the work.');
-            $q=$this->db->prepare("UPDATE trn_vehicle_maintenance SET status=?,completed_date=?,updated_by_user_id=? WHERE tenant_id=? AND institution_id=? AND maintenance_id=?");
-            $q->execute([$status,$completed,$user->userId,$t,$i,$id]);$this->audit($request,$t,$i,$user->userId,'transport.maintenance.status_updated','trn_vehicle_maintenance',$id,['status'=>$status]);return Response::redirect('/transport/maintenance?institution_id='.$i);
+            $this->db->beginTransaction();$q=$this->db->prepare("UPDATE trn_vehicle_maintenance SET status=?,completed_date=?,updated_by_user_id=? WHERE tenant_id=? AND institution_id=? AND maintenance_id=?");
+            $q->execute([$status,$completed,$user->userId,$t,$i,$id]);$this->audit($request,$t,$i,$user->userId,'transport.maintenance.status_updated','trn_vehicle_maintenance',$id,['status'=>$status]);$this->db->commit();return Response::redirect('/transport/maintenance?institution_id='.$i);
         }catch(\InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
         catch(Throwable $e){error_log('Transport maintenance status update failed: '.$e->getMessage());return Response::html('Unable to update maintenance record.',409);}
     }
@@ -148,9 +148,10 @@ final class VehicleComplianceController
         if(!$this->csrf($request))return Response::html('Invalid session token.',419);
         $scope=$this->scope($request,'transport.compliance.manage');if($scope instanceof Response)return $scope;
         [$user,$context]=$scope;$t=$user->tenantId;$i=(int)$context->institutionId;$id=$this->id($request,'document_id');
-        $q=$this->db->prepare("UPDATE trn_compliance_documents SET status='revoked',updated_by_user_id=? WHERE tenant_id=? AND institution_id=? AND document_id=? AND status='active'");
-        $q->execute([$user->userId,$t,$i,$id]);if($q->rowCount()!==1)return Response::html('Active compliance record not found.',404);
-        $this->audit($request,$t,$i,$user->userId,'transport.compliance.document_revoked','trn_compliance_documents',$id,['status'=>'revoked']);
+        $this->db->beginTransaction();try{$q=$this->db->prepare("UPDATE trn_compliance_documents SET status='revoked',updated_by_user_id=? WHERE tenant_id=? AND institution_id=? AND document_id=? AND status='active'");
+        $q->execute([$user->userId,$t,$i,$id]);if($q->rowCount()!==1){$this->db->rollBack();return Response::html('Active compliance record not found.',404);}
+        $this->audit($request,$t,$i,$user->userId,'transport.compliance.document_revoked','trn_compliance_documents',$id,['status'=>'revoked']);$this->db->commit();
+        }catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Transport compliance revocation failed: '.$e->getMessage());return Response::html('Unable to revoke compliance record.',409);}
         return Response::redirect('/transport/maintenance?institution_id='.$i);
     }
 
