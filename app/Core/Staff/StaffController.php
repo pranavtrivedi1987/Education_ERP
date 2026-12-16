@@ -32,9 +32,17 @@ final class StaffController
         $rows=$this->rows("SELECT s.staff_id,s.employee_number,s.first_name,s.middle_name,s.last_name,s.work_email,s.phone,s.designation,s.employment_type,s.hire_date,s.exit_date,s.status,d.department_name FROM hr_staff_members s LEFT JOIN acad_departments d ON d.tenant_id=s.tenant_id AND d.institution_id=s.institution_id AND d.department_id=s.department_id WHERE $where ORDER BY s.last_name,s.first_name,s.employee_number LIMIT 300",$params);
         $body='<h1>Staff directory</h1><p>Manage institution employees, departments, designations, and employment status.</p><form method="get" action="/staff"><input type="hidden" name="institution_id" value="'.$institution.'"><label>Search staff<input name="q" maxlength="100" value="'.$this->e($search).'" placeholder="Employee number, name, email, designation"></label><label>Status<select name="status"><option value="">All statuses</option>';
         foreach($allowed as $v)$body.='<option value="'.$v.'"'.($status===$v?' selected':'').'>'.ucwords(str_replace('_',' ',$v)).'</option>';
-        $body.='</select></label><button>Search</button></form><p>'.count($rows).' staff record(s), maximum 300 shown.</p><table><tr><th>Employee no.</th><th>Name</th><th>Department</th><th>Designation</th><th>Type</th><th>Hire date</th><th>Status</th></tr>';
-        foreach($rows as $s)$body.='<tr><td>'.$this->e($s['employee_number']).'</td><td>'.$this->e(trim($s['first_name'].' '.($s['middle_name']??'').' '.($s['last_name']??''))).'</td><td>'.$this->e((string)($s['department_name']??'—')).'</td><td>'.$this->e($s['designation']).'</td><td>'.$this->e(str_replace('_',' ',$s['employment_type'])).'</td><td>'.$this->e($s['hire_date']).'</td><td>'.$this->e(str_replace('_',' ',$s['status'])).'</td></tr>';
-        if($rows===[])$body.='<tr><td colspan="7">No staff records found.</td></tr>';
+        $body.='</select></label><button>Search</button></form><p>'.count($rows).' staff record(s), maximum 300 shown.</p><table><tr><th>Employee no.</th><th>Name</th><th>Department</th><th>Designation</th><th>Type</th><th>Hire date</th><th>Status</th><th>Update employment</th></tr>';
+        foreach($rows as $s){
+            $body.='<tr><td>'.$this->e($s['employee_number']).'</td><td>'.$this->e(trim($s['first_name'].' '.($s['middle_name']??'').' '.($s['last_name']??''))).'</td><td>'.$this->e((string)($s['department_name']??'—')).'</td><td>'.$this->e($s['designation']).'</td><td>'.$this->e(str_replace('_',' ',$s['employment_type'])).'</td><td>'.$this->e($s['hire_date']).'</td><td>'.$this->e(str_replace('_',' ',$s['status'])).'</td><td>';
+            if($this->allows($user,$context,'staff.records.edit')){
+                $body.='<form method="post" action="/staff/status">'.$this->hidden($context).'<input type="hidden" name="staff_id" value="'.(int)$s['staff_id'].'"><select name="status">';
+                foreach(['active','on_leave','suspended','resigned','terminated','retired'] as $v)$body.='<option value="'.$v.'"'.($s['status']===$v?' selected':'').'>'.ucwords(str_replace('_',' ',$v)).'</option>';
+                $body.='</select><input type="date" name="exit_date" value="'.$this->e((string)($s['exit_date']??'')).'"><button>Update</button></form>';
+            }else{$body.='—';}
+            $body.='</td></tr>';
+        }
+        if($rows===[])$body.='<tr><td colspan="8">No staff records found.</td></tr>';
         $body.='</table>';
         if($this->allows($user,$context,'staff.records.create')){
             $departments=$this->rows("SELECT department_id,department_name FROM acad_departments WHERE tenant_id=? AND institution_id=? AND status='active' ORDER BY department_name",[$tenant,$institution]);
