@@ -118,6 +118,14 @@ assertSameValue(1, $payrollPaymentTable, 'The staff payroll payment ledger is mi
 $payrollPaymentUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='hr_payroll_payments' AND index_name='uq_hr_payroll_payment_reference' AND non_unique=0")->fetchColumn();
 assertSameValue(1, $payrollPaymentUnique, 'Payroll payment references must be unique per institution.');
 
+$attendancePayrollPolicy = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='hr_institution_payroll_attendance_policies'")->fetchColumn();
+assertSameValue(1, $attendancePayrollPolicy, 'The institution attendance payroll policy table is missing.');
+$attendancePayrollColumns = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='hr_payroll_items' AND column_name IN ('base_deduction_amount','attendance_absent_days','attendance_half_days','attendance_late_days','attendance_excused_days','attendance_absent_factor','attendance_half_day_factor','attendance_late_factor','attendance_excused_factor','attendance_deduction_amount')")->fetchColumn();
+assertSameValue(10, $attendancePayrollColumns, 'Payroll attendance deduction snapshot columns are incomplete.');
+$attendancePayrollPermission = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key='staff.payroll.attendance_policy.manage'")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['staff.payroll.attendance_policy.manage'], $attendancePayrollPermission, 'Attendance payroll policy permission is missing.');
+
+
 $examPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'exams.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['exams.manage', 'exams.marks', 'exams.view'], $examPermissions, 'The examination permission catalogue is incomplete.');
 $examTables = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('exam_assessments','exam_assessment_subjects','exam_student_results')")->fetchColumn();
