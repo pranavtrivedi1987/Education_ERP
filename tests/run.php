@@ -19,10 +19,10 @@ $test('attendance payroll deductions use weighted day factors and exact integer 
     $result = EducationERP\Core\Staff\StaffAttendancePayrollCalculator::calculate(310000,310000,31,
         ['absent'=>1,'half_day'=>2,'late'=>1,'excused'=>1],
         ['absent'=>1.0,'half_day'=>0.5,'late'=>0.25,'excused'=>0.0],10000);
-    $assert($result['weighted_days'] === 2.5, 'Weighted attendance days are incorrect.');
-    $assert($result['attendance_deduction_cents'] === 25000, 'Attendance deduction must use integer cents.');
-    $assert($result['total_deduction_cents'] === 35000, 'Base and attendance deductions must be combined.');
-    $assert($result['net_cents'] === 275000, 'Net pay must reflect combined deductions.');
+    $assert($result['weighted_days'] === 2.25, 'Weighted attendance days are incorrect.');
+    $assert($result['attendance_deduction_cents'] === 22500, 'Attendance deduction must use integer cents.');
+    $assert($result['total_deduction_cents'] === 32500, 'Base and attendance deductions must be combined.');
+    $assert($result['net_cents'] === 277500, 'Net pay must reflect combined deductions.');
 });
 $test('attendance deductions are capped to prevent negative net pay', static function () use ($assert): void {
     $result = EducationERP\Core\Staff\StaffAttendancePayrollCalculator::calculate(10000,10000,30,['absent'=>30],['absent'=>1.0],9000);
