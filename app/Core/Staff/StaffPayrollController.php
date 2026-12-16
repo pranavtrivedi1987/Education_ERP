@@ -124,7 +124,7 @@ final class StaffPayrollController
                 $paidDays=(int)(new \DateTimeImmutable($eligibleFrom))->diff(new \DateTimeImmutable($eligibleTo))->days+1;
                 if($paidDays<1)continue;
                 $factor=$paidDays/$calendarDays;
-                $basic=$this->cents($s['monthly_basic'],$factor);$allowance=$this->cents($s['monthly_allowances'],$factor);$baseDeduction=$this->cents($s['monthly_deductions'],$factor);$gross=$basic+$allowance;
+                $basic=$this->cents($s['monthly_basic'],$factor);$allowance=$this->cents($s['monthly_allowances'],$factor);$baseDeduction=$this->cents($s['monthly_deductions'],$factor);$gross=$basic+$allowance;$baseDeduction=min($baseDeduction,$gross);
                 $attendanceCounts=['absent'=>0,'half_day'=>0,'late'=>0,'excused'=>0];
                 foreach(($attendanceByStaff[(int)$s['staff_id']]??[]) as $attendanceDate=>$attendanceStatus){if($attendanceDate<$eligibleFrom||$attendanceDate>$eligibleTo)continue;if(array_key_exists($attendanceStatus,$attendanceCounts))$attendanceCounts[$attendanceStatus]++;}
                 $dailyGross=$this->cents($s['monthly_basic'],1.0)+$this->cents($s['monthly_allowances'],1.0);$calc=StaffAttendancePayrollCalculator::calculate($gross,$dailyGross,$calendarDays,$attendanceCounts,$factors,$baseDeduction);
@@ -151,7 +151,7 @@ final class StaffPayrollController
         $items=$this->rows('SELECT * FROM hr_payroll_items WHERE tenant_id=? AND institution_id=? AND payroll_run_id=? ORDER BY employee_number',[$tenant,$institution,$id]);
         $html='<h1>Payroll '.$this->e($run['period_start']).'</h1><p>Run '.$this->e($run['run_number']).' · '.$this->e($run['status']).' · '.$this->e($run['currency_code']).'</p><p>Gross '.$this->money($run['gross_total']).' · Deductions '.$this->money($run['deduction_total']).' · Net '.$this->money($run['net_total']).'</p><p>Only finalized attendance is included. Counts, policy factors, and deductions are snapshotted and later changes never alter this run.</p><table><tr><th>Employee</th><th>Paid days</th><th>Absent</th><th>Half days</th><th>Attendance deduction</th><th>Total deductions</th><th>Net</th><th>Payslip</th><th>Payment record</th></tr>';
         foreach($items as $item)$html.='<tr><td>'.$this->e($item['employee_number'].' — '.$item['staff_name']).'</td><td>'.$this->e($item['paid_days']).'/'.(int)$item['calendar_days'].'</td><td>'.$this->e($item['attendance_absent_days']).'</td><td>'.$this->e($item['attendance_half_days']).'</td><td>'.$this->money($item['attendance_deduction_amount']).'</td><td>'.$this->money($item['deduction_amount']).'</td><td>'.$this->money($item['net_amount']).'</td><td><a href="/staff/payroll/payslip?institution_id='.$institution.'&payroll_item_id='.(int)$item['payroll_item_id'].'">View</a></td><td><a href="/staff/payroll/payments?institution_id='.$institution.'&payroll_item_id='.(int)$item['payroll_item_id'].'">Payments</a></td></tr>';
-        if($items===[])$html.='<tr><td colspan="8">No payroll items.</td></tr>';
+        if($items===[])$html.='<tr><td colspan="9">No payroll items.</td></tr>';
         $html.='</table>';
         if($run['status']==='draft'&&$this->allows($user,$context,'staff.payroll.finalize'))$html.='<form method="post" action="/staff/payroll/finalize">'.$this->hidden($context).'<input type="hidden" name="payroll_run_id" value="'.$id.'"><button>Finalize payroll and lock payslips</button></form>';
         return $this->page($html,$context);
