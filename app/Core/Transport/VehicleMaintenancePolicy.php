@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Transport;
+namespace EducationERP\Core\Transport;
 
 use InvalidArgumentException;
 
@@ -30,13 +30,13 @@ final class VehicleMaintenancePolicy
     public static function validateOdometer(?string $value): ?int
     {
         if ($value === null || $value === '') return null;
-        if (!preg_match('/^\\d{1,7}$/D', $value)) throw new InvalidArgumentException('Odometer must be a whole number from 0 to 9,999,999 km.');
+        if (!preg_match('/^\d{1,7}$/D', $value)) throw new InvalidArgumentException('Odometer must be a whole number from 0 to 9,999,999 km.');
         return (int) $value;
     }
 
     public static function validateCost(string $value): string
     {
-        if (!preg_match('/^(\\d{1,11})(?:\\.(\\d{1,2}))?$/D', $value, $m)) throw new InvalidArgumentException('Enter a valid non-negative maintenance cost.');
+        if (!preg_match('/^(\d{1,11})(?:\.(\d{1,2}))?$/D', $value, $m)) throw new InvalidArgumentException('Enter a valid non-negative maintenance cost.');
         return $m[1] . '.' . str_pad($m[2] ?? '', 2, '0', STR_PAD_RIGHT);
     }
 
