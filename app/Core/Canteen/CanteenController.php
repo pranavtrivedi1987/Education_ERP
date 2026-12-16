@@ -23,7 +23,7 @@ final class CanteenController
   $sales=$this->one("SELECT COUNT(*) orders_count,COALESCE(SUM(total_amount),0) sales_total FROM can_orders WHERE tenant_id=? AND institution_id=? AND order_status<>'cancelled'",[$t,$i]);
   $html='<h1>Canteen &amp; mess management</h1><p>Manage the menu, meal service windows and order sales.</p><h2>Sales summary</h2><p>Orders: '.(int)($sales['orders_count']??0).' · Sales: ₹'.number_format((float)($sales['sales_total']??0),2).'</p>';
   if($this->allows($u,$c,'canteen.catalog.manage')) {
-   $html.='<h2>Add menu item</h2><form method="post" action="/canteen/item">'.$this->hidden($c).'<label>Item name <input name="item_name" maxlength="160" required></label><label>Description <input name="description" maxlength="500"></label><label>Price <input name="unit_price" type="number" min="0" step="0.01" required></label><button>Add item</button></form>';
+   $html.='<h2>Add category</h2><form method="post" action="/canteen/category">'.$this->hidden($c).'<label>Category <input name="category_name" maxlength="120" required></label><button>Add category</button></form><h2>Add menu item</h2><form method="post" action="/canteen/item">'.$this->hidden($c).'<label>Item name <input name="item_name" maxlength="160" required></label><label>Description <input name="description" maxlength="500"></label><label>Price <input name="unit_price" type="number" min="0" step="0.01" required></label><button>Add item</button></form>';
   }
   if($this->allows($u,$c,'canteen.sessions.manage')) {
    $html.='<h2>Create meal session</h2><form method="post" action="/canteen/session">'.$this->hidden($c).'<label>Session <input name="session_name" maxlength="100" placeholder="Breakfast, Lunch..." required></label><label>Date <input type="date" name="service_date" required></label><label>Starts <input type="time" name="starts_at" required></label><label>Ends <input type="time" name="ends_at" required></label><button>Create session</button></form>';
@@ -49,6 +49,10 @@ final class CanteenController
   foreach($orders as $o)$html.='<tr><td>'.$this->e($o['order_number']).'</td><td>'.$this->e($o['session_name']).'</td><td>'.$this->e($o['customer_label']??'—').'</td><td>'.$this->e($o['order_status']).'</td><td>₹'.number_format((float)$o['total_amount'],2).'</td></tr>';
   $html.='</table>';
   return $this->page($html,$c);
+ }
+ public function createCategory(Request $r):Response {
+  if(!$this->csrf($r))return Response::html('Invalid session token.',419);$s=$this->scope($r,'canteen.catalog.manage');if($s instanceof Response)return $s;[$u,$c]=$s;
+  try{$name=$this->required($r,'category_name',120);$q=$this->db->prepare('INSERT INTO can_categories(tenant_id,institution_id,category_name,created_by_user_id) VALUES(?,?,?,?)');$q->execute([$u->tenantId,$c->institutionId,$name,$u->userId]);$id=(int)$this->db->lastInsertId();$this->audit($u->tenantId,$c->institutionId,$u->userId,'canteen.category.created','can_categories',$id);return $this->back($c);}catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}catch(Throwable $e){error_log('Canteen category create failed: '.$e->getMessage());return Response::html('Unable to add category.',409);}
  }
  public function createItem(Request $r):Response {
   if(!$this->csrf($r))return Response::html('Invalid session token.',419);$s=$this->scope($r,'canteen.catalog.manage');if($s instanceof Response)return $s;[$u,$c]=$s;
