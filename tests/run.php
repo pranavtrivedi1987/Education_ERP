@@ -297,6 +297,32 @@ $test('successful database connection check does not report installation complet
     $assert(!str_contains($content, 'Education ERP is ready'), 'A connection test must not show the installation completion screen.');
 });
 
+$test('transport policy validates vehicle seating capacity boundaries', static function () use ($assert): void {
+    EducationERP\Core\Transport\TransportPolicy::validateCapacity(1);
+    EducationERP\Core\Transport\TransportPolicy::validateCapacity(100);
+    foreach ([0,101] as $capacity) {
+        $rejected=false;
+        try { EducationERP\Core\Transport\TransportPolicy::validateCapacity($capacity); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Vehicle capacity outside 1–100 must be rejected.');
+    }
+});
+$test('transport policy validates ordered route stop boundaries', static function () use ($assert): void {
+    EducationERP\Core\Transport\TransportPolicy::validateStopSequence(1);
+    EducationERP\Core\Transport\TransportPolicy::validateStopSequence(500);
+    foreach ([0,501] as $sequence) {
+        $rejected=false;
+        try { EducationERP\Core\Transport\TransportPolicy::validateStopSequence($sequence); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Stop sequence outside 1–500 must be rejected.');
+    }
+});
+$test('transport policy accepts strict ISO dates and 24-hour times only', static function () use ($assert): void {
+    $assert(EducationERP\Core\Transport\TransportPolicy::isValidIsoDate('2026-12-16'),'Valid ISO date should pass.');
+    $assert(!EducationERP\Core\Transport\TransportPolicy::isValidIsoDate('2026-02-30'),'Impossible date must fail.');
+    $assert(EducationERP\Core\Transport\TransportPolicy::normalizeTime('23:59')==='23:59:00','Valid time should normalize to SQL TIME.');
+    $assert(EducationERP\Core\Transport\TransportPolicy::normalizeTime('24:00')===null,'Out-of-range time must fail.');
+});
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);$validInstallerInput = static function (): array {
     return [
