@@ -221,7 +221,10 @@ final class StudentTransportAllocationController
         if ($institution < 1) return Response::html('Choose an institution first.', 400);
         try {
             $context = (new TenantContextResolver($this->db))->forInstitution($user, $institution);
-            if (!(new AuthorizationService($this->db))->allows($user, $permission, $context)) return Response::html('You do not have permission for student transport allocations.', 403);
+            $authorization = new AuthorizationService($this->db);
+            $allowed = $authorization->allows($user, $permission, $context);
+            if ($permission === 'transport.allocations.view') $allowed = $allowed || $authorization->allows($user, 'transport.allocations.manage', $context);
+            if (!$allowed) return Response::html('You do not have permission for student transport allocations.', 403);
         } catch (AuthorizationException) {
             return Response::html('You are not authorized for this institution.', 403);
         }
