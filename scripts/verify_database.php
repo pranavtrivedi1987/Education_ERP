@@ -59,6 +59,8 @@ $inventoryStockForeignKeys = (int) $pdo->query("SELECT COUNT(*) FROM information
 assertSameValue(3, $inventoryStockForeignKeys, 'Stock movement lines must enforce institution-scoped transaction, item and location references.');
 $inventoryPurchaseForeignKeys = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='inv_purchase_order_lines' AND CONSTRAINT_NAME IN ('fk_inv_po_line_order','fk_inv_po_line_item') AND REFERENCED_TABLE_NAME IS NOT NULL")->fetchColumn();
 assertSameValue(2, $inventoryPurchaseForeignKeys, 'Purchase order lines must enforce institution-scoped order and item references.');
+$openingStockUnique = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='inv_stock_transaction_lines' AND index_name='uq_inv_opening_stock_once' AND non_unique=0")->fetchColumn();
+assertSameValue(1, $openingStockUnique, 'An item/location must have at most one opening stock balance.');
 assertSameValue(['transport.reports.export','transport.reports.view'], $transportReportPermissions, 'Transport report permissions are incomplete.');
 $maintenanceVehicleForeignKey = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='trn_vehicle_maintenance' AND CONSTRAINT_NAME='fk_trn_vehicle_maintenance_vehicle' AND COLUMN_NAME IN ('tenant_id','institution_id','vehicle_id')")->fetchColumn();
 assertSameValue(3, $maintenanceVehicleForeignKey, 'Maintenance records must reference vehicles within the same institution.');
