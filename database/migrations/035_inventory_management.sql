@@ -169,7 +169,7 @@ CREATE TABLE inv_stock_transactions (
     tenant_id BIGINT UNSIGNED NOT NULL,
     institution_id BIGINT UNSIGNED NOT NULL,
     transaction_number VARCHAR(60) NOT NULL,
-    transaction_type ENUM('receipt','adjustment_in','adjustment_out','issue','return') NOT NULL,
+    transaction_type ENUM('opening','receipt','adjustment_in','adjustment_out','issue','return') NOT NULL,
     transaction_date DATE NOT NULL,
     purchase_order_id BIGINT UNSIGNED NULL,
     source_reference VARCHAR(120) NULL,
@@ -206,8 +206,8 @@ CREATE TABLE inv_stock_transaction_lines (
     KEY idx_inv_stock_lines_transaction (tenant_id,institution_id,transaction_id),
     KEY idx_inv_stock_lines_item_location (tenant_id,institution_id,item_id,location_id),
     KEY idx_inv_stock_lines_po_line (tenant_id,institution_id,purchase_order_line_id),
-    KEY idx_inv_stock_lines_related (tenant_id,institution_id,related_transaction_line_id),
-    CONSTRAINT ck_inv_stock_line_quantity CHECK (quantity > 0 AND unit_cost >= 0),
+    KEY idx_inv_stock_lines_related (tenant_id,institution_id,related_transaction_line_id),\n    UNIQUE KEY uq_inv_opening_stock_once (tenant_id,institution_id,location_id,opening_balance_item_id),
+    CONSTRAINT ck_inv_stock_line_quantity CHECK (quantity > 0 AND unit_cost >= 0),\n    CONSTRAINT ck_inv_stock_line_opening CHECK (is_opening_balance IN (0,1)),
     CONSTRAINT fk_inv_stock_line_transaction FOREIGN KEY (tenant_id,institution_id,transaction_id)
         REFERENCES inv_stock_transactions (tenant_id,institution_id,transaction_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT fk_inv_stock_line_item FOREIGN KEY (tenant_id,institution_id,item_id)
