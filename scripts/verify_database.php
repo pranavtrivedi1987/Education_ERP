@@ -128,7 +128,7 @@ $portalPermissionCount = (int) $pdo->query("SELECT COUNT(*) FROM auth_permission
 assertSameValue(1, $portalPermissionCount, 'The portal link management permission is missing.');
 $portalTableCount = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='portal_account_links'")->fetchColumn();
 assertSameValue(1, $portalTableCount, 'The portal account link table is missing.');
-$portalGuardianForeignKey = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='portal_account_links' AND CONSTRAINT_NAME='fk_portal_link_guardian' AND REFERENCED_TABLE_NAME='stu_student_guardians'")->fetchColumn();
+$portalGuardianForeignKey = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='portal_account_links' AND CONSTRAINT_NAME='fk_portal_link_guardian' AND REFERENCED_TABLE_NAME='stu_student_guardians'")->fetchColumn();
 assertSameValue(1, $portalGuardianForeignKey, 'Portal guardian links must reference an existing student-guardian relationship.');
 
 $pdo->beginTransaction();
