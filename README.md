@@ -21,7 +21,7 @@ The merged application currently includes the following areas:
 | Library | Catalogue, individually tracked copies, and student issue/return circulation |
 | Transport | Fleet, drivers, routes/stops, student allocations, transport fee plans and collections, maintenance, compliance records, operational reports, and CSV exports |
 | Inventory | Suppliers, categories, stock items and locations, purchase requests/approval, receiving, opening stock, stock adjustments, issues/returns, movement history, and low-stock alerts |
-| Hostel | Buildings, rooms and beds, student reservations and stays, check-in/check-out/transfers, occupancy, hostel fee plans, demands, collections, and receipts |
+| Hostel | Buildings, rooms and beds, student reservations and stays, check-in/check-out/transfers, occupancy, hostel visitor registration and warden approval, gate check-in/check-out logs, hostel fee plans, demands, collections, and receipts |
 
 Capabilities are permission-gated and scoped to the relevant tenant and institution. The exact available workflows should be confirmed against the current application and its tests; roadmap items are not implied to be implemented.
 
@@ -102,7 +102,7 @@ For the authoritative environment setup and verification steps, consult the repo
 
 The product is being expanded incrementally. Areas for further delivery and refinement include:
 
-- Hostel visitor workflows, warden operations, and additional residential services
+- Additional hostel warden operations and residential services
 - Canteen and mess operations
 - Deeper finance, accounting, reconciliation, and statutory reporting
 - Further student/parent and staff self-service capabilities

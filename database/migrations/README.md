@@ -365,4 +365,14 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Confirm transfers close the prior stay and create the destination stay in one transaction.
 - Confirm fee demands are unique per allocation/plan/period and collections use shared posted finance payments and receipts; overpayments are rejected.
 - Confirm seven hostel permissions are provisioned to active tenant and institution administrator roles.
-- No room/bed bulk import, visitor management, warden duty rosters, mess billing, or production data changes are included.
+- No room/bed bulk import, warden duty rosters, mess billing, or production data changes are included.
+
+
+### 037 — Hostel visitor management
+
+- Verify visitor requests are linked to an active resident stay within the same tenant and institution.
+- Confirm visitor identity/contact details, relationship, purpose, and expected visit window are validated.
+- Confirm only pending requests can be approved or rejected by users with the dedicated warden approval permission.
+- Confirm gate check-in requires approval, check-out requires a prior check-in, and each decision/gate action is transactionally audited.
+- Confirm visitor view, create, approve, and gate permissions are separately provisioned to administrator roles.
+- No identity-document storage, visitor self-service links, notifications, or production data changes are included.
