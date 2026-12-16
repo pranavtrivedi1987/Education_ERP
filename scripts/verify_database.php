@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(126, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(128, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(31, $migrationCount, 'All thirty numbered migrations must be recorded.');
+assertSameValue(32, $migrationCount, 'All thirty-one numbered migrations must be recorded.');
 
 
 $libraryTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('lib_books','lib_book_copies','lib_loans') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
@@ -40,6 +40,17 @@ $transportPermissions = $pdo->query("SELECT permission_key FROM auth_permissions
 assertSameValue(['transport.drivers.manage','transport.drivers.view','transport.routes.manage','transport.routes.view','transport.settings.manage','transport.settings.view','transport.vehicles.manage','transport.vehicles.view'], $transportPermissions, 'The transport permission catalogue is incomplete.');
 $transportUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND ((table_name='trn_vehicles' AND index_name='uq_trn_vehicle_registration' AND non_unique=0) OR (table_name='trn_drivers' AND index_name='uq_trn_driver_license' AND non_unique=0) OR (table_name='trn_routes' AND index_name='uq_trn_route_code' AND non_unique=0) OR (table_name='trn_route_stops' AND index_name='uq_trn_route_stop_sequence' AND non_unique=0))")->fetchColumn();
 assertSameValue(4, $transportUnique, 'Transport registration, licence, route, and stop sequence uniqueness constraints are incomplete.');
+$studentTransportTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('trn_student_allocations','trn_student_allocation_history') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['trn_student_allocation_history','trn_student_allocations'], $studentTransportTables, 'Student transport allocation tables are incomplete.');
+$studentTransportPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'transport.allocations.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['transport.allocations.manage','transport.allocations.view'], $studentTransportPermissions, 'Student transport allocation permissions are incomplete.');
+$activeAllocationUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='trn_student_allocations' AND index_name='uq_trn_student_allocation_active_enrollment' AND non_unique=0")->fetchColumn();
+assertSameValue(1, $activeAllocationUnique, 'An enrolment must have at most one active transport allocation.');
+$allocationEnrollmentForeignKey = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='trn_student_allocations' AND CONSTRAINT_NAME='fk_trn_student_allocation_enrollment' AND COLUMN_NAME IN ('tenant_id','institution_id','enrollment_id','student_id')")->fetchColumn();
+assertSameValue(4, $allocationEnrollmentForeignKey, 'Student transport allocations must reference the selected institution enrolment and student.');
+$allocationStopForeignKey = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='trn_student_allocations' AND CONSTRAINT_NAME='fk_trn_student_allocation_stop' AND COLUMN_NAME IN ('tenant_id','institution_id','route_id','route_stop_id')")->fetchColumn();
+assertSameValue(4, $allocationStopForeignKey, 'A student allocation stop must belong to its selected route and institution.');
+
 
 $languageCodes = $pdo->query('SELECT language_code FROM sys_languages ORDER BY language_code')->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['en', 'gu', 'hi'], $languageCodes, 'The initial language catalogue is incomplete.');
