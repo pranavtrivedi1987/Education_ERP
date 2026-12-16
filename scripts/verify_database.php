@@ -26,7 +26,7 @@ $tableCount = (int) $pdo->query(
 assertSameValue(106, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(20, $migrationCount, 'All twenty numbered migrations must be recorded.');
+assertSameValue(21, $migrationCount, 'All twenty-one numbered migrations must be recorded.');
 
 $languageCodes = $pdo->query('SELECT language_code FROM sys_languages ORDER BY language_code')->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['en', 'gu', 'hi'], $languageCodes, 'The initial language catalogue is incomplete.');
