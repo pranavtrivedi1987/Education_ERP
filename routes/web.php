@@ -23,6 +23,7 @@ use EducationERP\Core\Library\LibraryController;
 use EducationERP\Core\Inventory\InventoryController;
 use EducationERP\Core\Hostel\HostelController;
 use EducationERP\Core\Hostel\HostelVisitorController;
+use EducationERP\Core\Canteen\CanteenController;
 use EducationERP\Core\Transport\TransportController;
 use EducationERP\Core\Transport\StudentTransportAllocationController;
 use EducationERP\Core\Transport\TransportFinanceController;
@@ -256,7 +257,14 @@ return static function (Router $router): void {
     $router->post('/transport/compliance/revoke', static fn (Request $request): Response => $vehicleCompliance()->revokeComplianceDocument($request));
     $router->get('/transport/compliance/download', static fn (Request $request): Response => $vehicleCompliance()->downloadComplianceDocument($request));
 
-    $canteen = static fn (): CanteenController => new CanteenController(Connection::connect());\n    $router->get('/canteen', static fn (Request $request): Response => $canteen()->index($request));\n    $router->post('/canteen/item', static fn (Request $request): Response => $canteen()->createItem($request));\n    $router->post('/canteen/session', static fn (Request $request): Response => $canteen()->createSession($request));\n    $router->post('/canteen/session/status', static fn (Request $request): Response => $canteen()->sessionStatus($request));\n    $router->post('/canteen/order', static fn (Request $request): Response => $canteen()->createOrder($request));\n\n    $installer = new InstallerController();
+    $canteen = static fn (): CanteenController => new CanteenController(Connection::connect());
+    $router->get('/canteen', static fn (Request $request): Response => $canteen()->index($request));
+    $router->post('/canteen/item', static fn (Request $request): Response => $canteen()->createItem($request));
+    $router->post('/canteen/session', static fn (Request $request): Response => $canteen()->createSession($request));
+    $router->post('/canteen/session/status', static fn (Request $request): Response => $canteen()->sessionStatus($request));
+    $router->post('/canteen/order', static fn (Request $request): Response => $canteen()->createOrder($request));
+
+    $installer = new InstallerController();
     $router->get('/install', static fn (Request $request): Response => $installer->show());
     $router->post('/install/database-check', static fn (Request $request): Response => $installer->testDatabase($request));
     $router->post('/install/complete', static fn (Request $request): Response => $installer->complete($request));
