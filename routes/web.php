@@ -19,6 +19,7 @@ use EducationERP\Core\Examinations\ExaminationController;
 use EducationERP\Core\Timetable\TimetableController;
 use EducationERP\Core\Portal\PortalController;
 use EducationERP\Core\Finance\StudentFinanceController;
+use EducationERP\Core\Staff\StaffController;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
@@ -139,6 +140,11 @@ return static function (Router $router): void {
     $router->get('/students/fees/enrollment', static fn (Request $request): Response => $studentFinance()->enrollment($request));
     $router->post('/students/fees/demand', static fn (Request $request): Response => $studentFinance()->createDemand($request));
     $router->post('/students/fees/payment', static fn (Request $request): Response => $studentFinance()->recordPayment($request));
+
+    $staff = static fn (): StaffController => new StaffController(Connection::connect());
+    $router->get('/staff', static fn (Request $request): Response => $staff()->index($request));
+    $router->post('/staff/create', static fn (Request $request): Response => $staff()->create($request));
+    $router->post('/staff/status', static fn (Request $request): Response => $staff()->updateStatus($request));
 
     $installer = new InstallerController();
     $router->get('/install', static fn (Request $request): Response => $installer->show());
