@@ -29,8 +29,8 @@ final class VehicleComplianceController
         [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;
         $canMaintenance=$this->allows($user,$context,'transport.maintenance.view')||$this->allows($user,$context,'transport.maintenance.manage');
         $canCompliance=$this->allows($user,$context,'transport.compliance.view')||$this->allows($user,$context,'transport.compliance.manage');
-        $canVehicleManage=$this->allows($user,$context,'transport.vehicles.view')||$this->allows($user,$context,'transport.vehicles.manage');
-        $canDriverManage=$this->allows($user,$context,'transport.drivers.view')||$this->allows($user,$context,'transport.drivers.manage');
+        $canVehicleManage=$this->allows($user,$context,'transport.vehicles.view')||$this->allows($user,$context,'transport.vehicles.manage')||$this->allows($user,$context,'transport.maintenance.manage')||$this->allows($user,$context,'transport.compliance.manage');
+        $canDriverManage=$this->allows($user,$context,'transport.drivers.view')||$this->allows($user,$context,'transport.drivers.manage')||$this->allows($user,$context,'transport.compliance.manage');
         $vehicles=$canVehicleManage?$this->rows("SELECT vehicle_id,registration_number,vehicle_type,status FROM trn_vehicles WHERE tenant_id=? AND institution_id=? ORDER BY registration_number",[$tenant,$institution]):[];
         $drivers=$canDriverManage?$this->rows("SELECT driver_id,full_name,license_number,status FROM trn_drivers WHERE tenant_id=? AND institution_id=? ORDER BY full_name",[$tenant,$institution]):[];
         $body='<h1>Vehicle maintenance and compliance</h1><p>Maintenance work history, vehicle/driver certificates, expiry monitoring and private document storage.</p><p><a href="/transport?institution_id='.$institution.'">Transport fleet</a> · <a href="/transport/allocations?institution_id='.$institution.'">Student allocations</a> · <a href="/transport/fees?institution_id='.$institution.'">Transport fees</a></p>';
@@ -88,7 +88,7 @@ final class VehicleComplianceController
             $cost=VehicleMaintenancePolicy::validateCost($this->required($request,'cost_amount',30));
             $vehicle=$this->one("SELECT vehicle_id FROM trn_vehicles WHERE tenant_id=? AND institution_id=? AND vehicle_id=? AND status<>'retired'",[$t,$i,$vehicleId]);if(!$vehicle)throw new \InvalidArgumentException('Select an active institution vehicle.');
             $this->db->beginTransaction();
-            $q=$this->db->prepare("INSERT INTO trn_vehicle_maintenance (tenant_id,institution_id,vehicle_id,service_type,service_title,scheduled_date,completed_date,odometer_km,next_service_due_date,next_service_odometer_km,vendor_name,invoice_reference,cost_amount,currency_code,status,notes,created_by_user_id,updated_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'INR',?,?,?,?,?)");
+            $q=$this->db->prepare("INSERT INTO trn_vehicle_maintenance (tenant_id,institution_id,vehicle_id,service_type,service_title,scheduled_date,completed_date,odometer_km,next_service_due_date,next_service_odometer_km,vendor_name,invoice_reference,cost_amount,currency_code,status,notes,created_by_user_id,updated_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'INR',?,?,?,?)");
             $q->execute([$t,$i,$vehicleId,$service,$title,$scheduled,$completed,$odometer,$next,$nextOdometer,$this->optional($request,'vendor_name',190),$this->optional($request,'invoice_reference',120),$cost,$status,$this->optional($request,'notes',1000),$user->userId,$user->userId]);
             $id=(int)$this->db->lastInsertId();$this->audit($request,$t,$i,$user->userId,'transport.maintenance.created','trn_vehicle_maintenance',$id,['vehicle_id'=>$vehicleId,'status'=>$status]);$this->db->commit();
             return Response::redirect('/transport/maintenance?institution_id='.$i);
