@@ -20,6 +20,7 @@ use EducationERP\Core\Timetable\TimetableController;
 use EducationERP\Core\Portal\PortalController;
 use EducationERP\Core\Finance\StudentFinanceController;
 use EducationERP\Core\Library\LibraryController;
+use EducationERP\Core\Inventory\InventoryController;
 use EducationERP\Core\Transport\TransportController;
 use EducationERP\Core\Transport\StudentTransportAllocationController;
 use EducationERP\Core\Transport\TransportFinanceController;
