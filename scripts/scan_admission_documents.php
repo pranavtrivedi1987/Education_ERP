@@ -33,7 +33,8 @@ $update = $db->prepare('UPDATE sys_file_registry SET scan_status=? WHERE file_id
 
 foreach ($pending as $file) {
     $storage = match ((string) $file['owner_module']) {
-        'admissions' => $admissionStorage,\n        'transport' => $transportStorage,
+        'admissions' => $admissionStorage,
+        'transport' => $transportStorage,
         default => null,
     };
     $path = $storage?->resolve((string) $file['storage_key']);
