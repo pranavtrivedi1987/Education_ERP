@@ -24,6 +24,7 @@ use EducationERP\Core\Transport\TransportController;
 use EducationERP\Core\Transport\StudentTransportAllocationController;
 use EducationERP\Core\Transport\TransportFinanceController;
 use EducationERP\Core\Transport\VehicleComplianceController;
+use EducationERP\Core\Transport\TransportReportController;
 use EducationERP\Core\Staff\StaffController;
 use EducationERP\Core\Staff\StaffSelfServiceController;
 use EducationERP\Core\Staff\StaffHolidayController;
@@ -197,6 +198,7 @@ return static function (Router $router): void {
     $studentTransportAllocations = static fn (): StudentTransportAllocationController => new StudentTransportAllocationController(Connection::connect());
     $transportFinance = static fn (): TransportFinanceController => new TransportFinanceController(Connection::connect());
     $vehicleCompliance = static fn (): VehicleComplianceController => new VehicleComplianceController(Connection::connect());
+    $transportReports = static fn (): TransportReportController => new TransportReportController(Connection::connect());
     $router->get('/transport', static fn (Request $request): Response => $transport()->index($request));
     $router->post('/transport/settings', static fn (Request $request): Response => $transport()->saveSettings($request));
     $router->post('/transport/vehicle', static fn (Request $request): Response => $transport()->createVehicle($request));
@@ -211,6 +213,8 @@ return static function (Router $router): void {
     $router->post('/transport/fees/plans/create', static fn (Request $request): Response => $transportFinance()->createPlan($request));
     $router->post('/transport/fees/demands/create', static fn (Request $request): Response => $transportFinance()->createDemand($request));
     $router->post('/transport/fees/payments', static fn (Request $request): Response => $transportFinance()->recordPayment($request));
+    $router->get('/transport/reports', static fn (Request $request): Response => $transportReports()->index($request));
+    $router->get('/transport/reports/export', static fn (Request $request): Response => $transportReports()->export($request));
     $router->get('/transport/maintenance', static fn (Request $request): Response => $vehicleCompliance()->index($request));
     $router->post('/transport/maintenance/create', static fn (Request $request): Response => $vehicleCompliance()->createMaintenance($request));
     $router->post('/transport/maintenance/status', static fn (Request $request): Response => $vehicleCompliance()->updateMaintenanceStatus($request));

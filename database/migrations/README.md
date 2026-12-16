@@ -49,7 +49,8 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `031_student_transport_allocations.sql` | 2 | Active-enrolment student route/stop allocations, optional vehicle/driver assignment, allocation history, and permissions | CI-verified; not production-deployed |
 | `032_transport_fees_and_collections.sql` | 3 | Institution transport fee plans, student allocation billing demands, shared-payment allocations, receipts, and permissions | CI-verified; not production-deployed |
 | `033_vehicle_maintenance_and_compliance.sql` | 2 | Vehicle maintenance history/schedules, vehicle and driver compliance registers, expiry monitoring, and permissions | CI-verified; not production-deployed |
-| **Total** | **133** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, and transport management, billing, maintenance, and compliance | **CI-verified; not production-deployed** |
+| `034_transport_registers_and_reports.sql` | 0 | Institution-scoped transport register/report view and CSV export permissions | CI-verified; not production-deployed |
+| **Total** | **133** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, and transport management, billing, maintenance, compliance, registers, and reports | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -307,3 +308,12 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Verify compliance expiry states distinguish expired, expiring within 30 days, valid, and no-expiry records; revoked documents cannot be downloaded.
 - Confirm maintenance and compliance permissions are separate, administrator grants are provisioned, and mutations are CSRF-protected and audit logged.
 - No external government portal verification, automatic renewals, workshop/vendor payments, or production data changes are included.
+
+### 034 — Transport registers and reports
+
+- Verify seven institution-scoped registers: fleet, drivers, routes/stops, student allocations, fee demands/collections/receipts, maintenance, and vehicle/driver compliance.
+- Confirm optional date filters are validated and applied only to the selected register's relevant date field.
+- Confirm CSV export uses the same report query, is separately permission-gated, and neutralizes spreadsheet formula-leading values.
+- Confirm report queries bind both tenant and institution IDs; users cannot select another institution's data by changing report filters.
+- Confirm administrator view/export grants are installed. This migration adds permissions only and does not create tables.
+- Reports are read-only snapshots limited to 1,000 rows per request; advanced analytics, scheduled exports, and PDF reports are future work.
