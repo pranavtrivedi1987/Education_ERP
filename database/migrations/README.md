@@ -229,7 +229,7 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Payment records document externally completed payments only. No bank, UPI, cheque, or cash transfer is initiated by this application.
 
 
-### 028 — Staff self-service portal (application routes)
+### Phase 3Z — Staff self-service portal (application routes)
 
 - Uses existing institution-scoped `hr_staff_members.user_id` links; no automatic account creation or email matching.
 - Only active/on-leave staff profiles explicitly linked to the authenticated user can access their own portal.
