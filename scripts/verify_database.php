@@ -103,7 +103,7 @@ assertSameValue(2, $staffAttendanceTables, 'The staff attendance session and rec
 $staffAttendanceUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='hr_staff_attendance_records' AND index_name='uq_hr_staff_attendance_session' AND non_unique=0")->fetchColumn();
 assertSameValue(1, $staffAttendanceUnique, 'A staff member may only have one attendance record per session.');
 $payrollPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'staff.payroll.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
-assertSameValue(['staff.payroll.finalize', 'staff.payroll.manage', 'staff.payroll.view'], $payrollPermissions, 'The staff payroll permission catalogue is incomplete.');
+assertSameValue(['staff.payroll.finalize', 'staff.payroll.manage', 'staff.payroll.pay', 'staff.payroll.view'], $payrollPermissions, 'The staff payroll permission catalogue is incomplete.');
 $payrollTables = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('hr_staff_salary_assignments','hr_payroll_runs','hr_payroll_items')")->fetchColumn();
 assertSameValue(3, $payrollTables, 'The staff payroll tables are incomplete.');
 $payrollPeriodUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='hr_payroll_runs' AND index_name='uq_hr_payroll_period' AND non_unique=0")->fetchColumn();
