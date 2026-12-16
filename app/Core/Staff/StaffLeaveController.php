@@ -42,8 +42,9 @@ final class StaffLeaveController
             $entitlements=$this->rows("SELECT e.leave_entitlement_id,e.staff_id,e.leave_type_id,e.entitled_days,s.employee_number,s.first_name,s.middle_name,s.last_name,t.leave_name FROM hr_staff_leave_entitlements e INNER JOIN hr_staff_members s ON s.tenant_id=e.tenant_id AND s.institution_id=e.institution_id AND s.staff_id=e.staff_id INNER JOIN hr_staff_leave_types t ON t.tenant_id=e.tenant_id AND t.institution_id=e.institution_id AND t.leave_type_id=e.leave_type_id WHERE e.tenant_id=? AND e.institution_id=? AND e.leave_year=? ORDER BY s.last_name,s.first_name,t.leave_name",[$tenant,$institution,(int)$balanceYear]);
             $html.='<section><h2>Annual paid-leave balances</h2><form method="get" action="/staff/leave"><input type="hidden" name="institution_id" value="'.$institution.'"><label>Leave year<input type="number" name="balance_year" min="2000" max="2099" value="'.$this->e($balanceYear).'"></label><button>View balances</button></form><table><tr><th>Staff</th><th>Paid leave category</th><th>Entitled</th><th>Used</th><th>Available</th></tr>';
             foreach($entitlements as $e){
-                $usedRows=$this->rows("SELECT start_date,end_date,day_part FROM hr_staff_leave_requests WHERE tenant_id=? AND institution_id=? AND staff_id=? AND leave_type_id=? AND status='approved' AND YEAR(start_date)=? AND YEAR(end_date)=?",[$tenant,$institution,(int)$e['staff_id'],(int)$e['leave_type_id'],(int)$balanceYear,(int)$balanceYear]);
-                $used=0.0;foreach($usedRows as $u)$used+=(float)$this->days($u['start_date'],$u['end_date'],$u['day_part'],$tenant,$institution);
+                $yearStart=$balanceYear.'-01-01';$yearEnd=$balanceYear.'-12-31';
+                $usedRows=$this->rows("SELECT start_date,end_date,day_part FROM hr_staff_leave_requests WHERE tenant_id=? AND institution_id=? AND staff_id=? AND leave_type_id=? AND status='approved' AND start_date<=? AND end_date>=?",[$tenant,$institution,(int)$e['staff_id'],(int)$e['leave_type_id'],$yearEnd,$yearStart]);
+                $used=0.0;foreach($usedRows as $u){$clipStart=max($u['start_date'],$yearStart);$clipEnd=min($u['end_date'],$yearEnd);$used+=(float)$this->days($clipStart,$clipEnd,$u['day_part'],$tenant,$institution);}
                 $entitled=(float)$e['entitled_days'];$available=max(0,$entitled-$used);
                 $staffName=trim($e['first_name'].' '.($e['middle_name']??'').' '.($e['last_name']??''));
                 $html.='<tr><td>'.$this->e($e['employee_number'].' — '.$staffName).'</td><td>'.$this->e($e['leave_name']).'</td><td>'.number_format($entitled,2).'</td><td>'.number_format($used,2).'</td><td>'.number_format($available,2).'</td></tr>';
@@ -132,13 +133,15 @@ final class StaffLeaveController
             $q=$this->db->prepare("SELECT r.staff_id,r.leave_type_id,r.start_date,r.end_date,r.day_part,t.is_paid FROM hr_staff_leave_requests r INNER JOIN hr_staff_leave_types t ON t.tenant_id=r.tenant_id AND t.institution_id=r.institution_id AND t.leave_type_id=r.leave_type_id WHERE r.tenant_id=? AND r.institution_id=? AND r.leave_request_id=? AND r.status='pending' FOR UPDATE");
             $q->execute([$tenant,$institution,$id]);$requestRow=$q->fetch(PDO::FETCH_ASSOC);
             if(!$requestRow)throw new RuntimeException('Request not found or it has already been reviewed.');
+            if($decision==='approve'&&substr($requestRow['start_date'],0,4)!==substr($requestRow['end_date'],0,4))throw new RuntimeException('This older request crosses calendar years. Split it into separate annual requests before approval.');
             if($decision==='approve'&&(int)$requestRow['is_paid']===1){
                 $year=(int)substr($requestRow['start_date'],0,4);$staffId=(int)$requestRow['staff_id'];$typeId=(int)$requestRow['leave_type_id'];
                 $staffLock=$this->db->prepare('SELECT staff_id FROM hr_staff_members WHERE tenant_id=? AND institution_id=? AND staff_id=? FOR UPDATE');$staffLock->execute([$tenant,$institution,$staffId]);
                 $entitlement=$this->one('SELECT entitled_days FROM hr_staff_leave_entitlements WHERE tenant_id=? AND institution_id=? AND staff_id=? AND leave_type_id=? AND leave_year=? FOR UPDATE',[$tenant,$institution,$staffId,$typeId,$year]);
                 if(!$entitlement)throw new RuntimeException('Assign an annual paid-leave entitlement before approving this request.');
-                $usedRows=$this->rows("SELECT start_date,end_date,day_part FROM hr_staff_leave_requests WHERE tenant_id=? AND institution_id=? AND staff_id=? AND leave_type_id=? AND status='approved' AND YEAR(start_date)=? AND YEAR(end_date)=?",[$tenant,$institution,$staffId,$typeId,$year,$year]);
-                $used=0.0;foreach($usedRows as $usedRow)$used+=(float)$this->days($usedRow['start_date'],$usedRow['end_date'],$usedRow['day_part'],$tenant,$institution);
+                $yearStart=$year.'-01-01';$yearEnd=$year.'-12-31';
+                $usedRows=$this->rows("SELECT start_date,end_date,day_part FROM hr_staff_leave_requests WHERE tenant_id=? AND institution_id=? AND staff_id=? AND leave_type_id=? AND status='approved' AND start_date<=? AND end_date>=?",[$tenant,$institution,$staffId,$typeId,$yearEnd,$yearStart]);
+                $used=0.0;foreach($usedRows as $usedRow){$clipStart=max($usedRow['start_date'],$yearStart);$clipEnd=min($usedRow['end_date'],$yearEnd);$used+=(float)$this->days($clipStart,$clipEnd,$usedRow['day_part'],$tenant,$institution);}
                 $requested=(float)$this->days($requestRow['start_date'],$requestRow['end_date'],$requestRow['day_part'],$tenant,$institution);
                 if($used+$requested>(float)$entitlement['entitled_days']+0.00001)throw new RuntimeException('Insufficient paid-leave balance. Assign a higher entitlement or reject the request.');
             }
