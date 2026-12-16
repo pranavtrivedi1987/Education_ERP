@@ -68,6 +68,8 @@ final class StaffLeaveController
         if(!$this->one('SELECT leave_type_id FROM hr_staff_leave_types WHERE tenant_id=? AND institution_id=? AND leave_type_id=? AND is_active=1',[$tenant,$institution,$typeId]))return Response::html('Select an active leave category in this institution.',422);
         $this->db->beginTransaction();
         try{
+            $staffLock=$this->db->prepare("SELECT staff_id FROM hr_staff_members WHERE tenant_id=? AND institution_id=? AND staff_id=? FOR UPDATE");$staffLock->execute([$tenant,$institution,$staffId]);
+            if(!$staffLock->fetchColumn())throw new RuntimeException('Staff record is no longer available.');
             $overlap=$this->one("SELECT leave_request_id FROM hr_staff_leave_requests WHERE tenant_id=? AND institution_id=? AND staff_id=? AND status IN ('pending','approved') AND start_date<=? AND end_date>=? FOR UPDATE",[$tenant,$institution,$staffId,$end,$start]);
             if($overlap)throw new RuntimeException('This staff member already has a pending or approved leave request overlapping these dates.');
             $q=$this->db->prepare("INSERT INTO hr_staff_leave_requests (tenant_id,institution_id,staff_id,leave_type_id,start_date,end_date,day_part,reason,status,requested_by_user_id) VALUES (?,?,?,?,?,?,?,?,'pending',?)");
