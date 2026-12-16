@@ -15,6 +15,17 @@ $assert = static function (bool $condition, string $message = 'Assertion failed'
     if (!$condition) throw new RuntimeException($message);
 };
 
+$test('library circulation policy validates dates and prevents retroactive or excessive due dates', static function () use ($assert): void {
+    foreach ([['2026-12-16','2026-12-15'],['2026-02-30','2026-03-01'],['not-a-date','2026-12-20'],['2026-12-16','2027-12-17']] as [$issue,$due]) {
+        $rejected=false;
+        try { EducationERP\Core\Library\LibraryCirculationPolicy::validateDates($issue,$due); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid, retroactive, or excessive due dates must be rejected.');
+    }
+    EducationERP\Core\Library\LibraryCirculationPolicy::validateDates('2026-12-16','2026-12-16');
+    EducationERP\Core\Library\LibraryCirculationPolicy::validateDates('2026-12-16','2027-01-15');
+});
+
 $test('attendance payroll deductions use weighted day factors and exact integer cents', static function () use ($assert): void {
     $result = EducationERP\Core\Staff\StaffAttendancePayrollCalculator::calculate(310000,310000,31,
         ['absent'=>1,'half_day'=>2,'late'=>1,'excused'=>1],

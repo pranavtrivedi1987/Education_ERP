@@ -19,6 +19,7 @@ use EducationERP\Core\Examinations\ExaminationController;
 use EducationERP\Core\Timetable\TimetableController;
 use EducationERP\Core\Portal\PortalController;
 use EducationERP\Core\Finance\StudentFinanceController;
+use EducationERP\Core\Library\LibraryController;
 use EducationERP\Core\Staff\StaffController;
 use EducationERP\Core\Staff\StaffSelfServiceController;
 use EducationERP\Core\Staff\StaffHolidayController;
@@ -181,6 +182,12 @@ return static function (Router $router): void {
     $router->post('/staff/leave/entitlement', static fn (Request $request): Response => $staffLeave()->saveEntitlement($request));
     $router->post('/staff/leave/decision', static fn (Request $request): Response => $staffLeave()->decide($request));
     $router->post('/staff/leave/cancel', static fn (Request $request): Response => $staffLeave()->cancel($request));
+
+    $library = static fn (): LibraryController => new LibraryController(Connection::connect());
+    $router->get('/library', static fn (Request $request): Response => $library()->index($request));
+    $router->post('/library/book', static fn (Request $request): Response => $library()->createBook($request));
+    $router->post('/library/issue', static fn (Request $request): Response => $library()->issue($request));
+    $router->post('/library/return', static fn (Request $request): Response => $library()->returnCopy($request));
 
     $installer = new InstallerController();
     $router->get('/install', static fn (Request $request): Response => $installer->show());

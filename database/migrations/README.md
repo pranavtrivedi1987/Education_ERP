@@ -251,3 +251,15 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Verify changing policy or attendance after a payroll run is created never changes existing payroll item snapshots.
 - Test policy permission, CSRF rejection, tenant/institution isolation, factor validation, missing finalized attendance, partial employment periods, and finalized payroll immutability.
 - This milestone does not infer attendance from check-in times, create absences for missing registers, change leave approvals, or implement tax/statutory/overtime calculations.
+
+
+### 029 — Library catalogue and student circulation
+
+- Confirm books, physical copies, and loans are institution-scoped with tenant/institution composite foreign keys.
+- Verify ISBN and accession number uniqueness within an institution.
+- Verify one physical copy cannot have more than one active loan, including concurrent issue attempts.
+- Confirm only active student enrollments in the selected institution can borrow books.
+- Confirm issue and return operations lock records, update loan and copy state transactionally, and write audit events.
+- Confirm catalogue and circulation permissions are separate and administrator grants are provisioned.
+- Due dates must be valid ISO dates, cannot precede issue date, and cannot exceed 365 days.
+- This milestone covers student circulation only. Staff borrowing, reservations, fines, barcode scanning, acquisition, and inter-library transfers are not included.

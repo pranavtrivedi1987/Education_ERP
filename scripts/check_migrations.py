@@ -41,6 +41,7 @@ EXPECTED_TABLES = {
     "026_staff_payroll.sql": 3,
     "027_staff_payroll_payments.sql": 1,
     "028_staff_attendance_payroll_deductions.sql": 1,
+    "029_library_catalogue_circulation.sql": 3,
 }
 
 

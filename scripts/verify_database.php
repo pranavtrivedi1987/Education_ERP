@@ -23,10 +23,16 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(118, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(121, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(29, $migrationCount, 'All twenty-nine numbered migrations must be recorded.');
+assertSameValue(30, $migrationCount, 'All twenty-nine numbered migrations must be recorded.');
+
+
+$libraryTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('lib_books','lib_book_copies','lib_loans') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['lib_books', 'lib_book_copies', 'lib_loans'], $libraryTables, 'The library catalogue and circulation tables are incomplete.');
+$libraryPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'library.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['library.catalog.manage','library.catalog.view','library.circulation.issue','library.circulation.return'], $libraryPermissions, 'The library permission catalogue is incomplete.');
 
 $languageCodes = $pdo->query('SELECT language_code FROM sys_languages ORDER BY language_code')->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['en', 'gu', 'hi'], $languageCodes, 'The initial language catalogue is incomplete.');
