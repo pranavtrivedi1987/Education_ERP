@@ -41,7 +41,8 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `023_staff_leave_management.sql` | 2 | Institution leave categories, staff leave requests, approval decisions, cancellation, and HR permissions | CI-verified; not production-deployed |
 | `024_staff_holiday_calendar.sql` | 1 | Institution-scoped public, institutional, and optional holiday calendar with HR permissions | CI-verified; not production-deployed |
 | `025_staff_leave_entitlements.sql` | 1 | Annual institution-scoped paid-leave entitlements for staff, with balance-management permissions | CI-verified; not production-deployed |
-| **Total** | **113** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, and leave entitlements | **CI-verified; not production-deployed** |
+| `026_staff_payroll.sql` | 3 | Effective-dated staff salary assignments, monthly payroll runs, immutable payroll item snapshots, and payroll permissions | CI-verified; not production-deployed |
+| **Total** | **116** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, and payroll | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
