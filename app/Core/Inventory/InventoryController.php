@@ -40,7 +40,7 @@ final class InventoryController
         $categories = $canCatalog ? $this->rows("SELECT category_id,category_code,category_name,status FROM inv_categories WHERE tenant_id=? AND institution_id=? ORDER BY category_name LIMIT 500", [$tenant,$institution]) : [];
         $items = $canCatalog || $canStock ? $this->rows(
             "SELECT i.item_id,i.sku,i.item_name,i.unit_of_measure,i.reorder_level,i.default_unit_cost,i.status,c.category_name,
-             COALESCE(SUM(CASE WHEN t.transaction_type IN ('receipt','adjustment_in','return') THEN l.quantity WHEN t.transaction_type IN ('adjustment_out','issue') THEN -l.quantity ELSE 0 END),0) AS on_hand
+             COALESCE(SUM(CASE WHEN t.transaction_type IN ('opening','receipt','adjustment_in','return') THEN l.quantity WHEN t.transaction_type IN ('adjustment_out','issue') THEN -l.quantity ELSE 0 END),0) AS on_hand
              FROM inv_items i LEFT JOIN inv_categories c ON c.tenant_id=i.tenant_id AND c.institution_id=i.institution_id AND c.category_id=i.category_id
              LEFT JOIN inv_stock_transaction_lines l ON l.tenant_id=i.tenant_id AND l.institution_id=i.institution_id AND l.item_id=i.item_id
              LEFT JOIN inv_stock_transactions t ON t.tenant_id=l.tenant_id AND t.institution_id=l.institution_id AND t.transaction_id=l.transaction_id AND t.status='posted'
@@ -132,7 +132,7 @@ final class InventoryController
             if ($this->allows($user,$context,'inventory.stock.adjust') || $this->allows($user,$context,'inventory.stock.issue')) {
                 $html .= '<section><h2>Stock adjustment or issue</h2><form method="post" action="/inventory/movement">'.$this->hidden($context)
                     .'<label>Movement<select name="movement_type" required>';
-                if ($this->allows($user,$context,'inventory.stock.adjust')) $html .= '<option value="adjustment_in">Adjustment in</option><option value="adjustment_out">Adjustment out</option>';
+                if ($this->allows($user,$context,'inventory.stock.adjust')) $html .= '<option value="opening">Opening balance</option><option value="adjustment_in">Adjustment in</option><option value="adjustment_out">Adjustment out</option>';
                 if ($this->allows($user,$context,'inventory.stock.issue')) $html .= '<option value="issue">Issue stock</option>';
                 $html .= '</select></label><label>Item<select name="item_id" required><option value="">Select item</option>';
                 foreach ($items as $item) if ($item['status']==='active') $html .= '<option value="'.(int)$item['item_id'].'">'.$this->e($item['sku'].' — '.$item['item_name']).'</option>';
@@ -313,7 +313,7 @@ final class InventoryController
             $outstanding=number_format((float)$line['quantity']-(float)$line['received_quantity'],3,'.','');
             $quantity=InventoryPolicy::validateReceiptQuantity($quantityInput,$outstanding);
             $receiptTransactionId=$this->postTransaction($tenant,$institution,$user->userId,'receipt',$date,$reference,'Supplier delivery received',$line['purchase_order_id'],[
-                ['item_id'=>(int)$line['item_id'],'location_id'=>$locationId,'quantity'=>$quantity,'unit_cost'=>$line['unit_cost'],'purchase_order_line_id'=>$lineId,'related_transaction_line_id'=>null,'notes'=>'Purchase receipt']
+                ['item_id'=>(int)$line['item_id'],'location_id'=>$locationId,'quantity'=>$quantity,'unit_cost'=>$line['unit_cost'],'purchase_order_line_id'=>$lineId,'related_transaction_line_id'=>null,'is_opening_balance'=>0,'notes'=>'Purchase receipt']
             ]);
             $newReceived=number_format((float)$line['received_quantity']+(float)$quantity,3,'.','');
             $this->db->prepare('UPDATE inv_purchase_order_lines SET received_quantity=? WHERE tenant_id=? AND institution_id=? AND purchase_order_line_id=?')->execute([$newReceived,$tenant,$institution,$lineId]);
@@ -347,14 +347,14 @@ final class InventoryController
             if(!$stockItem)throw new InvalidArgumentException('Select an active item from this institution.');
             $loc=$this->one("SELECT location_id FROM inv_locations WHERE tenant_id=? AND institution_id=? AND location_id=? AND status='active' FOR UPDATE",[$tenant,$institution,$location]);
             if(!$loc)throw new InvalidArgumentException('Select an active stock location from this institution.');
-            if(in_array($type,['adjustment_out','issue'],true)){
+            if($type==='opening'){\n                $existing=$this->one('SELECT COUNT(*) AS movements FROM inv_stock_transaction_lines WHERE tenant_id=? AND institution_id=? AND item_id=? AND location_id=?',[$tenant,$institution,$item,$location]);\n                if((int)$existing['movements']>0)throw new InvalidArgumentException('Opening stock can only be recorded before the first movement for this item and location.');\n            }\n            if(in_array($type,['adjustment_out','issue'],true)){
                 $balance=$this->balance($tenant,$institution,$item,$location);
                 if((float)$quantity>(float)$balance+0.000001)throw new InvalidArgumentException('Insufficient stock at the selected location.');
             }
             $transactionId=$this->postTransaction($tenant,$institution,$user->userId,$type,$date,$reference,$notes,null,[
-                ['item_id'=>$item,'location_id'=>$location,'quantity'=>$quantity,'unit_cost'=>$stockItem['default_unit_cost'],'purchase_order_line_id'=>null,'related_transaction_line_id'=>null,'notes'=>$notes]
+                ['item_id'=>$item,'location_id'=>$location,'quantity'=>$quantity,'unit_cost'=>$stockItem['default_unit_cost'],'purchase_order_line_id'=>null,'related_transaction_line_id'=>null,'is_opening_balance'=>$type==='opening' ? 1 : 0,'notes'=>$notes]
             ]);
-            $event=match($type){'adjustment_in'=>'inventory.stock.adjusted_in','adjustment_out'=>'inventory.stock.adjusted_out','issue'=>'inventory.stock.issued'};
+            $event=match($type){'opening'=>'inventory.stock.opening_posted','adjustment_in'=>'inventory.stock.adjusted_in','adjustment_out'=>'inventory.stock.adjusted_out','issue'=>'inventory.stock.issued'};
             $this->audit($tenant,$institution,$user->userId,$event,'inv_stock_transactions',$transactionId);
             $this->db->commit();
         } catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
@@ -381,7 +381,7 @@ final class InventoryController
             $outstanding=number_format((float)$issue['quantity']-(float)$returned['quantity'],3,'.','');
             $quantity=InventoryPolicy::validateReturnQuantity($quantityInput,$outstanding);
             $transactionId=$this->postTransaction($tenant,$institution,$user->userId,'return',$date,null,$notes,null,[
-                ['item_id'=>(int)$issue['item_id'],'location_id'=>(int)$issue['location_id'],'quantity'=>$quantity,'unit_cost'=>$issue['unit_cost'],'purchase_order_line_id'=>null,'related_transaction_line_id'=>$issueLineId,'notes'=>$notes]
+                ['item_id'=>(int)$issue['item_id'],'location_id'=>(int)$issue['location_id'],'quantity'=>$quantity,'unit_cost'=>$issue['unit_cost'],'purchase_order_line_id'=>null,'related_transaction_line_id'=>$issueLineId,'is_opening_balance'=>0,'notes'=>$notes]
             ]);
             $this->audit($tenant,$institution,$user->userId,'inventory.stock.returned','inv_stock_transactions',$transactionId);
             $this->db->commit();
@@ -395,8 +395,8 @@ final class InventoryController
         $number=$this->number('STK');
         $q=$this->db->prepare('INSERT INTO inv_stock_transactions (tenant_id,institution_id,transaction_number,transaction_type,transaction_date,purchase_order_id,source_reference,notes,created_by_user_id) VALUES (?,?,?,?,?,?,?,?,?)');
         $q->execute([$tenant,$institution,$number,$type,$date,$purchaseOrder,$reference,$notes,$user]);$transaction=(int)$this->db->lastInsertId();
-        $insert=$this->db->prepare('INSERT INTO inv_stock_transaction_lines (tenant_id,institution_id,transaction_id,item_id,location_id,quantity,unit_cost,purchase_order_line_id,related_transaction_line_id,notes) VALUES (?,?,?,?,?,?,?,?,?,?)');
-        foreach($lines as $line)$insert->execute([$tenant,$institution,$transaction,$line['item_id'],$line['location_id'],$line['quantity'],$line['unit_cost'],$line['purchase_order_line_id'],$line['related_transaction_line_id'],$line['notes']]);
+        $insert=$this->db->prepare('INSERT INTO inv_stock_transaction_lines (tenant_id,institution_id,transaction_id,item_id,location_id,quantity,unit_cost,purchase_order_line_id,related_transaction_line_id,is_opening_balance,notes) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+        foreach($lines as $line)$insert->execute([$tenant,$institution,$transaction,$line['item_id'],$line['location_id'],$line['quantity'],$line['unit_cost'],$line['purchase_order_line_id'],$line['related_transaction_line_id'],$line['is_opening_balance']??0,$line['notes']]);
         return $transaction;
     }
 
