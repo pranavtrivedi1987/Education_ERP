@@ -45,7 +45,7 @@ final class TransportReportController
     {
         $report=$this->input($request,'report');if(!isset(self::REPORTS[$report]))$report='fleet';
         $from=$this->date($request,'from');$to=$this->date($request,'to');
-        if($from!==null&&$to!==null&&$to<$from)throw new \InvalidArgumentException('The end date must be on or after the start date.');
+        TransportReportPolicy::validateDateRange($from,$to);
         return [$report,$from,$to];
     }
     private function reportRows(string $report,int $tenant,int $institution,?string $from,?string $to):array
@@ -115,7 +115,7 @@ final class TransportReportController
     private function input(Request $request,string $key):string{$value=$request->input($key,'');return is_scalar($value)?trim((string)$value):'';}
     private function id(Request $request,string $key):int{$value=$request->input($key,0);return is_scalar($value)&&ctype_digit((string)$value)?(int)$value:0;}
     private function date(Request $request,string $key):?string{$value=$this->input($request,$key);if($value==='')return null;if(!TransportPolicy::isValidIsoDate($value))throw new \InvalidArgumentException('Enter a valid date.');return $value;}
-    private function csvValue(mixed $value):string{$value=(string)($value??'');return preg_match('/^[\s]*[=+@\-]/u',$value)===1?"'".$value:$value;}
+    private function csvValue(mixed $value):string{return TransportReportPolicy::csvValue($value);}
     private function e(string $value):string{return htmlspecialchars($value,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
     private function page(string $body,TenantContext $context):Response
     {
