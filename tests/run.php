@@ -416,5 +416,22 @@ $test('transport compliance policy validates document types and expiry dates', s
     catch (InvalidArgumentException) { $rejected=true; }
     $assert($rejected, 'Unknown compliance document types must be rejected.');
 });
+
+$test('transport report policy validates optional date ranges', static function () use ($assert): void {
+    EducationERP\Core\Transport\TransportReportPolicy::validateDateRange(null, null);
+    EducationERP\Core\Transport\TransportReportPolicy::validateDateRange('2026-01-01', '2026-12-31');
+    foreach ([['2026-12-31','2026-01-01'],['2026-02-30',null],[null,'2026-13-01']] as [$from,$to]) {
+        $rejected=false;
+        try { EducationERP\Core\Transport\TransportReportPolicy::validateDateRange($from,$to); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Invalid or reversed report date ranges must be rejected.');
+    }
+});
+$test('transport report CSV values neutralize spreadsheet formulas', static function () use ($assert): void {
+    $assert(EducationERP\Core\Transport\TransportReportPolicy::csvValue('=1+1') === "'=1+1", 'Equals formulas must be neutralized.');
+    $assert(EducationERP\Core\Transport\TransportReportPolicy::csvValue('  +SUM(A1:A2)') === "'  +SUM(A1:A2)", 'Whitespace-prefixed formulas must be neutralized.');
+    $assert(EducationERP\Core\Transport\TransportReportPolicy::csvValue('-1') === "'-1", 'Minus-prefixed values must be neutralized.');
+    $assert(EducationERP\Core\Transport\TransportReportPolicy::csvValue('Normal text') === 'Normal text', 'Ordinary text must remain unchanged.');
+});
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
