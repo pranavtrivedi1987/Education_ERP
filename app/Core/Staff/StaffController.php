@@ -62,6 +62,8 @@ final class StaffController
             if($dept>0&&!$this->one("SELECT department_id FROM acad_departments WHERE tenant_id=? AND institution_id=? AND department_id=? AND status='active'",[$tenant,$institution,$dept]))throw new \InvalidArgumentException('Select an active department in this institution.');
             $q=$this->db->prepare("INSERT INTO hr_staff_members (tenant_id,institution_id,department_id,employee_number,first_name,middle_name,last_name,work_email,phone,designation,employment_type,hire_date,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'active')");
             $q->execute([$tenant,$institution,$dept?:null,$number,$first,$middle,$last,$email,$phone,$designation,$type,$date]);
+            $staffId=(int)$this->db->lastInsertId();
+            $this->audit($request,$tenant,$institution,$user->userId,'staff.member.created',$staffId,['employee_number'=>$number,'designation'=>$designation,'employment_type'=>$type]);
             return Response::redirect('/staff?institution_id='.$institution);
         }catch(\InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
         catch(Throwable $e){error_log('Staff record creation failed: '.$e->getMessage());return Response::html('Unable to create staff record. Check that the employee number is unique.',409);}
@@ -79,6 +81,7 @@ final class StaffController
         if(in_array($status,['active','on_leave','suspended'],true))$exit=null;
         $q=$this->db->prepare('UPDATE hr_staff_members SET status=?,exit_date=? WHERE tenant_id=? AND institution_id=? AND staff_id=?');
         $q->execute([$status,$exit,$tenant,$institution,$id]);
+        if($q->rowCount()>0)$this->audit($request,$tenant,$institution,$user->userId,'staff.employment_status.updated',$id,['status'=>$status,'exit_date'=>$exit]);
         if($q->rowCount()===0)return Response::html('Staff record not found or unchanged.',404);
         return Response::redirect('/staff?institution_id='.$institution);
     }
@@ -91,6 +94,13 @@ final class StaffController
         return [$user,$context];
     }
     private function allows($u,TenantContext $c,string $p):bool{return (new AuthorizationService($this->db))->allows($u,$p,$c);}
+
+    private function audit(Request $r,int $t,int $i,int $u,string $event,int $id,array $data):void{
+        $ip=$r->server('REMOTE_ADDR');if(!is_string($ip)||filter_var($ip,FILTER_VALIDATE_IP)===false)$ip=null;
+        $agent=$r->header('user-agent');if($agent!==null)$agent=mb_substr($agent,0,500);
+        $q=$this->db->prepare('INSERT INTO sys_audit_logs (tenant_id,institution_id,actor_user_id,event_key,module_key,entity_type,entity_id,ip_address,user_agent,after_data) VALUES (?,?,?,?,?,?,?,INET6_ATON(?),?,?)');
+        $q->execute([$t,$i,$u,$event,'hr','hr_staff_members',(string)$id,$ip,$agent,json_encode($data,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)]);
+    }
     private function rows(string $s,array $p=[]):array{$q=$this->db->prepare($s);$q->execute($p);return $q->fetchAll(PDO::FETCH_ASSOC);}
     private function one(string $s,array $p=[]):?array{return $this->rows($s,$p)[0]??null;}
     private function hidden(TenantContext $c):string{return '<input type="hidden" name="institution_id" value="'.(int)$c->institutionId.'"><input type="hidden" name="csrf_token" value="'.$this->e(CsrfTokenManager::token()).'">';}
