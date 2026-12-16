@@ -156,7 +156,7 @@ final class InventoryController
                 $html .= '</select></label><label>Quantity returned<input type="number" name="quantity" min="0.001" step="0.001" required></label><label>Return date<input type="date" name="transaction_date" value="'.gmdate('Y-m-d').'" required></label><label>Reason<input name="notes" maxlength="500"></label><button>Record return</button></form></section>';
             }
             $lowStock = $this->rows(
-                "SELECT i.sku,i.item_name,i.unit_of_measure,i.reorder_level,COALESCE(SUM(CASE WHEN t.transaction_type IN ('receipt','adjustment_in','return') THEN l.quantity WHEN t.transaction_type IN ('adjustment_out','issue') THEN -l.quantity ELSE 0 END),0) AS on_hand
+                "SELECT i.sku,i.item_name,i.unit_of_measure,i.reorder_level,COALESCE(SUM(CASE WHEN t.transaction_type IN ('opening','receipt','adjustment_in','return') THEN l.quantity WHEN t.transaction_type IN ('adjustment_out','issue') THEN -l.quantity ELSE 0 END),0) AS on_hand
                  FROM inv_items i LEFT JOIN inv_stock_transaction_lines l ON l.tenant_id=i.tenant_id AND l.institution_id=i.institution_id AND l.item_id=i.item_id
                  LEFT JOIN inv_stock_transactions t ON t.tenant_id=l.tenant_id AND t.institution_id=l.institution_id AND t.transaction_id=l.transaction_id AND t.status='posted'
                  WHERE i.tenant_id=? AND i.institution_id=? AND i.status='active' GROUP BY i.item_id,i.sku,i.item_name,i.unit_of_measure,i.reorder_level HAVING on_hand<=i.reorder_level ORDER BY i.item_name LIMIT 500",
@@ -347,7 +347,9 @@ final class InventoryController
             if(!$stockItem)throw new InvalidArgumentException('Select an active item from this institution.');
             $loc=$this->one("SELECT location_id FROM inv_locations WHERE tenant_id=? AND institution_id=? AND location_id=? AND status='active' FOR UPDATE",[$tenant,$institution,$location]);
             if(!$loc)throw new InvalidArgumentException('Select an active stock location from this institution.');
-            if($type==='opening'){\n                $existing=$this->one('SELECT COUNT(*) AS movements FROM inv_stock_transaction_lines WHERE tenant_id=? AND institution_id=? AND item_id=? AND location_id=?',[$tenant,$institution,$item,$location]);\n                if((int)$existing['movements']>0)throw new InvalidArgumentException('Opening stock can only be recorded before the first movement for this item and location.');\n            }\n            if(in_array($type,['adjustment_out','issue'],true)){
+            if($type==='opening'){
+                $existing=$this->one('SELECT COUNT(*) AS movements FROM inv_stock_transaction_lines WHERE tenant_id=? AND institution_id=? AND item_id=? AND location_id=?',[$tenant,$institution,$item,$location]);
+                if((int)$existing['movements']>0)throw new InvalidArgumentException('Opening stock can only be recorded before the first movement for this item and location.');\n            }\n            if(in_array($type,['adjustment_out','issue'],true)){
                 $balance=$this->balance($tenant,$institution,$item,$location);
                 if((float)$quantity>(float)$balance+0.000001)throw new InvalidArgumentException('Insufficient stock at the selected location.');
             }
@@ -402,7 +404,7 @@ final class InventoryController
 
     private function balance(int $tenant,int $institution,int $item,int $location):string
     {
-        $row=$this->one("SELECT COALESCE(SUM(CASE WHEN t.transaction_type IN ('receipt','adjustment_in','return') THEN l.quantity WHEN t.transaction_type IN ('adjustment_out','issue') THEN -l.quantity ELSE 0 END),0) AS balance
+        $row=$this->one("SELECT COALESCE(SUM(CASE WHEN t.transaction_type IN ('opening','receipt','adjustment_in','return') THEN l.quantity WHEN t.transaction_type IN ('adjustment_out','issue') THEN -l.quantity ELSE 0 END),0) AS balance
             FROM inv_stock_transaction_lines l INNER JOIN inv_stock_transactions t ON t.tenant_id=l.tenant_id AND t.institution_id=l.institution_id AND t.transaction_id=l.transaction_id
             WHERE l.tenant_id=? AND l.institution_id=? AND l.item_id=? AND l.location_id=? AND t.status='posted'",[$tenant,$institution,$item,$location]);
         return number_format((float)($row['balance']??0),3,'.','');
