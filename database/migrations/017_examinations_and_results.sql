@@ -6,6 +6,10 @@
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET time_zone = '+00:00';
 
+ALTER TABLE acad_academic_offering_subjects
+    ADD UNIQUE KEY uq_acad_offering_subject_full_scope
+        (tenant_id,institution_id,academic_year_id,offering_id,offering_subject_id,subject_id);
+
 ALTER TABLE stu_student_enrollments
     ADD UNIQUE KEY uq_stu_enrollment_full_scope
         (tenant_id,institution_id,academic_year_id,offering_id,enrollment_id,student_id);
