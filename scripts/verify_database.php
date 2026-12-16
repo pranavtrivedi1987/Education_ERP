@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(128, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(131, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(32, $migrationCount, 'All thirty-one numbered migrations must be recorded.');
+assertSameValue(33, $migrationCount, 'All thirty-two numbered migrations must be recorded.');
 
 
 $libraryTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('lib_books','lib_book_copies','lib_loans') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
@@ -37,13 +37,22 @@ assertSameValue(['library.catalog.manage','library.catalog.view','library.circul
 $transportTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('trn_institution_settings','trn_vehicles','trn_drivers','trn_routes','trn_route_stops') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['trn_drivers','trn_institution_settings','trn_routes','trn_route_stops','trn_vehicles'], $transportTables, 'The transport foundation tables are incomplete.');
 $transportPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'transport.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
-assertSameValue(['transport.allocations.manage','transport.allocations.view','transport.drivers.manage','transport.drivers.view','transport.routes.manage','transport.routes.view','transport.settings.manage','transport.settings.view','transport.vehicles.manage','transport.vehicles.view'], $transportPermissions, 'The transport permission catalogue is incomplete.');
+assertSameValue(['transport.allocations.manage','transport.allocations.view','transport.drivers.manage','transport.drivers.view','transport.fees.collect','transport.fees.manage','transport.fees.view','transport.routes.manage','transport.routes.view','transport.settings.manage','transport.settings.view','transport.vehicles.manage','transport.vehicles.view'], $transportPermissions, 'The transport permission catalogue is incomplete.');
 $transportUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND ((table_name='trn_vehicles' AND index_name='uq_trn_vehicle_registration' AND non_unique=0) OR (table_name='trn_drivers' AND index_name='uq_trn_driver_license' AND non_unique=0) OR (table_name='trn_routes' AND index_name='uq_trn_route_code' AND non_unique=0) OR (table_name='trn_route_stops' AND index_name='uq_trn_route_stop_sequence' AND non_unique=0))")->fetchColumn();
 assertSameValue(4, $transportUnique, 'Transport registration, licence, route, and stop sequence uniqueness constraints are incomplete.');
 $studentTransportTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('trn_student_allocations','trn_student_allocation_history') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['trn_student_allocations','trn_student_allocation_history'], $studentTransportTables, 'Student transport allocation tables are incomplete.');
 $studentTransportPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'transport.allocations.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['transport.allocations.manage','transport.allocations.view'], $studentTransportPermissions, 'Student transport allocation permissions are incomplete.');
+$transportFeeTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('trn_transport_fee_plans','trn_transport_fee_demands','trn_transport_fee_payment_allocations') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['trn_transport_fee_demands','trn_transport_fee_payment_allocations','trn_transport_fee_plans'], $transportFeeTables, 'Transport fee tables are incomplete.');
+$transportFeePermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'transport.fees.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['transport.fees.collect','transport.fees.manage','transport.fees.view'], $transportFeePermissions, 'Transport fee permissions are incomplete.');
+$transportFeePaymentForeignKeys = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='trn_transport_fee_payment_allocations' AND CONSTRAINT_NAME='fk_trn_transport_payment_allocation_payment' AND COLUMN_NAME IN ('tenant_id','institution_id','payment_id')")->fetchColumn();
+assertSameValue(3, $transportFeePaymentForeignKeys, 'Transport collections must reference institution-scoped shared payments.');
+$transportFeeDemandForeignKeys = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='trn_transport_fee_payment_allocations' AND CONSTRAINT_NAME='fk_trn_transport_payment_allocation_demand' AND COLUMN_NAME IN ('tenant_id','institution_id','fee_demand_id')")->fetchColumn();
+assertSameValue(3, $transportFeeDemandForeignKeys, 'Transport collections must reference institution-scoped transport demands.');
+
 $activeAllocationUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='trn_student_allocations' AND index_name='uq_trn_student_allocation_active_enrollment' AND non_unique=0")->fetchColumn();
 assertSameValue(1, $activeAllocationUnique, 'An enrolment must have at most one active transport allocation.');
 $allocationEnrollmentForeignKey = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='trn_student_allocations' AND CONSTRAINT_NAME='fk_trn_student_allocation_enrollment' AND COLUMN_NAME IN ('tenant_id','institution_id','enrollment_id','student_id')")->fetchColumn();
