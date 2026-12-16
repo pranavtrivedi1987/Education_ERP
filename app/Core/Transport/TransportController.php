@@ -44,6 +44,9 @@ final class TransportController
                 .'<label>Emergency contact phone<input name="emergency_contact_phone" maxlength="40" value="'.$this->e((string)($settings['emergency_contact_phone']??'')).'"></label></div>'
                 .'<label>Notes<input name="notes" maxlength="500" value="'.$this->e((string)($settings['notes']??'')).'"></label><button>Save settings</button></form></section>';
         }
+        if($canSettings&&!$this->allows($user,$context,'transport.settings.manage')){
+            $html.='<section><h2>Transport settings</h2><p>Status: '.($enabled?'Enabled':'Disabled').'</p><p>Emergency contact: '.$this->e((string)($settings['emergency_contact_name']??'—')).' · '.$this->e((string)($settings['emergency_contact_phone']??'—')).'</p><p>'.$this->e((string)($settings['notes']??'')).'</p></section>';
+        }
         if(!$enabled){$html.='<p><strong>Transport is disabled for this institution.</strong> Enable it in settings to manage vehicles, drivers and routes.</p>';return $this->page($html,$context);}
         if($canVehicles){
         if($this->allows($user,$context,'transport.vehicles.manage')){
