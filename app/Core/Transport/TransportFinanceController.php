@@ -74,9 +74,10 @@ final class TransportFinanceController
             $from=$this->date($request,'effective_from'); $to=$this->date($request,'effective_to');
             if($from!==null&&$to!==null&&$to<$from)throw new \InvalidArgumentException('Effective end date must not precede the start date.');
             $notes=$this->optional($request,'notes',500);
+            $this->db->beginTransaction();
             $q=$this->db->prepare("INSERT INTO trn_transport_fee_plans (tenant_id,institution_id,plan_code,plan_name,billing_cycle,amount,currency_code,effective_from,effective_to,status,notes,created_by_user_id,updated_by_user_id) VALUES (?,?,?,?,?,?,'INR',?,?,'active',?,?,?)");
             $q->execute([$t,$i,$code,$name,$cycle,$amount,$from,$to,$notes,$user->userId,$user->userId]);
-            $id=(int)$this->db->lastInsertId(); $this->audit($request,$t,$i,$user->userId,'transport_fee.plan.created','trn_transport_fee_plans',$id,['plan_code'=>$code,'billing_cycle'=>$cycle,'amount'=>$amount]);
+            $id=(int)$this->db->lastInsertId(); $this->audit($request,$t,$i,$user->userId,'transport_fee.plan.created','trn_transport_fee_plans',$id,['plan_code'=>$code,'billing_cycle'=>$cycle,'amount'=>$amount]); $this->db->commit();
             return Response::redirect('/transport/fees?institution_id='.$i);
         } catch (\InvalidArgumentException $e) { return Response::html($this->e($e->getMessage()),422); }
         catch (Throwable $e) { error_log('Transport fee plan failed: '.$e->getMessage()); return Response::html('Unable to create transport fee plan. The plan code may already exist.',409); }
@@ -96,7 +97,7 @@ final class TransportFinanceController
             $dueDate=\DateTimeImmutable::createFromFormat('!Y-m-d',$due);
             if(!$dueDate||$dueDate->format('Y-m-d')!==$due||$due<gmdate('Y-m-d'))throw new \InvalidArgumentException('Enter a valid due date that is not before today.');
             $this->db->beginTransaction();
-            $allocation=$this->one("SELECT allocation_id FROM trn_student_allocations WHERE tenant_id=? AND institution_id=? AND allocation_id=? AND status='active' AND start_date<=? AND (end_date IS NULL OR end_date>=?) FOR UPDATE",[$t,$i,$allocationId,$start,$end]);
+            $allocation=$this->one("SELECT a.allocation_id FROM trn_student_allocations a INNER JOIN stu_student_enrollments e ON e.tenant_id=a.tenant_id AND e.institution_id=a.institution_id AND e.enrollment_id=a.enrollment_id WHERE a.tenant_id=? AND a.institution_id=? AND a.allocation_id=? AND a.status='active' AND e.status='active' AND a.start_date<=? AND (a.end_date IS NULL OR a.end_date>=?) FOR UPDATE",[$t,$i,$allocationId,$start,$end]);
             if(!$allocation)throw new \InvalidArgumentException('Active student transport allocation not found for the billing period.');
             $duplicate=$this->one("SELECT fee_demand_id FROM trn_transport_fee_demands WHERE tenant_id=? AND institution_id=? AND allocation_id=? AND fee_plan_id=? AND period_start=? AND period_end=? LIMIT 1",[$t,$i,$allocationId,$planId,$start,$end]);
             if($duplicate)throw new \InvalidArgumentException('A transport fee demand already exists for this allocation and period.');
