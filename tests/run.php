@@ -15,6 +15,31 @@ $assert = static function (bool $condition, string $message = 'Assertion failed'
     if (!$condition) throw new RuntimeException($message);
 };
 
+
+$test('operational accounting mappings enforce correct debit and credit account types', static function () use ($assert): void {
+    $valid = [
+        ['hostel_fee_collection','asset','income'],
+        ['canteen_order_sale','asset','income'],
+        ['inventory_receipt','asset','liability'],
+        ['inventory_issue','expense','asset'],
+        ['payroll_payment','liability','asset'],
+        ['fee_refund','expense','asset'],
+    ];
+    foreach ($valid as [$source,$debit,$credit]) {
+        $assert(EducationERP\Core\Accounting\AccountingSourcePolicy::supports($source), 'Expected source type to be supported: '.$source);
+        $assert(EducationERP\Core\Accounting\AccountingSourcePolicy::validMapping($source,$debit,$credit), 'Expected valid account mapping for '.$source);
+    }
+    foreach ([
+        ['hostel_fee_collection','income','asset'],
+        ['canteen_order_sale','asset','liability'],
+        ['inventory_receipt','expense','liability'],
+        ['inventory_issue','asset','expense'],
+        ['payroll_payment','expense','asset'],
+        ['unknown_source','asset','income'],
+    ] as [$source,$debit,$credit]) {
+        $assert(!EducationERP\Core\Accounting\AccountingSourcePolicy::validMapping($source,$debit,$credit), 'Invalid account mapping must be rejected for '.$source);
+    }
+});
 $test('library circulation policy validates dates and prevents retroactive or excessive due dates', static function () use ($assert): void {
     foreach ([['2026-12-16','2026-12-15'],['2026-02-30','2026-03-01'],['not-a-date','2026-12-20'],['2026-12-16','2027-12-17']] as [$issue,$due]) {
         $rejected=false;

@@ -46,8 +46,8 @@ final class AccountingController
             $html.='<section><h2>Create account</h2><form method="post" action="/accounting/accounts">'.$this->hidden($context).'<label>Account code <input name="account_code" maxlength="30" required></label><label>Account name <input name="account_name" maxlength="160" required></label><label>Type <select name="account_type" required><option value="asset">Asset</option><option value="liability">Liability</option><option value="equity">Equity</option><option value="income">Income</option><option value="expense">Expense</option></select></label><button>Create account</button></form></section>';
         }
         if($canMappings){
-            $html.='<section><h2>Automatic posting mappings</h2><p>Map each operational transaction to the debit and credit accounts used by your institution. Collections require an asset debit and income credit; payroll payments debit a salary-payable liability and credit an asset account. Refunds debit an income/expense account and credit an asset account. Payroll payment events remain pending until their payroll run has a posted accrual.</p>';
-            $sources=['student_fee_collection'=>'Student / admission fee collection','transport_fee_collection'=>'Transport fee collection','payroll_payment'=>'Payroll payment','fee_refund'=>'Processed fee refund'];
+            $html.='<section><h2>Automatic posting mappings</h2><p>Map each operational transaction to the debit and credit accounts used by your institution. Collections and canteen sales debit an asset and credit income; inventory receipts debit inventory asset and credit supplier liability; stock issues debit expense and credit inventory asset. Payroll payments debit salary-payable liability and credit an asset. Refunds debit income/expense and credit an asset. Payroll payment events remain pending until their payroll run has a posted accrual.</p>';
+            $sources=['student_fee_collection'=>'Student / admission fee collection','transport_fee_collection'=>'Transport fee collection','payroll_payment'=>'Payroll payment','fee_refund'=>'Processed fee refund','hostel_fee_collection'=>'Hostel fee collection','canteen_order_sale'=>'Canteen order sale (receivable)','inventory_receipt'=>'Inventory purchase receipt','inventory_issue'=>'Inventory stock issue'];
             foreach($sources as $key=>$label){
                 $current=$mappingByKey[$key]??[];
                 $html.='<form method="post" action="/accounting/mappings">'.$this->hidden($context).'<input type="hidden" name="source_key" value="'.$this->e($key).'"><strong>'.$this->e($label).'</strong><label>Debit account <select name="debit_account_id" required><option value="">Select account</option>';
@@ -164,7 +164,7 @@ final class AccountingController
         if(!$this->csrf($request))return Response::html('Invalid session token.',419);
         $scope=$this->scope($request,'accounting.mappings.manage');if($scope instanceof Response)return $scope;[$user,$context]=$scope;
         $source=$this->input($request,'source_key');$debit=$this->id($request,'debit_account_id');$credit=$this->id($request,'credit_account_id');
-        $allowed=['student_fee_collection','transport_fee_collection','payroll_payment','fee_refund'];
+        $allowed=['student_fee_collection','transport_fee_collection','payroll_payment','fee_refund','hostel_fee_collection','canteen_order_sale','inventory_receipt','inventory_issue'];
         if(!in_array($source,$allowed,true)||$debit<1||$credit<1||$debit===$credit)return Response::html('Choose a supported source and two different accounts.',422);
         try{
             $this->db->beginTransaction();
@@ -172,12 +172,7 @@ final class AccountingController
             $q->execute([$user->tenantId,$context->institutionId,$debit,$credit]);$rows=$q->fetchAll(PDO::FETCH_KEY_PAIR);
             if(count($rows)!==2)throw new InvalidArgumentException('Both accounts must be active and belong to this institution.');
             $debitType=$rows[$debit]??null;$creditType=$rows[$credit]??null;
-            $valid=match($source){
-                'student_fee_collection','transport_fee_collection'=>$debitType==='asset'&&$creditType==='income',
-                'payroll_payment'=>$debitType==='liability'&&$creditType==='asset',
-                'fee_refund'=>in_array($debitType,['income','expense'],true)&&$creditType==='asset',
-                default=>false,
-            };
+            $valid=AccountingSourcePolicy::validMapping($source,(string)$debitType,(string)$creditType);
             if(!$valid)throw new InvalidArgumentException('The selected account types do not match this transaction type.');
             $q=$this->db->prepare("INSERT INTO acc_source_mappings(tenant_id,institution_id,source_key,debit_account_id,credit_account_id,status,created_by_user_id,updated_by_user_id) VALUES(?,?,?,?,?,'active',?,?) ON DUPLICATE KEY UPDATE debit_account_id=VALUES(debit_account_id),credit_account_id=VALUES(credit_account_id),status='active',updated_by_user_id=VALUES(updated_by_user_id)");
             $q->execute([$user->tenantId,$context->institutionId,$source,$debit,$credit,$user->userId,$user->userId]);

@@ -321,6 +321,8 @@ final class InventoryController
             $receiptTransactionId=$this->postTransaction($tenant,$institution,$user->userId,'receipt',$date,$reference,'Supplier delivery received',$line['purchase_order_id'],[
                 ['item_id'=>(int)$line['item_id'],'location_id'=>$locationId,'quantity'=>$quantity,'unit_cost'=>$line['unit_cost'],'purchase_order_line_id'=>$lineId,'related_transaction_line_id'=>null,'is_opening_balance'=>0,'notes'=>'Purchase receipt']
             ]);
+            $receiptAmount=number_format((float)$quantity*(float)$line['unit_cost'],2,'.','');
+            if((float)$receiptAmount>0)AccountingSourcePoster::record($this->db,$tenant,$institution,$user->userId,'inventory_receipt',$receiptTransactionId,$date,'Inventory supplier receipt '.$receiptTransactionId,$receiptAmount,'INR');
             $newReceived=number_format((float)$line['received_quantity']+(float)$quantity,3,'.','');
             $this->db->prepare('UPDATE inv_purchase_order_lines SET received_quantity=? WHERE tenant_id=? AND institution_id=? AND purchase_order_line_id=?')->execute([$newReceived,$tenant,$institution,$lineId]);
             $counts=$this->one("SELECT COUNT(*) AS total_lines,SUM(received_quantity>=quantity) AS complete_lines FROM inv_purchase_order_lines WHERE tenant_id=? AND institution_id=? AND purchase_order_id=?",[$tenant,$institution,$line['purchase_order_id']]);
@@ -357,14 +359,27 @@ final class InventoryController
                 $existing=$this->one('SELECT COUNT(*) AS movements FROM inv_stock_transaction_lines WHERE tenant_id=? AND institution_id=? AND item_id=? AND location_id=?',[$tenant,$institution,$item,$location]);
                 if((int)$existing['movements']>0)throw new InvalidArgumentException('Opening stock can only be recorded before the first movement for this item and location.');
             }
+            $issueUnitCost=(string)$stockItem['default_unit_cost'];
             if(in_array($type,['adjustment_out','issue'],true)){
                 $balance=$this->balance($tenant,$institution,$item,$location);
                 if((float)$quantity>(float)$balance+0.000001)throw new InvalidArgumentException('Insufficient stock at the selected location.');
+                if($type==='issue'){
+                    $valuation=$this->one("SELECT
+                        COALESCE(SUM(CASE WHEN t.transaction_type IN ('opening','receipt','adjustment_in','return') THEN l.quantity*l.unit_cost WHEN t.transaction_type IN ('adjustment_out','issue') THEN -l.quantity*l.unit_cost ELSE 0 END),0) AS inventory_value,
+                        COALESCE(SUM(CASE WHEN t.transaction_type IN ('opening','receipt','adjustment_in','return') THEN l.quantity WHEN t.transaction_type IN ('adjustment_out','issue') THEN -l.quantity ELSE 0 END),0) AS on_hand
+                        FROM inv_stock_transaction_lines l INNER JOIN inv_stock_transactions t ON t.tenant_id=l.tenant_id AND t.institution_id=l.institution_id AND t.transaction_id=l.transaction_id
+                        WHERE l.tenant_id=? AND l.institution_id=? AND l.item_id=? AND l.location_id=? AND t.status='posted'",[$tenant,$institution,$item,$location]);
+                    if((float)$valuation['on_hand']>0)$issueUnitCost=number_format(max(0,(float)$valuation['inventory_value']/(float)$valuation['on_hand']),2,'.','');
+                }
             }
             $transactionId=$this->postTransaction($tenant,$institution,$user->userId,$type,$date,$reference,$notes,null,[
-                ['item_id'=>$item,'location_id'=>$location,'quantity'=>$quantity,'unit_cost'=>$stockItem['default_unit_cost'],'purchase_order_line_id'=>null,'related_transaction_line_id'=>null,'is_opening_balance'=>$type==='opening' ? 1 : 0,'notes'=>$notes]
+                ['item_id'=>$item,'location_id'=>$location,'quantity'=>$quantity,'unit_cost'=>$issueUnitCost,'purchase_order_line_id'=>null,'related_transaction_line_id'=>null,'is_opening_balance'=>$type==='opening' ? 1 : 0,'notes'=>$notes]
             ]);
             $event=match($type){'opening'=>'inventory.stock.opening_posted','adjustment_in'=>'inventory.stock.adjusted_in','adjustment_out'=>'inventory.stock.adjusted_out','issue'=>'inventory.stock.issued'};
+            if($type==='issue'){
+                $issueAmount=number_format((float)$quantity*(float)$issueUnitCost,2,'.','');
+                if((float)$issueAmount>0)AccountingSourcePoster::record($this->db,$tenant,$institution,$user->userId,'inventory_issue',$transactionId,$date,'Inventory stock issue '.$transactionId,$issueAmount,'INR');
+            }
             $this->audit($tenant,$institution,$user->userId,$event,'inv_stock_transactions',$transactionId);
             $this->db->commit();
         } catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}

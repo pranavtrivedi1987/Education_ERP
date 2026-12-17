@@ -1,0 +1,29 @@
+<?php
+declare(strict_types=1);
+
+namespace EducationERP\Core\Accounting;
+
+/** Central account-type rules for operational journal source mappings. */
+final class AccountingSourcePolicy
+{
+    public static function supports(string $sourceKey): bool
+    {
+        return in_array($sourceKey, [
+            'student_fee_collection','transport_fee_collection','payroll_payment','fee_refund',
+            'hostel_fee_collection','canteen_order_sale','inventory_receipt','inventory_issue',
+        ], true);
+    }
+
+    public static function validMapping(string $sourceKey, string $debitType, string $creditType): bool
+    {
+        return match ($sourceKey) {
+            'student_fee_collection','transport_fee_collection','hostel_fee_collection','canteen_order_sale'
+                => $debitType === 'asset' && $creditType === 'income',
+            'inventory_receipt' => $debitType === 'asset' && $creditType === 'liability',
+            'inventory_issue' => $debitType === 'expense' && $creditType === 'asset',
+            'payroll_payment' => $debitType === 'liability' && $creditType === 'asset',
+            'fee_refund' => in_array($debitType, ['income','expense'], true) && $creditType === 'asset',
+            default => false,
+        };
+    }
+}
