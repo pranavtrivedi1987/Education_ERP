@@ -161,7 +161,7 @@ def main() -> int:
             flags=re.IGNORECASE,
         )
         references = re.findall(
-            r"REFERENCES\s+([A-Za-z0-9_]+)",
+            r"\\bREFERENCES\\s+([A-Za-z0-9_]+)\\b",
             sql,
             flags=re.IGNORECASE,
         )
