@@ -27,14 +27,13 @@ $test('all route controller references have explicit namespace imports', static 
         $assert(str_contains($routes, $import), 'Missing route controller import: ' . $import);
     }
     foreach ([
-        EducationERP\\Core\\Staff\\StaffAttendanceController::class,
-        EducationERP\\Core\\Staff\\StaffLeaveController::class,
-        EducationERP\\Core\\Accounting\\CashFlowStatementController::class,
+        'EducationERP\\Core\\Staff\\StaffAttendanceController',
+        'EducationERP\\Core\\Staff\\StaffLeaveController',
+        'EducationERP\\Core\\Accounting\\CashFlowStatementController',
     ] as $class) {
         $assert(class_exists($class), 'Route controller must autoload: ' . $class);
     }
 });
-
 $test('session secure-cookie configuration parses textual boolean values correctly', static function () use ($assert): void {
     $policy = EducationERP\Core\Security\SessionManager::class;
     $method = new ReflectionMethod($policy, 'secureCookieEnabled');
