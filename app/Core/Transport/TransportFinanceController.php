@@ -140,7 +140,7 @@ final class TransportFinanceController
             $q=$this->db->prepare("UPDATE trn_transport_fee_demands SET status=? WHERE tenant_id=? AND institution_id=? AND fee_demand_id=?");
             $q->execute([$status,$t,$i,$demandId]);
             $this->audit($request,$t,$i,$user->userId,'transport_fee.payment.posted','fin_payments',$paymentId,['payment_number'=>$paymentNumber,'receipt_number'=>$receipt,'fee_demand_id'=>$demandId,'amount'=>$amount]);
-            \\EducationERP\\Core\\Accounting\\AccountingSourcePoster::record($this->db,$t,$i,$user->userId,'transport_fee_collection',$paymentId,gmdate('Y-m-d'),'Transport fee collection '.$paymentNumber,number_format($cents/100,2,'.',''),(string)$d['currency_code']);
+            \EducationERP\Core\Accounting\AccountingSourcePoster::record($this->db,$t,$i,$user->userId,'transport_fee_collection',$paymentId,gmdate('Y-m-d'),'Transport fee collection '.$paymentNumber,number_format($cents/100,2,'.',''),(string)$d['currency_code']);
             $this->db->commit();
             return Response::redirect('/transport/fees?institution_id='.$i);
         } catch (\InvalidArgumentException $e) { if($this->db->inTransaction())$this->db->rollBack(); return Response::html($this->e($e->getMessage()),422); }
