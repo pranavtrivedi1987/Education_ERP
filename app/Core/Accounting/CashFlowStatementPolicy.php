@@ -53,17 +53,72 @@ final class CashFlowStatementPolicy
             $weights = ['operating'=>0,'investing'=>0,'financing'=>0,'unclassified'=>abs($cashNet)];
             $totalWeight = abs($cashNet);
         }
-        $remaining = abs($cashNet);
+        if ($cashNet === PHP_INT_MIN) {
+            throw new InvalidArgumentException('Cash movement exceeds the supported integer-cent range.');
+        }
+        $amount = abs($cashNet);
         $result = ['operating'=>0,'investing'=>0,'financing'=>0,'unclassified'=>0];
         $active = array_keys(array_filter($weights, static fn(int $weight): bool => $weight > 0));
-        foreach ($active as $index=>$category) {
-            $share = $index === count($active)-1
-                ? $remaining
-                : (int)round((float)abs($cashNet) * ($weights[$category] / $totalWeight));
-            $remaining -= $share;
-            $result[$category] = $cashNet > 0 ? $share : -$share;
+        $remainders = [];
+        $allocated = 0;
+        foreach ($active as $position=>$category) {
+            [$share,$remainder] = self::multiplyDivideFloor($amount,$weights[$category],$totalWeight);
+            $result[$category] = $share;
+            $allocated += $share;
+            $remainders[$category] = ['remainder'=>$remainder,'position'=>$position];
+        }
+        $unallocated = $amount - $allocated;
+        $ranked = $active;
+        usort($ranked, static function (string $left,string $right) use ($remainders): int {
+            $byRemainder = $remainders[$right]['remainder'] <=> $remainders[$left]['remainder'];
+            return $byRemainder !== 0 ? $byRemainder : ($remainders[$left]['position'] <=> $remainders[$right]['position']);
+        });
+        for ($index=0;$index<$unallocated;$index++) {
+            $result[$ranked[$index]]++;
+        }
+        if ($cashNet < 0) {
+            foreach ($result as $category=>$share) $result[$category] = -$share;
         }
         return $result;
+    }
+
+    /**
+     * Return floor(amount * weight / total) and its exact remainder without
+     * multiplying two potentially large monetary integers directly.
+     *
+     * @return array{0:int,1:int}
+     */
+    private static function multiplyDivideFloor(int $amount,int $weight,int $total): array
+    {
+        if ($amount < 0 || $weight < 0 || $total < 1 || $weight > $total) {
+            throw new InvalidArgumentException('Invalid cash-flow allocation ratio.');
+        }
+        $quotient = 0;
+        $remainder = 0;
+        $addQuotient = intdiv($amount,$total);
+        $addRemainder = $amount % $total;
+        while ($weight > 0) {
+            if (($weight & 1) === 1) {
+                $quotient += $addQuotient;
+                if ($addRemainder > 0 && $remainder >= $total - $addRemainder) {
+                    $remainder -= ($total - $addRemainder);
+                    $quotient++;
+                } else {
+                    $remainder += $addRemainder;
+                }
+            }
+            $weight = intdiv($weight,2);
+            if ($weight > 0) {
+                $addQuotient *= 2;
+                if ($addRemainder > 0 && $addRemainder >= $total - $addRemainder) {
+                    $addRemainder -= ($total - $addRemainder);
+                    $addQuotient++;
+                } else {
+                    $addRemainder += $addRemainder;
+                }
+            }
+        }
+        return [$quotient,$remainder];
     }
 
     private static function cents(string $amount): int
