@@ -1001,20 +1001,20 @@ $test('institution analytics report policy restricts report keys and date ranges
 
 
 $test('supplier GST report policy validates date ranges and ITC filters', static function () use ($assert): void {
-    $range = EducationERP\\Core\\Inventory\\SupplierGstReportPolicy::dateRange('2026-04-01', '2026-04-30', '2026-05-01');
+    $range = EducationERP\Core\Inventory\SupplierGstReportPolicy::dateRange('2026-04-01', '2026-04-30', '2026-05-01');
     $assert($range === ['from' => '2026-04-01', 'to' => '2026-04-30'], 'Valid supplier GST report dates must be retained.');
     foreach ([['2026-04-02','2026-04-01'], ['2026-02-30','2026-03-01'], ['bad','2026-04-01'], ['1999-12-31','2000-01-01'], ['2026-04-01','2026-05-02']] as [$from,$to]) {
         $rejected = false;
-        try { EducationERP\\Core\\Inventory\\SupplierGstReportPolicy::dateRange($from,$to,'2026-05-01'); }
+        try { EducationERP\Core\Inventory\SupplierGstReportPolicy::dateRange($from,$to,'2026-05-01'); }
         catch (InvalidArgumentException) { $rejected = true; }
         $assert($rejected, 'Invalid, reversed, pre-2000, or future supplier GST report dates must be rejected.');
     }
     foreach (['all','pending','eligible','ineligible'] as $status) {
-        $assert(EducationERP\\Core\\Inventory\\SupplierGstReportPolicy::status($status) === $status, 'Valid ITC status must be retained.');
+        $assert(EducationERP\Core\Inventory\SupplierGstReportPolicy::status($status) === $status, 'Valid ITC status must be retained.');
     }
     foreach (['unknown','', '../eligible'] as $status) {
         $rejected = false;
-        try { EducationERP\\Core\\Inventory\\SupplierGstReportPolicy::status($status); }
+        try { EducationERP\Core\Inventory\SupplierGstReportPolicy::status($status); }
         catch (InvalidArgumentException) { $rejected = true; }
         $assert($rejected, 'Invalid ITC status must be rejected.');
     }
