@@ -51,6 +51,27 @@ final class PortalController
                 $percent=$total>0?number_format(($attended/$total)*100,1).'%':'—';
                 $body.='<p>Current class/offering: '.$this->e((string)$link['offering_name']).' · Academic year: '.$this->e((string)$link['year_name'])
                     .' · Attendance: '.$attended.'/'.$total.' ('.$percent.')</p>';
+                $feeRows=$this->rows("SELECT d.demand_number,d.demand_date,d.due_date,d.currency_code,d.net_amount,d.status,
+                    COALESCE(SUM(CASE WHEN p.payment_id IS NOT NULL THEN pa.allocated_amount ELSE 0 END),0) AS paid_amount
+                    FROM fin_fee_demands d
+                    LEFT JOIN fin_payment_allocations pa ON pa.tenant_id=d.tenant_id AND pa.institution_id=d.institution_id AND pa.fee_demand_id=d.fee_demand_id
+                    LEFT JOIN fin_payments p ON p.tenant_id=pa.tenant_id AND p.institution_id=pa.institution_id AND p.payment_id=pa.payment_id AND p.status='posted'
+                    WHERE d.tenant_id=? AND d.institution_id=? AND d.enrollment_id=?
+                    GROUP BY d.fee_demand_id,d.demand_number,d.demand_date,d.due_date,d.currency_code,d.net_amount,d.status
+                    ORDER BY d.demand_date DESC,d.fee_demand_id DESC LIMIT 100",[$tenant,$institution,$enrollmentId]);
+                $body.='<h3>Fee demands and payment history</h3><table><tr><th>Demand</th><th>Date</th><th>Due date</th><th>Amount</th><th>Paid</th><th>Balance</th><th>Status</th></tr>';
+                $feeBalanceCents=0;
+                foreach($feeRows as $fee) {
+                    $amountCents=(int)round((float)$fee['net_amount']*100);
+                    $paidCents=(int)round((float)$fee['paid_amount']*100);
+                    $outstandingCents=max(0,$amountCents-$paidCents);
+                    $feeBalanceCents+=$outstandingCents;
+                    $currency=$this->e($fee['currency_code']);
+                    $body.='<tr><td>'.$this->e($fee['demand_number']).'</td><td>'.$this->e($fee['demand_date']).'</td><td>'.$this->e((string)($fee['due_date']??'—')).'</td><td>'.$currency.' '.$this->e(number_format($amountCents/100,2,'.','')).'</td><td>'.$currency.' '.$this->e(number_format($paidCents/100,2,'.','')).'</td><td>'.$currency.' '.$this->e(number_format($outstandingCents/100,2,'.','')).'</td><td>'.$this->e(ucfirst($fee['status'])).'</td></tr>';
+                }
+                if($feeRows===[]) $body.='<tr><td colspan="7">No fee demands are available.</td></tr>';
+                $body.='</table>';
+                if($feeRows!==[]) $body.='<p><strong>Total outstanding:</strong> '.$this->e($feeRows[0]['currency_code']).' '.$this->e(number_format($feeBalanceCents/100,2,'.','')).'</p>';
                 $slots=$this->rows("SELECT weekday,period_number,start_time,end_time,room_label FROM acad_timetable_entries WHERE tenant_id=? AND institution_id=? AND academic_year_id=? AND offering_id=? AND status='active' ORDER BY weekday,period_number",[$tenant,$institution,(int)$link['academic_year_id'],(int)$link['offering_id']]);
                 if($slots!==[]) {
                     $days=[1=>'Monday',2=>'Tuesday',3=>'Wednesday',4=>'Thursday',5=>'Friday',6=>'Saturday',7=>'Sunday'];
