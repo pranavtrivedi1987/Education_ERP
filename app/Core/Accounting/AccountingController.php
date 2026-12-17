@@ -345,13 +345,15 @@ final class AccountingController
             $q->execute([$user->tenantId,$context->institutionId,$id]);$original=$q->fetch(PDO::FETCH_ASSOC);
             if(!$original)throw new InvalidArgumentException('Journal voucher was not found.');
             AccountingPolicy::validateTransition((string)$original['status'],'reversed');
-            AccountingPeriodGuard::assertOpen($this->db,$user->tenantId,(int)$context->institutionId,(string)$original['journal_date']);
+            // A reversal is a new posting in the current open period; it must not rewrite the original voucher date.
+            $reversalDate=gmdate('Y-m-d');
+            AccountingPeriodGuard::assertOpen($this->db,$user->tenantId,(int)$context->institutionId,$reversalDate);
             BankReconciliationGuard::lockAndAssertReversalAllowed($this->db,$user->tenantId,(int)$context->institutionId,$id);
             $lines=$this->rows('SELECT account_id,line_description,debit_amount,credit_amount FROM acc_journal_lines WHERE tenant_id=? AND institution_id=? AND journal_id=? ORDER BY journal_line_id',[$user->tenantId,$context->institutionId,$id]);
             if(count($lines)<2)throw new InvalidArgumentException('The original journal has no valid lines to reverse.');
             $voucher='REV-'.gmdate('YmdHis').'-'.strtoupper(bin2hex(random_bytes(3)));
             $q=$this->db->prepare("INSERT INTO acc_journals(tenant_id,institution_id,voucher_number,journal_date,narration,status,created_by_user_id,posted_by_user_id,posted_at) VALUES(?,?,?,?,?,'posted',?,?,UTC_TIMESTAMP(6))");
-            $q->execute([$user->tenantId,$context->institutionId,$voucher,gmdate('Y-m-d'),'Reversal of '.$original['voucher_number'].': '.$original['narration'],$user->userId,$user->userId]);$reverseId=(int)$this->db->lastInsertId();
+            $q->execute([$user->tenantId,$context->institutionId,$voucher,$reversalDate,'Reversal of '.$original['voucher_number'].': '.$original['narration'],$user->userId,$user->userId]);$reverseId=(int)$this->db->lastInsertId();
             $insert=$this->db->prepare('INSERT INTO acc_journal_lines(tenant_id,institution_id,journal_id,account_id,line_description,debit_amount,credit_amount) VALUES(?,?,?,?,?,?,?)');
             foreach($lines as $line)$insert->execute([$user->tenantId,$context->institutionId,$reverseId,$line['account_id'],'Reversal: '.(string)($line['line_description']??''),$line['credit_amount'],$line['debit_amount']]);
             $q=$this->db->prepare("UPDATE acc_journals SET status='reversed',reversal_journal_id=? WHERE tenant_id=? AND institution_id=? AND journal_id=? AND status='posted'");
