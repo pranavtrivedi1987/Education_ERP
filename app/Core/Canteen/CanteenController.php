@@ -203,9 +203,15 @@ final class CanteenController
   try{
    $id=$this->id($r,'subscription_id');$next=$this->input($r,'status');if($id<1)throw new InvalidArgumentException('Select a valid subscription.');
    $this->db->beginTransaction();
-   $sub=$this->one('SELECT subscription_id,status FROM can_meal_subscriptions WHERE tenant_id=? AND institution_id=? AND subscription_id=? FOR UPDATE',[$u->tenantId,$c->institutionId,$id]);
+   $sub=$this->one('SELECT subscription_id,status,meal_slot,enrollment_id,valid_from,valid_until FROM can_meal_subscriptions WHERE tenant_id=? AND institution_id=? AND subscription_id=? FOR UPDATE',[$u->tenantId,$c->institutionId,$id]);
    if(!$sub)throw new InvalidArgumentException('Meal subscription not found.');
    CanteenPolicy::validateSubscriptionStatus((string)$sub['status'],$next);
+   if($next==='active'){
+    $enrollment=$this->one("SELECT enrollment_id FROM stu_student_enrollments WHERE tenant_id=? AND institution_id=? AND enrollment_id=? AND status='active' FOR UPDATE",[$u->tenantId,$c->institutionId,(int)$sub['enrollment_id']]);
+    if(!$enrollment)throw new InvalidArgumentException('Only subscriptions for an active enrollment can be reactivated.');
+    $overlap=$this->one("SELECT subscription_id FROM can_meal_subscriptions WHERE tenant_id=? AND institution_id=? AND enrollment_id=? AND meal_slot=? AND status='active' AND valid_from<=? AND valid_until>=? AND subscription_id<>? LIMIT 1 FOR UPDATE",[$u->tenantId,$c->institutionId,(int)$sub['enrollment_id'],$sub['meal_slot'],$sub['valid_until'],$sub['valid_from'],$id]);
+    if($overlap)throw new InvalidArgumentException('Another active subscription already covers part of this date range for that meal.');
+   }
    $q=$this->db->prepare('UPDATE can_meal_subscriptions SET status=? WHERE tenant_id=? AND institution_id=? AND subscription_id=?');
    $q->execute([$next,$u->tenantId,$c->institutionId,$id]);
    $this->audit($u->tenantId,$c->institutionId,$u->userId,'canteen.subscription.'.$next,'can_meal_subscriptions',$id);
