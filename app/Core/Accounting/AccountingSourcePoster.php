@@ -64,7 +64,7 @@ final class AccountingSourcePoster
 
         try {
             AccountingPeriodGuard::assertOpen($db,$tenant,$institution,(string)$row['event_date']);
-        } catch (\\InvalidArgumentException) {
+        } catch (\InvalidArgumentException) {
             return false;
         }
         $voucher='SRC-'.strtoupper(substr(hash('sha256',$sourceKey.':'.$sourceId.':'.$tenant.':'.$institution),0,24));
