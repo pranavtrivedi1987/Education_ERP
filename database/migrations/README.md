@@ -395,6 +395,7 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 
 - Adds institution-scoped mappings from student/admission fee collections, transport collections, payroll payments, and processed fee refunds to debit and credit ledger accounts.
 - Adds an idempotent source-event queue. Operational transactions create a pending source event in the same database transaction; when a valid mapping exists, the event becomes a posted double-entry journal.
+- Only transactions recorded after this migration are queued; historical payments and refunds are not automatically backfilled.
 - Mapping validation enforces asset/income accounts for collections, expense/asset accounts for payroll payments, and income-or-expense/asset accounts for refunds.
 - Mapping changes automatically post eligible pending INR events. Non-INR events remain pending because the current general ledger is single-currency.
 - Source references are unique per institution and source type, preventing duplicate journal creation. Manual journals remain unaffected.
