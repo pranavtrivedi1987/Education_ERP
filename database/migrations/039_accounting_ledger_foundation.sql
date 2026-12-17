@@ -77,11 +77,11 @@ CREATE TABLE acc_journal_lines (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO auth_permissions(permission_key,module_key,description,is_active) VALUES
-('accounting.view','accounting','View chart of accounts, journals and trial balance',1),
-('accounting.accounts.manage','accounting','Create and manage institution chart of accounts',1),
-('accounting.journals.create','accounting','Create balanced draft journal vouchers',1),
-('accounting.journals.post','accounting','Post draft journal vouchers to the ledger',1),
-('accounting.journals.reverse','accounting','Reverse posted journal vouchers',1)
+('accounting.view','fees','View chart of accounts, journals and trial balance',1),
+('accounting.accounts.manage','fees','Create and manage institution chart of accounts',1),
+('accounting.journals.create','fees','Create balanced draft journal vouchers',1),
+('accounting.journals.post','fees','Post draft journal vouchers to the ledger',1),
+('accounting.journals.reverse','fees','Reverse posted journal vouchers',1)
 ON DUPLICATE KEY UPDATE module_key=VALUES(module_key),description=VALUES(description),is_active=VALUES(is_active);
 
 INSERT IGNORE INTO auth_role_permissions(tenant_id,role_id,permission_id)
