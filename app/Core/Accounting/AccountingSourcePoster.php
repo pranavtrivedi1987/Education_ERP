@@ -49,7 +49,7 @@ final class AccountingSourcePoster
 
         $valid = match($sourceKey) {
             'student_fee_collection','transport_fee_collection' => $map['debit_type']==='asset' && $map['credit_type']==='income',
-            'payroll_payment' => $map['debit_type']==='expense' && $map['credit_type']==='asset',
+            'payroll_payment' => $map['debit_type']==='liability' && $map['credit_type']==='asset',
             'fee_refund' => in_array($map['debit_type'],['income','expense'],true) && $map['credit_type']==='asset',
             default => false,
         };
