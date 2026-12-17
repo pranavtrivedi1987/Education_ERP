@@ -126,7 +126,7 @@ final class CashFlowStatementController
     private function cashBalance(int $tenant,int $institution,array $cashIds,string $date,bool $before): int
     {
         $operator = $before ? '<' : '<=';
-        $sql = "SELECT COALESCE(SUM(l.debit_amount-l.credit_amount),0) AS balance
+        $sql = "SELECT CAST(COALESCE(SUM(l.debit_amount-l.credit_amount),0) AS CHAR) AS balance
                 FROM acc_journal_lines l INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id
                 WHERE l.tenant_id=? AND l.institution_id=? AND l.account_id IN (".implode(',',array_fill(0,count($cashIds),'?')).")
                   AND j.journal_date {$operator} ? AND (j.status='posted' OR (j.status='reversed' AND EXISTS (
@@ -134,7 +134,8 @@ final class CashFlowStatementController
                     AND rv.journal_id=j.reversal_journal_id AND rv.status='posted' AND rv.journal_date>?)))";
         $params = array_merge([$tenant,$institution],$cashIds,[$date,$date]);
         $q=$this->db->prepare($sql);$q->execute($params);
-        return (int)round((float)$q->fetchColumn()*100);
+        $balance = (string)$q->fetchColumn();
+        return $balance === '' ? 0 : AccountingPolicy::moneyToCents($balance);
     }
 
     private function scope(Request $r,string $permission): array|Response
