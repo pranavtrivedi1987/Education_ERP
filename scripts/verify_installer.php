@@ -100,8 +100,8 @@ try {
         }
     };
 
-    $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 170, 'Migrated table count');
-    $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 51, 'Migration registry count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 172, 'Migrated table count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 52, 'Migration registry count');
     $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('lib_books','lib_book_copies','lib_loans')", 3, 'Library catalogue and circulation tables');
     $assertCount($pdo, "SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key IN ('accounting.bank_reconciliation.view','accounting.bank_reconciliation.manage') AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL", 2, 'Bank reconciliation administrator grants');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key LIKE 'library.%'", 4, 'Library permissions');
@@ -218,9 +218,9 @@ try {
         throw new RuntimeException('The non-empty database rejection modified existing data or created installation files.');
     }
 
-    $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'can_%'", 6, 'Canteen and mess tables');
-    $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key LIKE 'canteen.%'", 5, 'Canteen permissions');
-    $assertCount($pdo, "SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key LIKE 'canteen.%' AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL", 5, 'Canteen administrator grants');
+    $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'can_%'", 8, 'Canteen and mess tables');
+    $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key LIKE 'canteen.%'", 8, 'Canteen permissions');
+    $assertCount($pdo, "SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key LIKE 'canteen.%' AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL", 8, 'Canteen administrator grants');
     $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('acc_accounts','acc_journal_lines','acc_journals')", 3, 'Accounting ledger tables');
     $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('acc_source_mappings','acc_source_events')", 2, 'Accounting source integration tables');
     $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('acc_payroll_accrual_mappings','acc_payroll_accruals')", 2, 'Payroll accrual accounting tables');
@@ -230,12 +230,15 @@ try {
     $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='acc_year_end_closings'", 1, 'Year-end closing table');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key='accounting.year_end.close'", 1, 'Year-end closing permission');
     $assertCount($pdo, "SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key='accounting.year_end.close' AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL", 1, 'Year-end closing administrator grant');
+    $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('can_meal_subscriptions','can_meal_attendance')", 2, 'Canteen meal subscriptions and attendance');
+    $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('canteen.subscriptions.manage','canteen.attendance.manage','canteen.attendance.view')", 3, 'Canteen subscription and attendance permissions');
+    $assertCount($pdo, "SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key IN ('canteen.subscriptions.manage','canteen.attendance.manage','canteen.attendance.view') AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL", 3, 'Canteen subscription and attendance administrator grants');
     $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='stu_student_certificates'", 1, 'Student certificate register');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('student.certificates.issue','student.certificates.view')", 2, 'Student certificate permissions');
     $assertCount($pdo, "SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key IN ('student.certificates.issue','student.certificates.view') AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL", 2, 'Student certificate administrator grants');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key LIKE 'accounting.%'", 10, 'Accounting permissions');
     $assertCount($pdo, "SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key LIKE 'accounting.%' AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL", 10, 'Accounting administrator grants');
-    fwrite(STDOUT, "Installer integration verification passed: fresh install, 170 tables, 51 migrations, library circulation, student transport allocations, transport management, hostel management, inventory, staff payroll, staff leave entitlements, staff holiday calendar, staff attendance, staff, student fee, installment, student-record, attendance, and examination permissions, provisioning, private files, lock, repeat-install block, and non-empty database protection.\n");
+    fwrite(STDOUT, "Installer integration verification passed: fresh install, 172 tables, 52 migrations, library circulation, student transport allocations, transport management, hostel management, inventory, staff payroll, staff leave entitlements, staff holiday calendar, staff attendance, staff, student fee, installment, student-record, attendance, and examination permissions, provisioning, private files, lock, repeat-install block, and non-empty database protection.\n");
 } finally {
     if ($createdEnv && is_file($envPath)) {
         unlink($envPath);
