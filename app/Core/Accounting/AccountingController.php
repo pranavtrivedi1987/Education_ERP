@@ -80,6 +80,25 @@ final class AccountingController
         $html.='</table></section><section><h2>Recent ledger activity</h2><table><tr><th>Date</th><th>Voucher</th><th>Account</th><th>Narration</th><th>Debit</th><th>Credit</th></tr>';
         foreach($activity as $v)$html.='<tr><td>'.$this->e($v['journal_date']).'</td><td>'.$this->e($v['voucher_number']).'</td><td>'.$this->e($v['account_code'].' — '.$v['account_name']).'</td><td>'.$this->e($v['narration']).'</td><td>'.number_format((float)$v['debit_amount'],2).'</td><td>'.number_format((float)$v['credit_amount'],2).'</td></tr>';
         $html.='</table></section>';
+        $from=$this->reportDate($this->input($request,'report_from'))??gmdate('Y-01-01');
+        $to=$this->reportDate($this->input($request,'report_to'))??gmdate('Y-m-d');
+        if($to<$from)return Response::html('The report end date must be on or after its start date.',422);
+        $incomeRows=$this->rows("SELECT a.account_code,a.account_name,a.account_type,COALESCE(SUM(l.credit_amount-l.debit_amount),0) AS net_amount FROM acc_accounts a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.account_type='income' AND j.status='posted' AND j.journal_date BETWEEN ? AND ? GROUP BY a.account_id,a.account_code,a.account_name HAVING ABS(net_amount)>0.0001 ORDER BY a.account_code",[$tenant,$institution,$from,$to]);
+        $expenseRows=$this->rows("SELECT a.account_code,a.account_name,a.account_type,COALESCE(SUM(l.debit_amount-l.credit_amount),0) AS net_amount FROM acc_accounts a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.account_type='expense' AND j.status='posted' AND j.journal_date BETWEEN ? AND ? GROUP BY a.account_id,a.account_code,a.account_name HAVING ABS(net_amount)>0.0001 ORDER BY a.account_code",[$tenant,$institution,$from,$to]);
+        $balanceRows=$this->rows("SELECT a.account_code,a.account_name,a.account_type,COALESCE(SUM(CASE WHEN a.account_type='asset' THEN l.debit_amount-l.credit_amount ELSE l.credit_amount-l.debit_amount END),0) AS net_amount FROM acc_accounts a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.account_type IN ('asset','liability','equity') AND j.status='posted' AND j.journal_date<=? GROUP BY a.account_id,a.account_code,a.account_name,a.account_type HAVING ABS(net_amount)>0.0001 ORDER BY FIELD(a.account_type,'asset','liability','equity'),a.account_code",[$tenant,$institution,$to]);
+        $retained=$this->rows("SELECT COALESCE(SUM(CASE WHEN a.account_type='income' THEN l.credit_amount-l.debit_amount ELSE l.debit_amount-l.credit_amount END),0) AS net_amount FROM acc_accounts a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.account_type IN ('income','expense') AND j.status='posted' AND j.journal_date<=?",[$tenant,$institution,$to])[0]['net_amount']??0;
+        $incomeTotal=array_sum(array_map(static fn($r)=>(float)$r['net_amount'],$incomeRows));
+        $expenseTotal=array_sum(array_map(static fn($r)=>(float)$r['net_amount'],$expenseRows));
+        $profit=$incomeTotal-$expenseTotal;
+        $assetTotal=0.0;$liabilityTotal=0.0;$equityTotal=0.0;
+        $html.='<section><h2>Financial statements</h2><form method="get" action="/accounting"><input type="hidden" name="institution_id" value="'.$institution.'"><label>Income statement from <input type="date" name="report_from" value="'.$this->e($from).'" required></label><label>To <input type="date" name="report_to" value="'.$this->e($to).'" required></label><button>Run reports</button></form>';
+        $html.='<h3>Income statement</h3><p>Period: '.$this->e($from).' to '.$this->e($to).'</p><table><tr><th>Code</th><th>Income account</th><th>Amount (₹)</th></tr>';
+        foreach($incomeRows as $r){$amount=(float)$r['net_amount'];$html.='<tr><td>'.$this->e($r['account_code']).'</td><td>'.$this->e($r['account_name']).'</td><td>'.number_format($amount,2).'</td></tr>';}
+        $html.='<tr><th colspan="2">Total income</th><th>'.number_format($incomeTotal,2).'</th></tr><tr><th colspan="2">Total expenses</th><th>'.number_format($expenseTotal,2).'</th></tr><tr><th colspan="2">Net profit / (loss)</th><th>'.number_format($profit,2).'</th></tr></table>';
+        $html.='<h3>Balance sheet</h3><p>As at '.$this->e($to).'. Current and prior-period earnings are shown as accumulated earnings; no year-end closing entry is assumed.</p><table><tr><th>Code</th><th>Account</th><th>Category</th><th>Balance (₹)</th></tr>';
+        foreach($balanceRows as $r){$amount=(float)$r['net_amount'];if($r['account_type']==='asset')$assetTotal+=$amount;elseif($r['account_type']==='liability')$liabilityTotal+=$amount;else $equityTotal+=$amount;$html.='<tr><td>'.$this->e($r['account_code']).'</td><td>'.$this->e($r['account_name']).'</td><td>'.$this->e(ucfirst($r['account_type'])).'</td><td>'.number_format($amount,2).'</td></tr>';}
+        $equityWithEarnings=$equityTotal+(float)$retained;
+        $html.='<tr><th colspan="3">Total assets</th><th>'.number_format($assetTotal,2).'</th></tr><tr><th colspan="3">Total liabilities</th><th>'.number_format($liabilityTotal,2).'</th></tr><tr><th colspan="3">Equity accounts</th><th>'.number_format($equityTotal,2).'</th></tr><tr><th colspan="3">Accumulated earnings (not closed)</th><th>'.number_format((float)$retained,2).'</th></tr><tr><th colspan="3">Total liabilities and equity</th><th>'.number_format($liabilityTotal+$equityWithEarnings,2).'</th></tr></table></section>';
         return $this->page($html);
 
     }
@@ -201,6 +220,13 @@ final class AccountingController
             $this->db->commit();return $this->back($context);
         }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
         catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Accounting journal reversal failed: '.$e->getMessage());return Response::html('Unable to reverse journal voucher.',409);}
+    }
+
+    private function reportDate(string $value):?string
+    {
+        if($value==='')return null;
+        if(!preg_match('/^(\\d{4})-(\\d{2})-(\\d{2})$/',$value,$m)||!checkdate((int)$m[2],(int)$m[3],(int)$m[1]))return null;
+        return $value;
     }
 
     private function scope(Request $r,string $permission):array|Response
