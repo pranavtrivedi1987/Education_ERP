@@ -68,7 +68,7 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `050_student_certificate_register.sql` | 1 | Institution-scoped, append-only student certificate register and issue/view permissions | CI-verified; not production-deployed |
 | `051_canteen_meal_subscriptions_attendance.sql` | 2 | Student meal subscriptions, breakfast/lunch/dinner session slots, auditable attendance, and subscription/attendance permissions | CI-verified; not production-deployed |
 | `052_announcements_and_in_app_notifications.sql` | 1 | Institution announcements, recipient-linked in-app notifications, delivery/read tracking, and announcement permissions | CI-verified; not production-deployed |
-| **Total** | **173** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, transport management, inventory purchasing, supplier invoices and settlement, hostel facilities, student stays, hostel billing, announcements and in-app notifications, canteen order settlement, payroll accrual accounting, and year-end closing | **CI-verified; not production-deployed** |
+| **Total** | **175** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, transport management, inventory purchasing, supplier invoices and settlement, hostel facilities, student stays, hostel billing, announcements and in-app notifications, canteen order settlement, payroll accrual accounting, and year-end closing | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -437,6 +437,15 @@ The general ledger presents an institution-scoped income statement for a selecte
 - Statement status distinguishes unmatched, partially matched, and fully matched amounts. The application enforces same-direction allocations and prevents either side from being over-allocated.
 - Completing a reconciliation checks the remaining allocated amount on every statement line and every posted ledger line.
 
+
+### 053 — External notification delivery
+
+- Adds per-institution email, SMS, and WhatsApp preferences. All channels are disabled by default and require the account holder to opt in.
+- Adds an encrypted recipient outbox with bounded attempts, lease-based worker claims, retry scheduling, provider response IDs, and delivery status.
+- Recipient addresses are encrypted using AES-256-GCM with a key derived from the private application key; only a keyed fingerprint is stored separately.
+- External providers are configured through private environment variables, never database-stored credentials. The worker requires HTTPS endpoints and bearer tokens and sends a documented JSON request.
+- No external channel is active until a provider endpoint/token is configured and the recipient enables that channel. In-app delivery remains independent.
+- Run `php scripts/notification_worker.php 25` from the application root under a scheduled process/cron after configuring a provider. Provider acceptance is recorded as sent; downstream handset delivery is not guaranteed.
 
 ### 045 — Canteen order payment settlement
 
