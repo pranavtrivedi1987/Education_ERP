@@ -99,6 +99,7 @@ final class AuthenticationController
             $type = self::escape(ucfirst((string) $institution['institution_type']));
             $institutionId = (int) $institution['institution_id'];
             $items .= '<li><strong>' . $name . '</strong> <span>' . $type . '</span> — '
+                . '<a href="/analytics/dashboard?institution_id=' . $institutionId . '">Analytics dashboard</a> · '
                 . '<a href="/admin/users?institution_id=' . $institutionId . '">Users</a> · '
                 . '<a href="/admin/roles?institution_id=' . $institutionId . '">Roles</a> · '
                 . '<a href="/academics?institution_id=' . $institutionId . '">Academic setup</a> · '
