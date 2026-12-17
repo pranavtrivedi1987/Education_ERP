@@ -58,6 +58,7 @@ assertSameValue(2, $hostelUniqueIndexes, 'A student or bed must not have multipl
 $hostelForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='hst_allocations' AND REFERENCED_TABLE_NAME IS NOT NULL")->fetchColumn();
 assertSameValue(4, $hostelForeignKeys, 'Hostel allocation foreign keys must enforce institution and student references.');
 $inventoryTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'inv_%' ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
+sort($inventoryTables, SORT_STRING);
 assertSameValue(['inv_categories','inv_items','inv_locations','inv_purchase_orders','inv_purchase_order_lines','inv_stock_transactions','inv_stock_transaction_lines','inv_supplier_payments','inv_suppliers'], $inventoryTables, 'Inventory management tables are incomplete.');
 $inventoryPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'inventory.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['inventory.catalog.manage','inventory.catalog.view','inventory.purchases.approve','inventory.purchases.manage','inventory.purchases.view','inventory.stock.adjust','inventory.stock.issue','inventory.stock.return','inventory.stock.view'], $inventoryPermissions, 'Inventory permissions are incomplete.');
