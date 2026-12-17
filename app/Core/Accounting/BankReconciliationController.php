@@ -135,11 +135,11 @@ final class BankReconciliationController
             $csv=file_get_contents($path);
             if(!is_string($csv))throw new InvalidArgumentException('The uploaded CSV could not be read.');
             $lines=BankStatementCsvImporter::parse($csv);
-            $q=$this->db->prepare("SELECT period_start,period_end,status FROM acc_bank_reconciliations WHERE tenant_id=? AND institution_id=? AND reconciliation_id=?");
+            $this->db->beginTransaction();
+            $q=$this->db->prepare("SELECT period_start,period_end,status FROM acc_bank_reconciliations WHERE tenant_id=? AND institution_id=? AND reconciliation_id=? FOR UPDATE");
             $q->execute([$user->tenantId,$context->institutionId,$id]);$recon=$q->fetch(PDO::FETCH_ASSOC);
             if(!$recon||$recon['status']!=='draft')throw new InvalidArgumentException('The draft reconciliation was not found.');
             foreach($lines as $line)if($line['date']<$recon['period_start']||$line['date']>$recon['period_end'])throw new InvalidArgumentException('CSV row '.$line['row'].': transaction date must be within the reconciliation period.');
-            $this->db->beginTransaction();
             $q=$this->db->prepare('INSERT INTO acc_bank_statement_lines(tenant_id,institution_id,reconciliation_id,transaction_date,description,bank_reference,signed_amount) VALUES(?,?,?,?,?,?,?)');
             foreach($lines as $line)$q->execute([$user->tenantId,$context->institutionId,$id,$line['date'],$line['description'],$line['reference'],$line['amount']]);
             $this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.bank_statement_csv.imported','acc_bank_reconciliations',$id);
