@@ -91,10 +91,10 @@ final class CashFlowStatementController
         $html .= '<section><h2>Statement period</h2><form method="get" action="/accounting/cash-flow"><input type="hidden" name="institution_id" value="'.$institution.'"><label>From <input type="date" name="report_from" value="'.$this->e($from).'" required></label><label>To <input type="date" name="report_to" value="'.$this->e($to).'" required></label><button>Run statement</button></form>';
         $html .= '<p>Period: '.$this->e($from).' to '.$this->e($to).'</p><table><tr><th>Cash flow category</th><th>Amount (₹)</th></tr>';
         foreach (['operating'=>'Operating activities','investing'=>'Investing activities','financing'=>'Financing activities','unclassified'=>'Unclassified movements'] as $key=>$label) {
-            $html .= '<tr><td>'.$label.'</td><td>'.number_format($totals[$key]/100,2).'</td></tr>';
+            $html .= '<tr><td>'.$label.'</td><td>'.CashFlowStatementPolicy::formatCents($totals[$key]).'</td></tr>';
         }
-        $html .= '<tr><th>Net change in cash</th><th>'.number_format($netFlow/100,2).'</th></tr></table>';
-        $html .= '<h3>Cash reconciliation</h3><table><tr><th>Opening cash and bank</th><td>'.number_format($opening/100,2).'</td></tr><tr><th>Net cash movement from statement</th><td>'.number_format($netFlow/100,2).'</td></tr><tr><th>Expected closing cash</th><td>'.number_format(($opening+$netFlow)/100,2).'</td></tr><tr><th>Ledger closing cash</th><td>'.number_format($closing/100,2).'</td></tr><tr><th>Unexplained difference</th><td>'.number_format($difference/100,2).'</td></tr></table>';
+        $html .= '<tr><th>Net change in cash</th><th>'.CashFlowStatementPolicy::formatCents($netFlow).'</th></tr></table>';
+        $html .= '<h3>Cash reconciliation</h3><table><tr><th>Opening cash and bank</th><td>'.CashFlowStatementPolicy::formatCents($opening).'</td></tr><tr><th>Net cash movement from statement</th><td>'.CashFlowStatementPolicy::formatCents($netFlow).'</td></tr><tr><th>Expected closing cash</th><td>'.CashFlowStatementPolicy::formatCents($opening+$netFlow).'</td></tr><tr><th>Ledger closing cash</th><td>'.CashFlowStatementPolicy::formatCents($closing).'</td></tr><tr><th>Unexplained difference</th><td>'.CashFlowStatementPolicy::formatCents($difference).'</td></tr></table>';
         if ($totals['unclassified'] !== 0) $html .= '<p><strong>Action required:</strong> classify counterpart accounts currently producing unclassified cash movements.</p>';
         if ($difference !== 0) $html .= '<p><strong>Reconciliation warning:</strong> the categorized movements do not equal the change in classified cash/bank balances. Review journals, account classifications, and transactions that transfer between cash accounts.</p>';
         else $html .= '<p>Cash movement reconciles to the classified cash/bank ledger balance.</p>';
@@ -138,9 +138,7 @@ final class CashFlowStatementController
         $q=$this->db->prepare($sql);$q->execute($params);
         $balance = (string)$q->fetchColumn();
         if ($balance === '') return 0;
-        return str_starts_with($balance,'-')
-            ? -AccountingPolicy::moneyToCents(substr($balance,1))
-            : AccountingPolicy::moneyToCents($balance);
+        return CashFlowStatementPolicy::signedAmountToCents($balance);
     }
 
     private function scope(Request $r,string $permission): array|Response
