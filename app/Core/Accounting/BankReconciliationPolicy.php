@@ -51,6 +51,26 @@ final class BankReconciliationPolicy
         ];
     }
 
+    /** @return array{cents:int,signed_amount:string} */
+    public static function validateAllocation(string $amount, int $statementRemainingCents, int $ledgerRemainingCents): array
+    {
+        $cents = AccountingPolicy::moneyToCents($amount);
+        if ($cents < 1) {
+            throw new InvalidArgumentException('Enter a positive allocation amount.');
+        }
+        if ($statementRemainingCents === 0 || $ledgerRemainingCents === 0
+            || ($statementRemainingCents > 0) !== ($ledgerRemainingCents > 0)) {
+            throw new InvalidArgumentException('The statement line or ledger entry has no remaining amount in the same direction.');
+        }
+        if ($cents > abs($statementRemainingCents) || $cents > abs($ledgerRemainingCents)) {
+            throw new InvalidArgumentException('The allocation exceeds the remaining statement or ledger amount.');
+        }
+        return [
+            'cents' => $cents,
+            'signed_amount' => ($statementRemainingCents < 0 ? '-' : '').sprintf('%d.%02d', intdiv($cents, 100), $cents % 100),
+        ];
+    }
+
     public static function canComplete(int $unmatchedStatementLines, int $unmatchedLedgerLines, int $openingCents, int $closingCents, int $statementNetCents): bool
     {
         return $unmatchedStatementLines === 0

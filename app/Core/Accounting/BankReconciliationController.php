@@ -26,7 +26,7 @@ final class BankReconciliationController
         [$user,$context]=$scope;
         $tenant=$user->tenantId;$institution=(int)$context->institutionId;
         $accounts=$this->rows("SELECT account_id,account_code,account_name FROM acc_accounts WHERE tenant_id=? AND institution_id=? AND status='active' AND account_type='asset' ORDER BY account_code",[$tenant,$institution]);
-        $reconciliations=$this->rows('SELECT r.*,a.account_code,a.account_name,(SELECT COUNT(*) FROM acc_bank_statement_lines s WHERE s.tenant_id=r.tenant_id AND s.institution_id=r.institution_id AND s.reconciliation_id=r.reconciliation_id) AS statement_count,(SELECT COUNT(*) FROM acc_bank_matches m WHERE m.tenant_id=r.tenant_id AND m.institution_id=r.institution_id AND m.reconciliation_id=r.reconciliation_id) AS matched_count FROM acc_bank_reconciliations r INNER JOIN acc_accounts a ON a.tenant_id=r.tenant_id AND a.institution_id=r.institution_id AND a.account_id=r.account_id WHERE r.tenant_id=? AND r.institution_id=? ORDER BY r.period_end DESC,r.reconciliation_id DESC LIMIT 100',[$tenant,$institution]);
+        $reconciliations=$this->rows("SELECT r.*,a.account_code,a.account_name,(SELECT COUNT(*) FROM acc_bank_statement_lines s WHERE s.tenant_id=r.tenant_id AND s.institution_id=r.institution_id AND s.reconciliation_id=r.reconciliation_id) AS statement_count,(SELECT COUNT(*) FROM acc_bank_statement_lines s WHERE s.tenant_id=r.tenant_id AND s.institution_id=r.institution_id AND s.reconciliation_id=r.reconciliation_id AND s.status='matched') AS matched_count FROM acc_bank_reconciliations r INNER JOIN acc_accounts a ON a.tenant_id=r.tenant_id AND a.institution_id=r.institution_id AND a.account_id=r.account_id WHERE r.tenant_id=? AND r.institution_id=? ORDER BY r.period_end DESC,r.reconciliation_id DESC LIMIT 100",[$tenant,$institution]);
         $canManage=$this->allows($user,$context,'accounting.bank_reconciliation.manage');
         $selected=$this->id($request,'reconciliation_id');
         $current=null;
@@ -43,7 +43,7 @@ final class BankReconciliationController
         $html.='</table></section>';
         if($current){
             $id=(int)$current['reconciliation_id'];
-            $lines=$this->rows('SELECT s.*,m.match_id,m.journal_line_id,j.voucher_number,j.journal_date,j.narration FROM acc_bank_statement_lines s LEFT JOIN acc_bank_matches m ON m.tenant_id=s.tenant_id AND m.institution_id=s.institution_id AND m.statement_line_id=s.statement_line_id LEFT JOIN acc_journal_lines l ON l.tenant_id=m.tenant_id AND l.institution_id=m.institution_id AND l.journal_line_id=m.journal_line_id LEFT JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE s.tenant_id=? AND s.institution_id=? AND s.reconciliation_id=? ORDER BY s.transaction_date,s.statement_line_id',[$tenant,$institution,$id]);
+            $lines=$this->rows("SELECT s.*,m.match_id,(SELECT COALESCE(SUM(a.allocated_amount),0) FROM acc_bank_match_allocations a WHERE a.tenant_id=s.tenant_id AND a.institution_id=s.institution_id AND a.statement_line_id=s.statement_line_id) AS allocated_total,(SELECT GROUP_CONCAT(CONCAT(j.voucher_number,' · ',j.journal_date,' · ',j.narration,' (',FORMAT(a.allocated_amount,2),')') ORDER BY j.journal_date SEPARATOR '; ') FROM acc_bank_match_allocations a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.journal_line_id=a.journal_line_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=s.tenant_id AND a.institution_id=s.institution_id AND a.statement_line_id=s.statement_line_id) AS match_details FROM acc_bank_statement_lines s LEFT JOIN acc_bank_matches m ON m.tenant_id=s.tenant_id AND m.institution_id=s.institution_id AND m.statement_line_id=s.statement_line_id WHERE s.tenant_id=? AND s.institution_id=? AND s.reconciliation_id=? ORDER BY s.transaction_date,s.statement_line_id",[$tenant,$institution,$id]);
             $html.='<section><h2>Reconciliation #'.$id.' — '.$this->e($current['account_code'].' '.$current['account_name']).'</h2><p>Opening: ₹'.number_format((float)$current['opening_balance'],2).' · Statement closing: ₹'.number_format((float)$current['closing_balance'],2).' · Status: '.$this->e($current['status']).'</p>';
             if($canManage&&$current['status']==='draft'){
                 $html.='<h3>Add statement transaction</h3><form method="post" action="/accounting/bank-reconciliation/line">'.$this->hidden($context).'<input type="hidden" name="reconciliation_id" value="'.$id.'"><label>Date <input type="date" name="transaction_date" required></label><label>Description <input name="description" maxlength="255" required></label><label>Bank reference (optional) <input name="bank_reference" maxlength="100"></label><label>Signed amount (₹): deposits positive, withdrawals negative <input type="number" name="signed_amount" step="0.01" required></label><button>Add statement line</button></form>';
@@ -51,26 +51,35 @@ final class BankReconciliationController
             }
             $html.='<h3>Statement transactions and matching</h3><table><tr><th>Date</th><th>Description / reference</th><th>Amount (₹)</th><th>Match</th><th>Action</th></tr>';
             foreach($lines as $line){
+                $remainingCents=AccountingPolicy::moneyToCents(number_format(abs((float)$line['signed_amount']-(float)$line['allocated_total']),2,'.',''));
+                $remainingAmount=number_format($remainingCents/100,2,'.','');
                 $html.='<tr><td>'.$this->e($line['transaction_date']).'</td><td>'.$this->e($line['description'].' '.(string)$line['bank_reference']).'</td><td>'.number_format((float)$line['signed_amount'],2).'</td><td>';
-                if($line['match_id']!==null)$html.='<strong>Matched:</strong> '.$this->e($line['voucher_number'].' · '.$line['journal_date'].' · '.$line['narration']);
+                if($line['match_details']!==null)$html.='<strong>'.($line['status']==='matched'?'Fully allocated':'Partially allocated').':</strong> '.$this->e((string)$line['match_details']);
                 else $html.='Unmatched';
                 $html.='</td><td>';
-                if($canManage&&$current['status']==='draft'&&$line['match_id']===null){
-                    $candidates=$this->rows("SELECT l.journal_line_id,j.voucher_number,j.journal_date,j.narration,l.debit_amount,l.credit_amount FROM acc_journal_lines l INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE l.tenant_id=? AND l.institution_id=? AND l.account_id=? AND j.status='posted' AND j.journal_date BETWEEN ? AND ? AND ROUND(l.debit_amount-l.credit_amount,2)=? AND NOT EXISTS(SELECT 1 FROM acc_bank_matches m WHERE m.tenant_id=l.tenant_id AND m.institution_id=l.institution_id AND m.journal_line_id=l.journal_line_id) ORDER BY j.journal_date,l.journal_line_id LIMIT 30",[$tenant,$institution,$current['account_id'],$current['period_start'],$current['period_end'],$line['signed_amount']]);
+                if($canManage&&$current['status']==='draft'&&$remainingCents>0){
+                    $direction=(float)$line['signed_amount']>0?1:-1;
+                    $candidates=$this->rows("SELECT l.journal_line_id,j.voucher_number,j.journal_date,j.narration,ROUND((l.debit_amount-l.credit_amount)-COALESCE(SUM(a.allocated_amount),0),2) AS remaining_amount FROM acc_journal_lines l INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id LEFT JOIN acc_bank_match_allocations a ON a.tenant_id=l.tenant_id AND a.institution_id=l.institution_id AND a.journal_line_id=l.journal_line_id WHERE l.tenant_id=? AND l.institution_id=? AND l.account_id=? AND j.status='posted' AND j.journal_date BETWEEN ? AND ? GROUP BY l.journal_line_id,j.voucher_number,j.journal_date,j.narration,l.debit_amount,l.credit_amount HAVING ABS(remaining_amount)>0.001 AND SIGN(remaining_amount)=? ORDER BY j.journal_date,l.journal_line_id LIMIT 30",[$tenant,$institution,$current['account_id'],$current['period_start'],$current['period_end'],$direction]);
                     if($candidates){
-                        $html.='<form method="post" action="/accounting/bank-reconciliation/match">'.$this->hidden($context).'<input type="hidden" name="reconciliation_id" value="'.$id.'"><input type="hidden" name="statement_line_id" value="'.(int)$line['statement_line_id'].'"><select name="journal_line_id" required><option value="">Select matching ledger entry</option>';
-                        foreach($candidates as $candidate)$html.='<option value="'.(int)$candidate['journal_line_id'].'">'.$this->e($candidate['journal_date'].' · '.$candidate['voucher_number'].' · '.$candidate['narration']).'</option>';
-                        $html.='</select><button>Match</button></form>';
-                    }else $html.='No exact posted ledger match found.';
-                }elseif($canManage&&$current['status']==='draft'&&$line['match_id']!==null){
-                    $html.='<form method="post" action="/accounting/bank-reconciliation/unmatch">'.$this->hidden($context).'<input type="hidden" name="reconciliation_id" value="'.$id.'"><input type="hidden" name="statement_line_id" value="'.(int)$line['statement_line_id'].'"><button>Unmatch</button></form>';
+                        $firstAvailable=min(abs((float)$candidates[0]['remaining_amount']),$remainingCents/100);
+                        $defaultAllocation=number_format($firstAvailable,2,'.','');
+                        $html.='<form method="post" action="/accounting/bank-reconciliation/match">'.$this->hidden($context).'<input type="hidden" name="reconciliation_id" value="'.$id.'"><input type="hidden" name="statement_line_id" value="'.(int)$line['statement_line_id'].'"><label>Ledger entry <select name="journal_line_id" required><option value="">Select entry</option>';
+                        foreach($candidates as $candidate){
+                            $available=abs((float)$candidate['remaining_amount']);
+                            $html.='<option value="'.(int)$candidate['journal_line_id'].'">'.$this->e($candidate['journal_date'].' · '.$candidate['voucher_number'].' · '.$candidate['narration'].' · remaining ₹'.number_format($available,2)).'</option>';
+                        }
+                        $html.='</select></label><label>Allocate amount (₹) <input type="number" name="allocated_amount" min="0.01" max="'.$remainingAmount.'" step="0.01" value="'.$defaultAllocation.'" required></label><button>Allocate match</button></form>';
+                    }else $html.='No remaining posted ledger entry with the same transaction direction was found.';
+                }
+                if($canManage&&$current['status']==='draft'&&$line['match_id']!==null){
+                    $html.='<form method="post" action="/accounting/bank-reconciliation/unmatch">'.$this->hidden($context).'<input type="hidden" name="reconciliation_id" value="'.$id.'"><input type="hidden" name="statement_line_id" value="'.(int)$line['statement_line_id'].'"><button>Remove all allocations</button></form>';
                 }
                 $html.='</td></tr>';
             }
             $html.='</table>';
-            $unmatchedLedger=$this->rows("SELECT l.journal_line_id,j.voucher_number,j.journal_date,j.narration,l.debit_amount,l.credit_amount FROM acc_journal_lines l INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE l.tenant_id=? AND l.institution_id=? AND l.account_id=? AND j.status='posted' AND j.journal_date BETWEEN ? AND ? AND NOT EXISTS(SELECT 1 FROM acc_bank_matches m WHERE m.tenant_id=l.tenant_id AND m.institution_id=l.institution_id AND m.journal_line_id=l.journal_line_id) ORDER BY j.journal_date,l.journal_line_id",[$tenant,$institution,$current['account_id'],$current['period_start'],$current['period_end']]);
-            $html.='<h3>Unmatched posted ledger entries</h3><table><tr><th>Date</th><th>Voucher</th><th>Narration</th><th>Signed amount (₹)</th></tr>';
-            foreach($unmatchedLedger as $entry)$html.='<tr><td>'.$this->e($entry['journal_date']).'</td><td>'.$this->e($entry['voucher_number']).'</td><td>'.$this->e($entry['narration']).'</td><td>'.number_format((float)$entry['debit_amount']-(float)$entry['credit_amount'],2).'</td></tr>';
+            $unmatchedLedger=$this->rows("SELECT l.journal_line_id,j.voucher_number,j.journal_date,j.narration,ROUND((l.debit_amount-l.credit_amount)-COALESCE(SUM(a.allocated_amount),0),2) AS remaining_amount FROM acc_journal_lines l INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id LEFT JOIN acc_bank_match_allocations a ON a.tenant_id=l.tenant_id AND a.institution_id=l.institution_id AND a.journal_line_id=l.journal_line_id WHERE l.tenant_id=? AND l.institution_id=? AND l.account_id=? AND j.status='posted' AND j.journal_date BETWEEN ? AND ? GROUP BY l.journal_line_id,j.voucher_number,j.journal_date,j.narration,l.debit_amount,l.credit_amount HAVING ABS(remaining_amount)>0.001 ORDER BY j.journal_date,l.journal_line_id",[$tenant,$institution,$current['account_id'],$current['period_start'],$current['period_end']]);
+            $html.='<h3>Unallocated posted ledger entries</h3><table><tr><th>Date</th><th>Voucher</th><th>Narration</th><th>Remaining amount (₹)</th></tr>';
+            foreach($unmatchedLedger as $entry)$html.='<tr><td>'.$this->e($entry['journal_date']).'</td><td>'.$this->e($entry['voucher_number']).'</td><td>'.$this->e($entry['narration']).'</td><td>'.number_format((float)$entry['remaining_amount'],2).'</td></tr>';
             $html.='</table>';
             if($canManage&&$current['status']==='draft')$html.='<form method="post" action="/accounting/bank-reconciliation/complete">'.$this->hidden($context).'<input type="hidden" name="reconciliation_id" value="'.$id.'"><button>Complete reconciliation</button></form>';
             $html.='</section>';
@@ -170,28 +179,50 @@ final class BankReconciliationController
             $q=$this->db->prepare("SELECT r.account_id,r.period_start,r.period_end,r.status,s.signed_amount,s.status AS line_status FROM acc_bank_reconciliations r INNER JOIN acc_bank_statement_lines s ON s.tenant_id=r.tenant_id AND s.institution_id=r.institution_id AND s.reconciliation_id=r.reconciliation_id WHERE r.tenant_id=? AND r.institution_id=? AND r.reconciliation_id=? AND s.statement_line_id=? FOR UPDATE");
             $q->execute([$user->tenantId,$context->institutionId,$id,$lineId]);$recon=$q->fetch(PDO::FETCH_ASSOC);
             if(!$recon||$recon['status']!=='draft')throw new InvalidArgumentException('Only a statement line in a draft reconciliation can be changed.');
+            $header=$this->db->prepare('SELECT match_id FROM acc_bank_matches WHERE tenant_id=? AND institution_id=? AND reconciliation_id=? AND statement_line_id=? FOR UPDATE');
+            $header->execute([$user->tenantId,$context->institutionId,$id,$lineId]);$matchId=$header->fetchColumn();
             if($match){
-                if($journalLineId<1)throw new InvalidArgumentException('Select a ledger entry to match.');
-                $q=$this->db->prepare("SELECT l.journal_line_id FROM acc_journal_lines l INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE l.tenant_id=? AND l.institution_id=? AND l.journal_line_id=? AND l.account_id=? AND j.status='posted' AND j.journal_date BETWEEN ? AND ? AND ROUND(l.debit_amount-l.credit_amount,2)=? AND NOT EXISTS(SELECT 1 FROM acc_bank_matches m WHERE m.tenant_id=l.tenant_id AND m.institution_id=l.institution_id AND m.journal_line_id=l.journal_line_id)");
-                $q->execute([$user->tenantId,$context->institutionId,$journalLineId,$recon['account_id'],$recon['period_start'],$recon['period_end'],$recon['signed_amount']]);
-                if(!$q->fetchColumn())throw new InvalidArgumentException('The ledger entry is not an eligible exact match for this statement line.');
-                $q=$this->db->prepare("INSERT INTO acc_bank_matches(tenant_id,institution_id,reconciliation_id,statement_line_id,journal_line_id,matched_by_user_id) VALUES(?,?,?,?,?,?)");
-                $q->execute([$user->tenantId,$context->institutionId,$id,$lineId,$journalLineId,$user->userId]);
-                $q=$this->db->prepare("UPDATE acc_bank_statement_lines SET status='matched' WHERE tenant_id=? AND institution_id=? AND reconciliation_id=? AND statement_line_id=? AND status='unmatched'");
-                $q->execute([$user->tenantId,$context->institutionId,$id,$lineId]);
-                $event='accounting.bank_statement_line.matched';
+                if($journalLineId<1)throw new InvalidArgumentException('Select a ledger entry to allocate.');
+                $ledger=$this->db->prepare("SELECT l.debit_amount,l.credit_amount,j.journal_date,j.status FROM acc_journal_lines l INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE l.tenant_id=? AND l.institution_id=? AND l.journal_line_id=? AND l.account_id=? FOR UPDATE");
+                $ledger->execute([$user->tenantId,$context->institutionId,$journalLineId,$recon['account_id']]);$entry=$ledger->fetch(PDO::FETCH_ASSOC);
+                if(!$entry||$entry['status']!=='posted'||$entry['journal_date']<$recon['period_start']||$entry['journal_date']>$recon['period_end'])throw new InvalidArgumentException('The ledger entry is not eligible for this reconciliation period.');
+                $statementUsed=(float)$this->rows('SELECT COALESCE(SUM(allocated_amount),0) total FROM acc_bank_match_allocations WHERE tenant_id=? AND institution_id=? AND statement_line_id=?',[$user->tenantId,$context->institutionId,$lineId])[0]['total'];
+                $ledgerUsed=(float)$this->rows('SELECT COALESCE(SUM(allocated_amount),0) total FROM acc_bank_match_allocations WHERE tenant_id=? AND institution_id=? AND journal_line_id=?',[$user->tenantId,$context->institutionId,$journalLineId])[0]['total'];
+                $statementRemaining=(float)$recon['signed_amount']-$statementUsed;
+                $ledgerRemaining=(float)$entry['debit_amount']-(float)$entry['credit_amount']-$ledgerUsed;
+                $allocation=BankReconciliationPolicy::validateAllocation(
+                    $this->input($request,'allocated_amount'),
+                    (int)round($statementRemaining*100),
+                    (int)round($ledgerRemaining*100)
+                );
+                $signedAmount=$allocation['signed_amount'];
+                if($matchId===false){
+                    $q=$this->db->prepare('INSERT INTO acc_bank_matches(tenant_id,institution_id,reconciliation_id,statement_line_id,journal_line_id,matched_by_user_id) VALUES(?,?,?,?,NULL,?)');
+                    $q->execute([$user->tenantId,$context->institutionId,$id,$lineId,$user->userId]);$matchId=(int)$this->db->lastInsertId();
+                }
+                $q=$this->db->prepare('INSERT INTO acc_bank_match_allocations(tenant_id,institution_id,match_id,statement_line_id,journal_line_id,allocated_amount,created_by_user_id) VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE allocated_amount=allocated_amount+VALUES(allocated_amount),created_by_user_id=VALUES(created_by_user_id)');
+                $q->execute([$user->tenantId,$context->institutionId,(int)$matchId,$lineId,$journalLineId,$signedAmount,$user->userId]);
+                $newUsed=(float)$this->rows('SELECT COALESCE(SUM(allocated_amount),0) total FROM acc_bank_match_allocations WHERE tenant_id=? AND institution_id=? AND statement_line_id=?',[$user->tenantId,$context->institutionId,$lineId])[0]['total'];
+                $newStatus=abs((float)$recon['signed_amount']-$newUsed)<0.005?'matched':'partially_matched';
+                $q=$this->db->prepare('UPDATE acc_bank_statement_lines SET status=? WHERE tenant_id=? AND institution_id=? AND reconciliation_id=? AND statement_line_id=?');
+                $q->execute([$newStatus,$user->tenantId,$context->institutionId,$id,$lineId]);
+                $event='accounting.bank_statement_line.allocation_added';
             }else{
-                $q=$this->db->prepare('DELETE FROM acc_bank_matches WHERE tenant_id=? AND institution_id=? AND reconciliation_id=? AND statement_line_id=?');
-                $q->execute([$user->tenantId,$context->institutionId,$id,$lineId]);
+                if($matchId!==false){
+                    $q=$this->db->prepare('DELETE FROM acc_bank_match_allocations WHERE tenant_id=? AND institution_id=? AND match_id=?');
+                    $q->execute([$user->tenantId,$context->institutionId,(int)$matchId]);
+                    $q=$this->db->prepare('DELETE FROM acc_bank_matches WHERE tenant_id=? AND institution_id=? AND reconciliation_id=? AND statement_line_id=?');
+                    $q->execute([$user->tenantId,$context->institutionId,$id,$lineId]);
+                }
                 $q=$this->db->prepare("UPDATE acc_bank_statement_lines SET status='unmatched' WHERE tenant_id=? AND institution_id=? AND reconciliation_id=? AND statement_line_id=?");
                 $q->execute([$user->tenantId,$context->institutionId,$id,$lineId]);
-                $event='accounting.bank_statement_line.unmatched';
+                $event='accounting.bank_statement_line.allocations_removed';
             }
             $this->audit($user->tenantId,$context->institutionId,$user->userId,$event,'acc_bank_statement_lines',$lineId);
             $this->db->commit();
             return Response::redirect('/accounting/bank-reconciliation?institution_id='.(int)$context->institutionId.'&reconciliation_id='.$id);
         }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
-        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Bank reconciliation match failed: '.$e->getMessage());return Response::html('Unable to update reconciliation match.',409);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Bank reconciliation allocation failed: '.$e->getMessage());return Response::html('Unable to update reconciliation allocation.',409);}
     }
 
     public function complete(Request $request): Response
@@ -204,11 +235,11 @@ final class BankReconciliationController
             $q=$this->db->prepare('SELECT * FROM acc_bank_reconciliations WHERE tenant_id=? AND institution_id=? AND reconciliation_id=? FOR UPDATE');
             $q->execute([$user->tenantId,$context->institutionId,$id]);$r=$q->fetch(PDO::FETCH_ASSOC);
             if(!$r||$r['status']!=='draft')throw new InvalidArgumentException('Only a draft reconciliation can be completed.');
-            $unmatchedStatement=(int)$this->rows("SELECT COUNT(*) total FROM acc_bank_statement_lines WHERE tenant_id=? AND institution_id=? AND reconciliation_id=? AND status='unmatched'",[$user->tenantId,$context->institutionId,$id])[0]['total'];
-            $unmatchedLedger=(int)$this->rows("SELECT COUNT(*) total FROM acc_journal_lines l INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE l.tenant_id=? AND l.institution_id=? AND l.account_id=? AND j.status='posted' AND j.journal_date BETWEEN ? AND ? AND NOT EXISTS(SELECT 1 FROM acc_bank_matches m WHERE m.tenant_id=l.tenant_id AND m.institution_id=l.institution_id AND m.journal_line_id=l.journal_line_id)",[$user->tenantId,$context->institutionId,$r['account_id'],$r['period_start'],$r['period_end']])[0]['total'];
+            $unmatchedStatement=(int)$this->rows("SELECT COUNT(*) total FROM acc_bank_statement_lines WHERE tenant_id=? AND institution_id=? AND reconciliation_id=? AND status<>'matched'",[$user->tenantId,$context->institutionId,$id])[0]['total'];
+            $unmatchedLedger=(int)$this->rows("SELECT COUNT(*) total FROM (SELECT l.journal_line_id,ROUND((l.debit_amount-l.credit_amount)-COALESCE(SUM(a.allocated_amount),0),2) AS remaining_amount FROM acc_journal_lines l INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id LEFT JOIN acc_bank_match_allocations a ON a.tenant_id=l.tenant_id AND a.institution_id=l.institution_id AND a.journal_line_id=l.journal_line_id WHERE l.tenant_id=? AND l.institution_id=? AND l.account_id=? AND j.status='posted' AND j.journal_date BETWEEN ? AND ? GROUP BY l.journal_line_id,l.debit_amount,l.credit_amount HAVING ABS(remaining_amount)>0.001) remaining_ledger",[$user->tenantId,$context->institutionId,$r['account_id'],$r['period_start'],$r['period_end']])[0]['total'];
             $net=(float)$this->rows('SELECT COALESCE(SUM(signed_amount),0) total FROM acc_bank_statement_lines WHERE tenant_id=? AND institution_id=? AND reconciliation_id=?',[$user->tenantId,$context->institutionId,$id])[0]['total'];
             $opening=(float)$r['opening_balance'];$closing=(float)$r['closing_balance'];
-            if($unmatchedStatement!==0||$unmatchedLedger!==0||abs(($opening+$net)-$closing)>0.001)throw new InvalidArgumentException('Cannot complete: match every statement and ledger entry, and ensure opening balance plus statement transactions equals closing balance.');
+            if($unmatchedStatement!==0||$unmatchedLedger!==0||abs(($opening+$net)-$closing)>0.001)throw new InvalidArgumentException('Cannot complete: fully allocate every statement and ledger amount, and ensure opening balance plus statement transactions equals closing balance.');
             $q=$this->db->prepare("UPDATE acc_bank_reconciliations SET status='completed',completed_by_user_id=?,completed_at=UTC_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND reconciliation_id=? AND status='draft'");
             $q->execute([$user->userId,$user->tenantId,$context->institutionId,$id]);if($q->rowCount()!==1)throw new InvalidArgumentException('Reconciliation status changed. Refresh and retry.');
             $this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.bank_reconciliation.completed','acc_bank_reconciliations',$id);

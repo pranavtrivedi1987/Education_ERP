@@ -408,7 +408,15 @@ The general ledger presents an institution-scoped income statement for a selecte
 ### 041 — Bank reconciliation
 
 - Adds institution-scoped bank reconciliation periods tied to active asset ledger accounts, statement lines, and unique statement-to-ledger matches.
-- Statement deposits are positive and withdrawals negative; matching requires an exact signed amount against a posted journal line for the same ledger account within the statement period.
-- A posted ledger line and a statement line can each be matched only once. Draft matches can be removed and rematched; completed reconciliations are immutable.
-- Completion requires every statement line and every posted ledger line in the account/period to be matched, and opening balance plus statement activity to equal the closing balance.
-- Separate view/manage permissions are provisioned to system tenant and institution administrators. Statement rows may be entered manually or imported from a UTF-8 CSV (up to 2 MB / 5,000 rows) using `transaction_date`, `description`, `signed_amount`, and optional `bank_reference` columns. CSV imports validate the complete file and insert all rows atomically. Bank API feeds, split/partial matches, and automatic bank-feed ingestion remain deferred.
+- Statement deposits are positive and withdrawals negative. Matching is institution-scoped to posted journal lines for the same asset account and statement period.
+- Statement and ledger amounts can be allocated in partial amounts; one statement line may be split across multiple ledger lines, and one ledger line may be allocated across multiple statement lines. Allocations retain the signed amount and exact cents.
+- A statement line is unmatched, partially matched, or fully matched based on its remaining amount. Completion requires every statement and ledger amount to be fully allocated, and opening balance plus statement activity to equal the closing balance.
+- Allocation writes lock both source lines and run in a transaction to prevent concurrent over-allocation. Draft allocations can be removed as a group; completed reconciliations are immutable.
+- Separate view/manage permissions are provisioned to system tenant and institution administrators. Statement rows may be entered manually or imported from a UTF-8 CSV (up to 2 MB / 5,000 rows) using `transaction_date`, `description`, `signed_amount`, and optional `bank_reference` columns. CSV imports validate the complete file and insert all rows atomically. Bank API feeds and automatic bank-feed ingestion remain deferred.
+
+### 042 — Bank reconciliation allocations
+
+- Extends bank matching with a separate allocation table and allows one-to-many and many-to-one allocations without rewriting prior completed reconciliations.
+- Existing exact matches are backfilled as full-value allocations. Legacy match headers remain as the statement-line grouping record.
+- Statement status distinguishes unmatched, partially matched, and fully matched amounts. The application enforces same-direction allocations and prevents either side from being over-allocated.
+- Completing a reconciliation checks the remaining allocated amount on every statement line and every posted ledger line.
