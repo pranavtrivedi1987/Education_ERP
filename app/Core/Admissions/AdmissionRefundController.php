@@ -144,7 +144,7 @@ final class AdmissionRefundController
             $tenant = $actor['tenant'];
             $institution = (int) $context->institutionId;
             $this->db->beginTransaction();
-            $q = $this->db->prepare('SELECT r.status,r.payment_id,r.amount,p.status AS payment_status FROM fin_refunds r INNER JOIN fin_payments p ON p.tenant_id=r.tenant_id AND p.institution_id=r.institution_id AND p.payment_id=r.payment_id WHERE r.tenant_id=? AND r.institution_id=? AND r.refund_id=? FOR UPDATE');
+            $q = $this->db->prepare('SELECT r.status,r.payment_id,r.amount,p.status AS payment_status,p.currency_code FROM fin_refunds r INNER JOIN fin_payments p ON p.tenant_id=r.tenant_id AND p.institution_id=r.institution_id AND p.payment_id=r.payment_id WHERE r.tenant_id=? AND r.institution_id=? AND r.refund_id=? FOR UPDATE');
             $q->execute([$tenant, $institution, $id]);
             $refund = $q->fetch(PDO::FETCH_ASSOC);
             if (!$refund || $refund['status'] !== 'approved' || $refund['payment_status'] !== 'posted') throw new \InvalidArgumentException('Only approved refunds against posted payments can be processed.');
@@ -157,7 +157,7 @@ final class AdmissionRefundController
             $q->execute([$actor['id'], $reference, $tenant, $institution, $id]);
             if ($q->rowCount() !== 1) throw new \InvalidArgumentException('This refund was already processed.');
             $this->history($tenant, $institution, $id, $actor['id'], 'processed', 'approved', 'processed', null, $reference);
-            \\EducationERP\\Core\\Accounting\\AccountingSourcePoster::record($this->db,$tenant,$institution,$actor['id'],'fee_refund',$id,gmdate('Y-m-d'),'Processed fee refund '.$reference,(string)$refund['amount'],'INR');
+            \\EducationERP\\Core\\Accounting\\AccountingSourcePoster::record($this->db,$tenant,$institution,$actor['id'],'fee_refund',$id,gmdate('Y-m-d'),'Processed fee refund '.$reference,(string)$refund['amount'],(string)$refund['currency_code']);
             $this->db->commit();
         });
     }
