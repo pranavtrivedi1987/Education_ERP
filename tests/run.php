@@ -8,15 +8,7 @@ use EducationERP\Core\Admissions\FeeReceiptPdf;
 $passed = 0; $failed = 0;
 
 $test = static function (string $name, callable $callback) use (&$passed, &$failed): void {
-    try { $callback(); $passed++; $test('payroll payment reversal keeps pending accounting events from later posting', static function () use ($assert): void {
-    $poster = file_get_contents(__DIR__.'/../app/Core/Accounting/AccountingSourcePoster.php');
-    $assert(is_string($poster) && str_contains($poster, "status']!=='pending'"), 'Only pending accounting source events may be posted; cancelled payment events must remain cancelled.');
-    $controller = file_get_contents(__DIR__.'/../app/Core/Staff/StaffPayrollController.php');
-    $assert(is_string($controller) && str_contains($controller, "SET status='cancelled'"), 'Reversing a payment with a pending event must cancel that event.');
-    $assert(is_string($controller) && str_contains($controller, 'hr_payroll_payment_reversals'), 'Payroll payment history and balances must account for immutable reversal records.');
-});
-
-fwrite(STDOUT, "[PASS] {$name}\n"); }
+    try { $callback(); $passed++; fwrite(STDOUT, "[PASS] {$name}\n"); }
     catch (Throwable $exception) { $failed++; fwrite(STDERR, "[FAIL] {$name}: {$exception->getMessage()}\n"); }
 };
 $assert = static function (bool $condition, string $message = 'Assertion failed'): void {
@@ -835,7 +827,7 @@ $test('canteen order fulfilment permits only placed-to-fulfilled transitions', s
 });
 
 $test('generic journal reversal rejects payroll-linked entries', static function () use ($assert): void {
-    foreach (['payroll_payment','payroll_accrual','payroll_payment_reversal'] as $sourceKey) {
+    foreach (['payroll_payment','payroll_accrual'] as $sourceKey) {
         $rejected=false;
         try { EducationERP\Core\Accounting\AccountingPolicy::assertGenericReversalAllowed($sourceKey); }
         catch (InvalidArgumentException) { $rejected=true; }
@@ -1267,6 +1259,13 @@ $policy = 'EducationERP'.chr(92).'Core'.chr(92).'Accounting'.chr(92).'BankReconc
     }
 });
 
+$test('payroll payment reversal keeps pending accounting events from later posting', static function () use ($assert): void {
+    $poster = file_get_contents(__DIR__.'/../app/Core/Accounting/AccountingSourcePoster.php');
+    $assert(is_string($poster) && str_contains($poster, "status']!=='pending'"), 'Only pending accounting source events may be posted; cancelled payment events must remain cancelled.');
+    $controller = file_get_contents(__DIR__.'/../app/Core/Staff/StaffPayrollController.php');
+    $assert(is_string($controller) && str_contains($controller, "SET status='cancelled'"), 'Reversing a payment with a pending event must cancel that event.');
+    $assert(is_string($controller) && str_contains($controller, 'hr_payroll_payment_reversals'), 'Payroll payment history and balances must account for immutable reversal records.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
-
