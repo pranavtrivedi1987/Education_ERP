@@ -20,7 +20,7 @@ final class AccountingSourcePoster
         if ($sourceId < 1 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !preg_match('/^\d{1,12}\.\d{2}$/', $amount) || (float)$amount <= 0) {
             throw new RuntimeException('Invalid accounting source event.');
         }
-        $q = $db->prepare('INSERT IGNORE INTO acc_source_events(tenant_id,institution_id,source_key,source_id,event_date,narration,amount,currency_code,created_by_user_id) VALUES(?,?,?,?,?,?,?,?,?)');
+        $q = $db->prepare('INSERT INTO acc_source_events(tenant_id,institution_id,source_key,source_id,event_date,narration,amount,currency_code,created_by_user_id) VALUES(?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE event_id=event_id');
         $q->execute([$tenant,$institution,$sourceKey,$sourceId,$date,mb_substr($narration,0,500),$amount,strtoupper($currency),$actor]);
         self::postEvent($db,$tenant,$institution,$sourceKey,$sourceId);
     }
