@@ -71,7 +71,7 @@ final class AccountingSourcePoster
                 (string)$row['event_date'],
                 [(int)$map['debit_account_id'], (int)$map['credit_account_id']]
             );
-        } catch (\\InvalidArgumentException) {
+        } catch (\InvalidArgumentException) {
             return false;
         }
         $voucher='SRC-'.strtoupper(substr(hash('sha256',$sourceKey.':'.$sourceId.':'.$tenant.':'.$institution),0,24));
