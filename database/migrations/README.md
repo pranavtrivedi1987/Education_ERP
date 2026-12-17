@@ -400,7 +400,7 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Mapping validation enforces asset/income accounts for collections, expense/asset accounts for payroll payments, and income-or-expense/asset accounts for refunds.
 - Mapping changes automatically post eligible pending INR events. Non-INR events remain pending because the current general ledger is single-currency.
 - Source references are unique per institution and source type, preventing duplicate journal creation. Manual journals remain unaffected.
-- Financial statements and broader source coverage (hostel, canteen, inventory purchases, and payroll accrual at finalization) remain subsequent work.
+- Broader source coverage (hostel, canteen, inventory purchases), payroll statutory deduction categories, and year-end closing workflows remain subsequent work.
 
 ### Financial statements (application reporting)
 
