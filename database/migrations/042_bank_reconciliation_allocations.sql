@@ -8,6 +8,7 @@ ALTER TABLE acc_bank_statement_lines
  MODIFY status ENUM('unmatched','partially_matched','matched') NOT NULL DEFAULT 'unmatched';
 
 ALTER TABLE acc_bank_matches
+ ADD UNIQUE KEY uq_acc_bank_match_scope(tenant_id,institution_id,match_id),
  ADD KEY idx_acc_bank_match_journal_line(tenant_id,institution_id,journal_line_id),
  DROP INDEX uq_acc_bank_match_journal_line,
  MODIFY journal_line_id BIGINT UNSIGNED NULL;
