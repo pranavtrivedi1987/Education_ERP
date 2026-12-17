@@ -4,6 +4,9 @@
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET time_zone = '+00:00';
 
+ALTER TABLE acc_bank_statement_lines
+ MODIFY status ENUM('unmatched','partially_matched','matched') NOT NULL DEFAULT 'unmatched';
+
 ALTER TABLE acc_bank_matches
  DROP INDEX uq_acc_bank_match_journal_line,
  MODIFY journal_line_id BIGINT UNSIGNED NULL;
