@@ -59,7 +59,7 @@ $test('private-file downloads verify registry checksum before serving content', 
     $admission = file_get_contents(dirname(__DIR__) . '/app/Core/Admissions/AdmissionDocumentController.php');
     $transport = file_get_contents(dirname(__DIR__) . '/app/Core/Transport/VehicleComplianceController.php');
     $assert(is_string($admission) && str_contains($admission, 'f.checksum_sha256'), 'Admission download must load the registry checksum.');
-    $assert(str_contains($admission, "hash_file('sha256', $path)"), 'Admission download must hash the stored file.');
+    $assert(str_contains($admission, 'hash_file(\'sha256\', $path)'), 'Admission download must hash the stored file.');
     $assert(str_contains($admission, 'hash_equals($expectedChecksum, $actualChecksum)'), 'Admission download must compare checksums safely.');
     $assert(is_string($transport) && str_contains($transport, 'f.checksum_sha256'), 'Transport download must load the registry checksum.');
     $assert(str_contains($transport, 'hash_file(\'sha256\',$path)'), 'Transport download must hash the stored file.');
