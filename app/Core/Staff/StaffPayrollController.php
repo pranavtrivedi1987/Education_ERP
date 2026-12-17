@@ -233,8 +233,8 @@ final class StaffPayrollController
             }else{
                 $originalJournalId=(int)($event['journal_id']??0);
                 if($originalJournalId<1)throw new \InvalidArgumentException('The posted accounting event has no journal voucher.');
-                \EducationERP\Core\Accounting\\AccountingPeriodGuard::assertOpen($this->db,$tenant,$institution,$reversedOn);
-                \EducationERP\Core\Accounting\\BankReconciliationGuard::lockAndAssertReversalAllowed($this->db,$tenant,$institution,$originalJournalId);
+                \EducationERP\Core\Accounting\AccountingPeriodGuard::assertOpen($this->db,$tenant,$institution,$reversedOn);
+                \EducationERP\Core\Accounting\BankReconciliationGuard::lockAndAssertReversalAllowed($this->db,$tenant,$institution,$originalJournalId);
                 $original=$this->one('SELECT * FROM acc_journals WHERE tenant_id=? AND institution_id=? AND journal_id=? FOR UPDATE',[$tenant,$institution,$originalJournalId]);
                 if(!$original||$original['status']!=='posted'||$original['source_key']!=='payroll_payment'||(int)$original['source_id']!==$paymentId)throw new \InvalidArgumentException('The original payroll payment journal is not in a reversible state.');
                 $lines=$this->rows('SELECT account_id,line_description,debit_amount,credit_amount FROM acc_journal_lines WHERE tenant_id=? AND institution_id=? AND journal_id=? ORDER BY journal_line_id',[$tenant,$institution,$originalJournalId]);
