@@ -1287,9 +1287,6 @@ $test('payroll payment reversal keeps pending accounting events from later posti
     $assert(is_string($poster) && str_contains($poster, "status']!=='pending'"), 'The accounting poster must not repost reversed source events.');
 });
 
-fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
-exit($failed > 0 ? 1 : 0);
-
 $test('notification provider adapters build correct requests for Resend, SendGrid, Twilio, and Meta', static function () use ($assert): void {
     $adapter = 'EducationERP'.chr(92).'Core'.chr(92).'Communications'.chr(92).'NotificationProviderAdapter';
     $message = ['to'=>'+14155550123','subject'=>'School update','text'=>'Your announcement is ready.'];
@@ -1320,3 +1317,7 @@ $test('notification provider adapters build correct requests for Resend, SendGri
     catch (RuntimeException) { $rejected = true; }
     $assert($rejected,'Provider adapters must reject non-E.164 phone numbers.');
 });
+
+
+fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
+exit($failed > 0 ? 1 : 0);
