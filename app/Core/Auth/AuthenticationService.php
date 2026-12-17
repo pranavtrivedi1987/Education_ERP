@@ -49,7 +49,7 @@ final class AuthenticationService
             . 'INNER JOIN platform_tenants t ON t.tenant_id = u.tenant_id '
             . 'WHERE u.tenant_id = :tenant_id '
             . 'AND (u.username = :username OR u.email = :email) '
-            . 'AND u.deleted_at IS NULL LIMIT 1'
+            . 'AND u.deleted_at IS NULL AND t.status = \'active\' AND t.deleted_at IS NULL LIMIT 1'
         );
         $statement->execute([
             'tenant_id' => $tenantId,
