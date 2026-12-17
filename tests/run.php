@@ -978,5 +978,25 @@ $test('external notification recipient encryption authenticates ciphertext and f
     }
 });
 
+
+$test('institution analytics report policy restricts report keys and date ranges', static function () use ($assert): void {
+    $assert(EducationERP\Core\Analytics\AnalyticsReportPolicy::validateReport('students') === 'students', 'Known report keys must be accepted.');
+    $assert(EducationERP\Core\Analytics\AnalyticsReportPolicy::validateReport('payroll') === 'payroll', 'Payroll report key must be accepted.');
+    foreach (['unknown', '', '../students'] as $report) {
+        $rejected = false;
+        try { EducationERP\Core\Analytics\AnalyticsReportPolicy::validateReport($report); }
+        catch (InvalidArgumentException) { $rejected = true; }
+        $assert($rejected, 'Unknown report keys must be rejected.');
+    }
+    $range = EducationERP\Core\Analytics\AnalyticsReportPolicy::validateDateRange('2026-04-01', '2026-04-30', '2026-05-01');
+    $assert($range === ['from' => '2026-04-01', 'to' => '2026-04-30'], 'Valid historical date ranges must be retained.');
+    foreach ([['2026-04-02','2026-04-01'], ['2026-02-30','2026-03-01'], ['bad','2026-04-01'], ['2026-04-01','2026-05-02']] as [$from,$to]) {
+        $rejected = false;
+        try { EducationERP\Core\Analytics\AnalyticsReportPolicy::validateDateRange($from,$to,'2026-05-01'); }
+        catch (InvalidArgumentException) { $rejected = true; }
+        $assert($rejected, 'Reversed, malformed, or future date ranges must be rejected.');
+    }
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
