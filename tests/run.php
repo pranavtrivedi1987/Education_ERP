@@ -644,22 +644,22 @@ $test('bank reconciliation policy validates periods, signed statement amounts, a
 
 $test('bank statement CSV importer validates headers, quoted fields, signed amounts, and row errors', static function () use ($assert): void {
     $csv="\xEF\xBB\xBFtransaction_date,description,signed_amount,bank_reference\n2026-04-10,\"NEFT, school fees\",125.5,UTR-001\n2026-04-11,Cheque debit,-25.25,";
-    $lines=EducationERP\\Core\\Accounting\\BankStatementCsvImporter::parse($csv);
+    $lines=EducationERP\Core\\Accounting\\BankStatementCsvImporter::parse($csv);
     $assert(count($lines)===2,'Both valid CSV statement rows must be parsed.');
     $assert($lines[0]['description']==='NEFT, school fees'&&$lines[0]['amount']==='125.50'&&$lines[0]['reference']==='UTR-001','Quoted descriptions and normalized credit values must be retained.');
     $assert($lines[1]['amount']==='-25.25'&&$lines[1]['reference']===null,'Negative amounts and blank references must be normalized.');
     foreach ([
-        "date,description,signed_amount\\n2026-04-10,Missing date header,1",
-        "transaction_date,description,signed_amount\\n2026-04-10,Missing amount value",
-        "transaction_date,description,signed_amount\\n2026-02-30,Bad date,1",
-        "transaction_date,description,signed_amount\\n2026-04-10,Zero amount,0",
-        "transaction_date,description,signed_amount\\n2026-04-10,Wrong columns,1,extra",
-        "transaction_date,description,signed_amount\\n",
+        "date,description,signed_amount\n2026-04-10,Missing date header,1",
+        "transaction_date,description,signed_amount\n2026-04-10,Missing amount value",
+        "transaction_date,description,signed_amount\n2026-02-30,Bad date,1",
+        "transaction_date,description,signed_amount\n2026-04-10,Zero amount,0",
+        "transaction_date,description,signed_amount\n2026-04-10,Wrong columns,1,extra",
+        "transaction_date,description,signed_amount\n",
     ] as $invalid) {
-        $rejected=false;try{EducationERP\\Core\\Accounting\\BankStatementCsvImporter::parse($invalid);}catch(InvalidArgumentException){$rejected=true;}
+        $rejected=false;try{EducationERP\Core\\Accounting\\BankStatementCsvImporter::parse($invalid);}catch(InvalidArgumentException){$rejected=true;}
         $assert($rejected,'Malformed CSV input must be rejected.');
     }
-    $rejected=false;try{EducationERP\\Core\\Accounting\\BankStatementCsvImporter::parse(str_repeat('a',EducationERP\\Core\\Accounting\\BankStatementCsvImporter::MAX_BYTES+1));}catch(InvalidArgumentException){$rejected=true;}
+    $rejected=false;try{EducationERP\Core\\Accounting\\BankStatementCsvImporter::parse(str_repeat('a',EducationERP\Core\\Accounting\\BankStatementCsvImporter::MAX_BYTES+1));}catch(InvalidArgumentException){$rejected=true;}
     $assert($rejected,'CSV files over the size limit must be rejected.');
 });
 
