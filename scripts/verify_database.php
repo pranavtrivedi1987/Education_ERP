@@ -23,7 +23,7 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(158, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(159, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
 assertSameValue(41, $migrationCount, 'All forty numbered migrations must be recorded.');
@@ -334,7 +334,7 @@ assertSameValue(['canteen.catalog.manage','canteen.orders.create','canteen.order
 $accountingTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('acc_accounts','acc_journal_lines','acc_journals')")->fetchAll(PDO::FETCH_COLUMN);
 sort($accountingTables, SORT_STRING);
 assertSameValue(['acc_accounts','acc_journal_lines','acc_journals'], $accountingTables, 'Accounting ledger tables are incomplete.');
-$sourceMappingTable = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='acc_source_mappings'")->fetchColumn();
-assertSameValue(1, $sourceMappingTable, 'Accounting source mapping table is missing.');
+$sourceMappingTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('acc_source_mappings','acc_source_events') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['acc_source_events','acc_source_mappings'], $sourceMappingTables, 'Accounting source integration tables are incomplete.');
 $accountingPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'accounting.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['accounting.accounts.manage','accounting.journals.create','accounting.journals.post','accounting.journals.reverse','accounting.mappings.manage','accounting.view'], $accountingPermissions, 'Accounting permissions are incomplete.');
