@@ -182,8 +182,6 @@ final class BankReconciliationController
             $header->execute([$user->tenantId,$context->institutionId,$id,$lineId]);$matchId=$header->fetchColumn();
             if($match){
                 if($journalLineId<1)throw new InvalidArgumentException('Select a ledger entry to allocate.');
-                $amountCents=AccountingPolicy::moneyToCents($this->input($request,'allocated_amount'));
-                if($amountCents<1)throw new InvalidArgumentException('Enter a positive allocation amount.');
                 $ledger=$this->db->prepare("SELECT l.debit_amount,l.credit_amount,j.journal_date,j.status FROM acc_journal_lines l INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE l.tenant_id=? AND l.institution_id=? AND l.journal_line_id=? AND l.account_id=? FOR UPDATE");
                 $ledger->execute([$user->tenantId,$context->institutionId,$journalLineId,$recon['account_id']]);$entry=$ledger->fetch(PDO::FETCH_ASSOC);
                 if(!$entry||$entry['status']!=='posted'||$entry['journal_date']<$recon['period_start']||$entry['journal_date']>$recon['period_end'])throw new InvalidArgumentException('The ledger entry is not eligible for this reconciliation period.');
@@ -191,9 +189,12 @@ final class BankReconciliationController
                 $ledgerUsed=(float)$this->rows('SELECT COALESCE(SUM(allocated_amount),0) total FROM acc_bank_match_allocations WHERE tenant_id=? AND institution_id=? AND journal_line_id=?',[$user->tenantId,$context->institutionId,$journalLineId])[0]['total'];
                 $statementRemaining=(float)$recon['signed_amount']-$statementUsed;
                 $ledgerRemaining=(float)$entry['debit_amount']-(float)$entry['credit_amount']-$ledgerUsed;
-                if(abs($statementRemaining)<0.005||abs($ledgerRemaining)<0.005||($statementRemaining>0)!==($ledgerRemaining>0))throw new InvalidArgumentException('The statement line or ledger entry has no remaining amount in the same direction.');
-                if($amountCents>=(int)round(abs($statementRemaining)*100)+1||$amountCents>=(int)round(abs($ledgerRemaining)*100)+1)throw new InvalidArgumentException('The allocation exceeds the remaining statement or ledger amount.');
-                $signedAmount=($statementRemaining<0?'-':'').number_format($amountCents/100,2,'.','');
+                $allocation=BankReconciliationPolicy::validateAllocation(
+                    $this->input($request,'allocated_amount'),
+                    (int)round($statementRemaining*100),
+                    (int)round($ledgerRemaining*100)
+                );
+                $signedAmount=$allocation['signed_amount'];
                 if($matchId===false){
                     $q=$this->db->prepare('INSERT INTO acc_bank_matches(tenant_id,institution_id,reconciliation_id,statement_line_id,journal_line_id,matched_by_user_id) VALUES(?,?,?,?,NULL,?)');
                     $q->execute([$user->tenantId,$context->institutionId,$id,$lineId,$user->userId]);$matchId=(int)$this->db->lastInsertId();
