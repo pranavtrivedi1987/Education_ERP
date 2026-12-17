@@ -63,8 +63,9 @@ final class CanteenController
   $canViewAttendance=$this->allows($u,$c,'canteen.attendance.view');
   $canManageAttendance=$this->allows($u,$c,'canteen.attendance.manage');
   if($canManageSubscriptions||$canViewAttendance||$canManageAttendance){
-   $subscriptions=$this->rows("SELECT sub.subscription_id,sub.subscription_number,sub.meal_slot,sub.valid_from,sub.valid_until,sub.status,sub.enrollment_id,sub.student_id,s.student_number,s.first_name,s.middle_name,s.last_name FROM can_meal_subscriptions sub INNER JOIN stu_students s ON s.tenant_id=sub.tenant_id AND s.student_id=sub.student_id WHERE sub.tenant_id=? AND sub.institution_id=? ORDER BY sub.subscription_id DESC LIMIT 300",[$t,$i]);
+   $subscriptions=($canManageSubscriptions||$canManageAttendance)?$this->rows("SELECT sub.subscription_id,sub.subscription_number,sub.meal_slot,sub.valid_from,sub.valid_until,sub.status,sub.enrollment_id,sub.student_id,s.student_number,s.first_name,s.middle_name,s.last_name FROM can_meal_subscriptions sub INNER JOIN stu_students s ON s.tenant_id=sub.tenant_id AND s.student_id=sub.student_id WHERE sub.tenant_id=? AND sub.institution_id=? ORDER BY sub.subscription_id DESC LIMIT 300",[$t,$i]):[];
    $activeEnrollments=$canManageSubscriptions?$this->rows("SELECT e.enrollment_id,e.student_id,e.enrollment_number,s.student_number,s.first_name,s.middle_name,s.last_name FROM stu_student_enrollments e INNER JOIN stu_students s ON s.tenant_id=e.tenant_id AND s.student_id=e.student_id WHERE e.tenant_id=? AND e.institution_id=? AND e.status='active' AND s.status='active' AND s.deleted_at IS NULL ORDER BY s.first_name,s.last_name,s.student_number LIMIT 1000",[$t,$i]):[];
+   if($canManageSubscriptions||$canManageAttendance){
    $html.='<h2>Student meal subscriptions</h2>';
    if($canManageSubscriptions){
     $html.='<form method="post" action="/canteen/subscription">'.$this->hidden($c).'<label>Active student enrollment <select name="enrollment_id" required><option value="">Select student</option>';
@@ -86,6 +87,7 @@ final class CanteenController
     $html.='</select></label><label>Student subscription <select name="subscription_id" required><option value="">Select subscription</option>';
     foreach($activeSubs as $sub){$studentName=trim($sub['first_name'].' '.($sub['middle_name']??'').' '.($sub['last_name']??''));$html.='<option value="'.(int)$sub['subscription_id'].'">'.$this->e($sub['subscription_number'].' — '.$sub['student_number'].' '.$studentName.' — '.ucfirst($sub['meal_slot'])).'</option>';}
     $html.='</select></label><label>Attendance <select name="attendance_status" required><option value="served">Served</option><option value="absent">Absent</option><option value="excused">Excused</option></select></label><button>Save attendance</button></form>';
+   }
    }
    if($canViewAttendance||$canManageAttendance){
     $attendance=$this->rows("SELECT a.attendance_id,a.attendance_status,a.marked_at,sess.session_name,sess.meal_slot,sess.service_date,sub.subscription_number,st.student_number,st.first_name,st.middle_name,st.last_name FROM can_meal_attendance a INNER JOIN can_meal_sessions sess ON sess.tenant_id=a.tenant_id AND sess.institution_id=a.institution_id AND sess.session_id=a.session_id INNER JOIN can_meal_subscriptions sub ON sub.tenant_id=a.tenant_id AND sub.institution_id=a.institution_id AND sub.subscription_id=a.subscription_id INNER JOIN stu_students st ON st.tenant_id=a.tenant_id AND st.student_id=a.student_id WHERE a.tenant_id=? AND a.institution_id=? ORDER BY sess.service_date DESC,a.marked_at DESC LIMIT 500",[$t,$i]);
