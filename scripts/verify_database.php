@@ -26,7 +26,7 @@ $tableCount = (int) $pdo->query(
 assertSameValue(178, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(56, $migrationCount, 'All fifty-six numbered migrations must be recorded.');
+assertSameValue(57, $migrationCount, 'All fifty-seven numbered migrations must be recorded.');
 
 $allocationTable = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='inv_supplier_payment_allocations'")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['inv_supplier_payment_allocations'], $allocationTable, 'Supplier invoice payment allocation table is missing.');
