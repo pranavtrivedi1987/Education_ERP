@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Accounting;
+namespace EducationERP\Core\Accounting;
 
 /** Central account-type rules for operational journal source mappings. */
 final class AccountingSourcePolicy
