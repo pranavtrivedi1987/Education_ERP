@@ -7,6 +7,7 @@ namespace EducationERP\Core\Inventory;
 use EducationERP\Core\Auth\AuthenticationGuard;
 use EducationERP\Core\Auth\AuthorizationException;
 use EducationERP\Core\Auth\AuthorizationService;
+use EducationERP\Core\Accounting\AccountingSourcePoster;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\MultiTenancy\TenantContext;
