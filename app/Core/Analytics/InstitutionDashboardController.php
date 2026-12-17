@@ -21,7 +21,7 @@ final class InstitutionDashboardController
         $user = (new AuthenticationGuard($this->db))->user();
         if ($user === null) return Response::redirect('/login');
 
-        $institutionId = $this->positiveInt($request->query('institution_id'));
+        $institutionId = $this->positiveInt($request->input('institution_id'));
         if ($institutionId < 1) return Response::html('Choose an institution first.', 400);
 
         try {
@@ -113,8 +113,8 @@ final class InstitutionDashboardController
 
     private function dates(Request $request): array
     {
-        $from = $request->query('from');
-        $to = $request->query('to');
+        $from = $request->input('from');
+        $to = $request->input('to');
         $from = is_string($from) && $from !== '' ? $from : gmdate('Y-m-01');
         $to = is_string($to) && $to !== '' ? $to : gmdate('Y-m-d');
         foreach ([$from, $to] as $date) {
