@@ -125,6 +125,22 @@ final class InventoryController
                     $html .= '</select></label><label>Amount<input type="number" name="amount" min="0.01" max="'.number_format($outstandingCents/100,2,'.','').'" step="0.01" value="'.number_format($outstandingCents/100,2,'.','').'" required></label><label>Reference<input name="reference" maxlength="190"></label><button>Record supplier payment</button></form>';
                 } elseif ($canPurchaseManage && $outstandingCents===0 && $receivedCents>0) $html .= '<p>Settled</p>';
                 elseif ($canPurchaseManage && $outstandingCents>0 && $paymentMethods===[]) $html .= '<p>Configure an active payment method first.</p>';
+                $paymentsToAllocate=$this->rows("SELECT p.supplier_payment_id,p.payment_number,p.amount,COALESCE((SELECT SUM(a.amount) FROM inv_supplier_payment_allocations a WHERE a.tenant_id=p.tenant_id AND a.institution_id=p.institution_id AND a.supplier_payment_id=p.supplier_payment_id),0) AS allocated FROM inv_supplier_payments p WHERE p.tenant_id=? AND p.institution_id=? AND p.purchase_order_id=? AND p.status='posted' ORDER BY p.paid_at,p.supplier_payment_id",[$tenant,$institution,(int)$o['purchase_order_id']]);
+                $invoicesForAllocation=$this->rows("SELECT i.supplier_invoice_id,i.supplier_invoice_number,i.invoice_amount,COALESCE((SELECT SUM(a.amount) FROM inv_supplier_payment_allocations a WHERE a.tenant_id=i.tenant_id AND a.institution_id=i.institution_id AND a.supplier_invoice_id=i.supplier_invoice_id),0) AS allocated FROM inv_supplier_invoices i WHERE i.tenant_id=? AND i.institution_id=? AND i.purchase_order_id=? AND i.status='verified' ORDER BY i.invoice_date,i.supplier_invoice_id",[$tenant,$institution,(int)$o['purchase_order_id']]);
+                $allocationForms='';
+                foreach($paymentsToAllocate as $paymentRow){
+                    $paymentRemaining=(int)round((float)$paymentRow['amount']*100)-(int)round((float)$paymentRow['allocated']*100);
+                    if($paymentRemaining<1)continue;
+                    foreach($invoicesForAllocation as $invoiceRow){
+                        $invoiceRemaining=(int)round((float)$invoiceRow['invoice_amount']*100)-(int)round((float)$invoiceRow['allocated']*100);
+                        if($invoiceRemaining<1)continue;
+                        $maxCents=min($paymentRemaining,$invoiceRemaining);
+                        $allocationForms.='<form method="post" action="/inventory/supplier-payment/allocate">'.$this->hidden($context)
+                            .'<input type="hidden" name="supplier_payment_id" value="'.(int)$paymentRow['supplier_payment_id'].'"><input type="hidden" name="supplier_invoice_id" value="'.(int)$invoiceRow['supplier_invoice_id'].'">'
+                            .'<label>Allocate payment '.$this->e($paymentRow['payment_number']).' to invoice '.$this->e($invoiceRow['supplier_invoice_number']).' (remaining ₹'.number_format($maxCents/100,2).') <input type="number" name="amount" min="0.01" max="'.number_format($maxCents/100,2,'.','').'" step="0.01" required></label><button>Allocate</button></form>';
+                    }
+                }
+                if($allocationForms!=='')$html.='<details><summary>Allocate existing supplier payments to invoices</summary>'.$allocationForms.'</details>';
                 $html .= '</td></tr>';
             }
             if ($orders===[]) $html .= '<tr><td colspan="12">No purchase requests yet.</td></tr>';
@@ -428,6 +444,33 @@ final class InventoryController
             $this->db->commit();
         } catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
         catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Inventory supplier payment failed: '.$e->getMessage());return Response::html('Unable to record supplier payment.',409);}
+        return $this->redirect($context);
+    }
+
+    public function allocateSupplierPayment(Request $request): Response
+    {
+        if (!$this->csrf($request)) return Response::html('Invalid session token.',419);
+        $scope=$this->scope($request,'inventory.purchases.manage');if($scope instanceof Response)return $scope;
+        [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;
+        try {
+            $paymentId=$this->id($request,'supplier_payment_id');$invoiceId=$this->id($request,'supplier_invoice_id');
+            $amountRaw=$this->required($request,'amount',20);
+            $this->db->beginTransaction();
+            $payment=$this->one("SELECT supplier_payment_id,purchase_order_id,amount,status FROM inv_supplier_payments WHERE tenant_id=? AND institution_id=? AND supplier_payment_id=? FOR UPDATE",[$tenant,$institution,$paymentId]);
+            $invoice=$this->one("SELECT supplier_invoice_id,purchase_order_id,invoice_amount,status FROM inv_supplier_invoices WHERE tenant_id=? AND institution_id=? AND supplier_invoice_id=? FOR UPDATE",[$tenant,$institution,$invoiceId]);
+            if(!$payment||$payment['status']!=='posted'||!$invoice||$invoice['status']!=='verified'||(int)$payment['purchase_order_id']!==(int)$invoice['purchase_order_id'])throw new InvalidArgumentException('Select a posted payment and a verified invoice belonging to the same purchase order.');
+            $paymentAllocated=$this->one("SELECT COALESCE(SUM(amount),0) AS total FROM inv_supplier_payment_allocations WHERE tenant_id=? AND institution_id=? AND supplier_payment_id=?",[$tenant,$institution,$paymentId]);
+            $invoiceAllocated=$this->one("SELECT COALESCE(SUM(amount),0) AS total FROM inv_supplier_payment_allocations WHERE tenant_id=? AND institution_id=? AND supplier_invoice_id=?",[$tenant,$institution,$invoiceId]);
+            $paymentRemaining=(int)round((float)$payment['amount']*100)-(int)round((float)$paymentAllocated['total']*100);
+            $invoiceRemaining=(int)round((float)$invoice['invoice_amount']*100)-(int)round((float)$invoiceAllocated['total']*100);
+            $amount=InventorySupplierPaymentPolicy::validateAmount($amountRaw,min($paymentRemaining,$invoiceRemaining));
+            $insert=$this->db->prepare("INSERT INTO inv_supplier_payment_allocations(tenant_id,institution_id,supplier_payment_id,supplier_invoice_id,amount,allocated_by_user_id) VALUES(?,?,?,?,?,?)");
+            $insert->execute([$tenant,$institution,$paymentId,$invoiceId,$amount,$user->userId]);
+            $allocationId=(int)$this->db->lastInsertId();
+            $this->audit($tenant,$institution,$user->userId,'inventory.supplier.payment.allocated','inv_supplier_payment_allocations',$allocationId);
+            $this->db->commit();
+        } catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Supplier payment allocation failed: '.$e->getMessage());return Response::html('Unable to allocate supplier payment. Refresh and try again.',409);}
         return $this->redirect($context);
     }
 
