@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Communications;
+namespace EducationERP\Core\Communications;
 
-use EducationERP\\Core\\Auth\\AuthenticationGuard;
-use EducationERP\\Core\\Auth\\AuthorizationException;
-use EducationERP\\Core\\Auth\\AuthorizationService;
-use EducationERP\\Core\\Http\\Request;
-use EducationERP\\Core\\Http\\Response;
-use EducationERP\\Core\\MultiTenancy\\TenantContext;
-use EducationERP\\Core\\MultiTenancy\\TenantContextResolver;
-use EducationERP\\Core\\Security\\CsrfTokenManager;
+use EducationERP\Core\Auth\AuthenticationGuard;
+use EducationERP\Core\Auth\AuthorizationException;
+use EducationERP\Core\Auth\AuthorizationService;
+use EducationERP\Core\Http\Request;
+use EducationERP\Core\Http\Response;
+use EducationERP\Core\MultiTenancy\TenantContext;
+use EducationERP\Core\MultiTenancy\TenantContextResolver;
+use EducationERP\Core\Security\CsrfTokenManager;
 use InvalidArgumentException;
 use PDO;
 use Throwable;
@@ -24,7 +24,7 @@ final class CommunicationController
     {
         $s=$this->scope($r,'announcements.view');if($s instanceof Response)return $s;[$u,$c]=$s;
         $t=$u->tenantId;$i=(int)$c->institutionId;
-        $rows=$this->rows("SELECT a.announcement_id,a.title,a.priority,a.status,a.expires_at,a.created_at,a.published_at,COUNT(n.notification_id) AS recipient_count,SUM(n.status='read') AS read_count FROM sys_announcements a LEFT JOIN sys_notifications n ON n.tenant_id=a.tenant_id AND n.institution_id=a.institution_id AND n.announcement_id=a.announcement_id WHERE a.tenant_id=? AND a.institution_id=? GROUP BY a.announcement_id ORDER BY a.created_at DESC LIMIT 200",[$t,$i]);
+        $rows=$this->rows("SELECT a.announcement_id,a.title,a.priority,a.status,a.expires_at,a.created_at,a.published_at,(SELECT COUNT(*) FROM sys_notifications n WHERE n.tenant_id=a.tenant_id AND n.institution_id=a.institution_id AND n.announcement_id=a.announcement_id) AS recipient_count,(SELECT COUNT(*) FROM sys_notifications n WHERE n.tenant_id=a.tenant_id AND n.institution_id=a.institution_id AND n.announcement_id=a.announcement_id AND n.status='read') AS read_count FROM sys_announcements a WHERE a.tenant_id=? AND a.institution_id=? ORDER BY a.created_at DESC LIMIT 200",[$t,$i]);
         $html='<h1>Announcements</h1><p>Institution notices are delivered to active institution accounts through the in-app notification inbox.</p>';
         if($this->allows($u,$c,'announcements.manage')){
             $html.='<h2>Create announcement draft</h2><form method="post" action="/announcements/create">'.$this->hidden($c)
@@ -73,7 +73,7 @@ final class CommunicationController
                 SELECT ui.tenant_id,ui.institution_id,ui.user_id,?, 'announcement', ?, ?, NULL, 'sent', UTC_TIMESTAMP(6)
                 FROM auth_user_institutions ui INNER JOIN auth_users u ON u.tenant_id=ui.tenant_id AND u.user_id=ui.user_id
                 WHERE ui.tenant_id=? AND ui.institution_id=? AND ui.status='active' AND u.status='active' AND u.deleted_at IS NULL
-                ON DUPLICATE KEY UPDATE notification_id=notification_id");
+                ");
             $q->execute([$id,$a['title'],$a['body'],$u->tenantId,$c->institutionId]);$recipients=$q->rowCount();
             $up=$this->db->prepare("UPDATE sys_announcements SET status='published',published_at=UTC_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND announcement_id=? AND status='draft'");
             $up->execute([$u->tenantId,$c->institutionId,$id]);
