@@ -1287,5 +1287,37 @@ $test('payroll payment reversal keeps pending accounting events from later posti
     $assert(is_string($poster) && str_contains($poster, "status']!=='pending'"), 'The accounting poster must not repost reversed source events.');
 });
 
+$test('notification provider adapters build correct requests for Resend, SendGrid, Twilio, and Meta', static function () use ($assert): void {
+    $adapter = 'EducationERP'.chr(92).'Core'.chr(92).'Communications'.chr(92).'NotificationProviderAdapter';
+    $message = ['to'=>'+14155550123','subject'=>'School update','text'=>'Your announcement is ready.'];
+
+    $resend = $adapter::buildRequest('email','resend',$message,['endpoint'=>'https://api.resend.com/emails','token'=>'secret','from'=>'school@example.org']);
+    $resendBody = json_decode($resend['body'],true);
+    $assert($resend['url']==='https://api.resend.com/emails' && $resendBody['to']===['+14155550123'] && $resendBody['from']==='school@example.org','Resend must receive its native email payload.');
+
+    $sendgrid = $adapter::buildRequest('email','sendgrid',$message,['endpoint'=>'https://api.sendgrid.com/v3/mail/send','token'=>'secret','from'=>'school@example.org']);
+    $sendgridBody = json_decode($sendgrid['body'],true);
+    $assert($sendgridBody['personalizations'][0]['to'][0]['email']==='+14155550123' && $sendgridBody['content'][0]['type']==='text/plain','SendGrid must receive native personalizations and plain-text content.');
+
+    $twilio = $adapter::buildRequest('sms','twilio',$message,['endpoint'=>'https://api.twilio.com/messages','account_sid'=>'AC'.str_repeat('a',32),'auth_token'=>'secret','from'=>'+14155550999']);
+    parse_str($twilio['body'],$twilioBody);
+    $assert($twilioBody['To']==='+14155550123' && $twilioBody['From']==='+14155550999' && $twilioBody['Body']===$message['text'],'Twilio must receive form-encoded SMS fields.');
+    $assert(str_starts_with($twilio['headers'][0],'Authorization: Basic '),'Twilio must use HTTP Basic authentication.');
+
+    $meta = $adapter::buildRequest('whatsapp','meta',$message,['endpoint'=>'https://graph.facebook.com/v22.0/123/messages','token'=>'secret','phone_number_id'=>'123']);
+    $metaBody = json_decode($meta['body'],true);
+    $assert($metaBody['messaging_product']==='whatsapp' && $metaBody['to']==='+14155550123' && $metaBody['text']['body']===$message['text'],'Meta WhatsApp Cloud API must receive its native text-message payload.');
+
+    $generic = $adapter::buildRequest('email','generic',$message,['endpoint'=>'https://gateway.example.org/send','token'=>'secret']);
+    $genericBody = json_decode($generic['body'],true);
+    $assert($genericBody['channel']==='email' && $genericBody['to']==='+14155550123','Existing generic HTTPS gateways must remain supported.');
+
+    $rejected = false;
+    try { $adapter::buildRequest('sms','twilio',['to'=>'5551234','text'=>'test'],['endpoint'=>'https://api.twilio.com/messages','account_sid'=>'AC'.str_repeat('a',32),'auth_token'=>'secret','from'=>'+14155550999']); }
+    catch (RuntimeException) { $rejected = true; }
+    $assert($rejected,'Provider adapters must reject non-E.164 phone numbers.');
+});
+
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
