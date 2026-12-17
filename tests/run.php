@@ -211,6 +211,10 @@ $test('fee receipt PDF is valid and safely escapes receipt text', static functio
     $assert(str_contains($pdf, '\(Guardian\)'), 'PDF parentheses were not escaped.');
 });
 
+$test('cash-flow statement classification allocates journal cash movements exactly', static function () use ($assert): void {
+    (require __DIR__ . '/Unit/CashFlowStatementPolicyTest.php')($assert);
+});
+
 $test('valid database settings are normalized', static function () use ($assert): void {
     $r = InstallerPreflight::validateDatabaseSettings(['host'=>'localhost','port'=>'3307','database'=>'school_erp_dev','username'=>'erp_user','password'=>'secret']);
     $assert($r['errors'] === [], 'Expected valid settings.');
