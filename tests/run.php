@@ -17,7 +17,7 @@ $assert = static function (bool $condition, string $message = 'Assertion failed'
 
 
 $test('session secure-cookie configuration parses textual boolean values correctly', static function () use ($assert): void {
-    $policy = EducationERP\\Core\\Security\\SessionManager::class;
+    $policy = EducationERP\Core\Security\SessionManager::class;
     $method = new ReflectionMethod($policy, 'secureCookieEnabled');
     $assert($method->invoke(null, 'false', true) === false, 'The string false must disable the secure-cookie flag.');
     $assert($method->invoke(null, '0', true) === false, 'The string zero must disable the secure-cookie flag.');
