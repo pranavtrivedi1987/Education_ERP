@@ -232,16 +232,16 @@ final class StaffPayrollController
                 if($cancel->rowCount()!==1)throw new \InvalidArgumentException('The pending accounting event changed; retry the reversal.');
             }else{
                 $originalJournalId=(int)($event['journal_id']??0);
-                if($originalJournalId<1)throw new \InvalidArgumentException('The posted accounting event has no journal voucher.');
-                \EducationERP\Core\Accounting\AccountingPeriodGuard::assertOpen($this->db,$tenant,$institution,$reversedOn);
-                \EducationERP\Core\Accounting\BankReconciliationGuard::lockAndAssertReversalAllowed($this->db,$tenant,$institution,$originalJournalId);
+                if($originalJournalId<1)throw new \\InvalidArgumentException('The posted accounting event has no journal voucher.');
                 $original=$this->one('SELECT * FROM acc_journals WHERE tenant_id=? AND institution_id=? AND journal_id=? FOR UPDATE',[$tenant,$institution,$originalJournalId]);
-                if(!$original||$original['status']!=='posted'||$original['source_key']!=='payroll_payment'||(int)$original['source_id']!==$paymentId)throw new \InvalidArgumentException('The original payroll payment journal is not in a reversible state.');
+                if(!$original||$original['status']!=='posted'||$original['source_key']!=='payroll_payment'||(int)$original['source_id']!==$paymentId)throw new \\InvalidArgumentException('The original payroll payment journal is not in a reversible state.');
+                \\EducationERP\\Core\\Accounting\\AccountingPeriodGuard::assertOpen($this->db,$tenant,$institution,$reversedOn);
+                \\EducationERP\\Core\\Accounting\\BankReconciliationGuard::lockAndAssertReversalAllowed($this->db,$tenant,$institution,$originalJournalId);
                 $lines=$this->rows('SELECT account_id,line_description,debit_amount,credit_amount FROM acc_journal_lines WHERE tenant_id=? AND institution_id=? AND journal_id=? ORDER BY journal_line_id',[$tenant,$institution,$originalJournalId]);
                 if(count($lines)<2)throw new \InvalidArgumentException('The original payment journal has no valid lines to reverse.');
                 $voucher='PAYREV-'.$reversalId;
                 $q=$this->db->prepare("INSERT INTO acc_journals(tenant_id,institution_id,voucher_number,journal_date,narration,source_key,source_id,status,created_by_user_id,posted_by_user_id,posted_at) VALUES(?,?,?,?,?,'payroll_payment_reversal',?,'posted',?,?,UTC_TIMESTAMP(6))");
-                $q->execute([$tenant,$institution,$voucher,$reversedOn,'Payroll payment reversal '.$reference.': '.$reason,$reversalId,$user->userId,$user->userId]);
+                $q->execute([$tenant,$institution,$voucher,$reversedOn,'Payroll payment reversal '.$reference.': '.mb_substr($reason,0,350),$reversalId,$user->userId,$user->userId]);
                 $reversalJournalId=(int)$this->db->lastInsertId();
                 $line=$this->db->prepare('INSERT INTO acc_journal_lines(tenant_id,institution_id,journal_id,account_id,line_description,debit_amount,credit_amount) VALUES(?,?,?,?,?,?,?)');
                 foreach($lines as $row)$line->execute([$tenant,$institution,$reversalJournalId,(int)$row['account_id'],'Payroll payment reversal: '.(string)($row['line_description']??''),$row['credit_amount'],$row['debit_amount']]);
