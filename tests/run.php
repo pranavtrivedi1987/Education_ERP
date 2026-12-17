@@ -15,6 +15,15 @@ $assert = static function (bool $condition, string $message = 'Assertion failed'
     if (!$condition) throw new RuntimeException($message);
 };
 
+$test('admission private storage rejects symlinked parent directories outside its root', static function () use ($assert): void {
+    $source = file_get_contents(dirname(__DIR__) . '/app/Core/Admissions/AdmissionDocumentStorage.php');
+    $assert(is_string($source), 'Admission storage source must be readable.');
+    $assert(str_contains($source, '$realRoot = realpath($root);'), 'Private root must be resolved.');
+    $assert(str_contains($source, '$realDirectory = realpath($directory);'), 'Final upload directory must be resolved.');
+    $assert(str_contains($source, 'Private document storage resolved outside its protected root.'), 'Uploads outside private storage must be rejected.');
+    $assert(str_contains($source, 'str_starts_with('), 'Resolved upload directory must be contained within the private root.');
+});
+
 $test('authentication rejects soft-deleted tenants at login and session validation', static function () use ($assert): void {
     $loginSource = file_get_contents(dirname(__DIR__) . '/app/Core/Auth/AuthenticationService.php');
     $guardSource = file_get_contents(dirname(__DIR__) . '/app/Core/Auth/AuthenticationGuard.php');
