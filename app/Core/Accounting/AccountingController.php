@@ -344,6 +344,7 @@ final class AccountingController
             $q=$this->db->prepare('SELECT * FROM acc_journals WHERE tenant_id=? AND institution_id=? AND journal_id=? FOR UPDATE');
             $q->execute([$user->tenantId,$context->institutionId,$id]);$original=$q->fetch(PDO::FETCH_ASSOC);
             if(!$original)throw new InvalidArgumentException('Journal voucher was not found.');
+            AccountingPolicy::assertGenericReversalAllowed(isset($original['source_key']) ? (string)$original['source_key'] : null);
             AccountingPolicy::validateTransition((string)$original['status'],'reversed');
             // A reversal is a new posting in the current open period; it must not rewrite the original voucher date.
             $reversalDate=gmdate('Y-m-d');
