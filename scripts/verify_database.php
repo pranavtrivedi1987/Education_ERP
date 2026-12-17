@@ -350,9 +350,9 @@ printf(
 
 $canteenTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'can_%' ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
 sort($canteenTables, SORT_STRING);
-assertSameValue(['can_categories','can_items','can_meal_sessions','can_order_lines','can_order_payment_allocations','can_orders'], $canteenTables, 'Canteen and mess tables are incomplete.');
+assertSameValue(['can_categories','can_items','can_meal_attendance','can_meal_sessions','can_meal_subscriptions','can_order_lines','can_order_payment_allocations','can_orders'], $canteenTables, 'Canteen and mess tables are incomplete.');
 $canteenPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'canteen.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
-assertSameValue(['canteen.catalog.manage','canteen.orders.create','canteen.orders.manage','canteen.sessions.manage','canteen.view'], $canteenPermissions, 'Canteen permissions are incomplete.');
+assertSameValue(['canteen.attendance.manage','canteen.attendance.view','canteen.catalog.manage','canteen.orders.create','canteen.orders.manage','canteen.sessions.manage','canteen.subscriptions.manage','canteen.view'], $canteenPermissions, 'Canteen permissions are incomplete.');
 
 
 $accountingTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('acc_accounts','acc_journal_lines','acc_journals')")->fetchAll(PDO::FETCH_COLUMN);
