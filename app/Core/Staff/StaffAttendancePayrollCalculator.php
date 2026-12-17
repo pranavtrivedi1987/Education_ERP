@@ -11,7 +11,7 @@ final class StaffAttendancePayrollCalculator
         foreach(['absent','half_day','late','excused'] as $status){
             $count=$counts[$status]??0;$factor=$factors[$status]??0;
             if(!is_int($count)||$count<0||!is_numeric($factor))throw new \InvalidArgumentException('Invalid attendance counts or deduction factors.');
-            $units=(int)round((float)$factor*10000);
+            $units=StaffPayrollMoneyPolicy::factorUnits((string)$factor);
             if($units<0||$units>10000)throw new \InvalidArgumentException('Attendance deduction factors must be between zero and one.');
             $weightedUnits+=$count*$units;
         }
