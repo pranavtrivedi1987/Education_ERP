@@ -829,12 +829,12 @@ $test('canteen order fulfilment permits only placed-to-fulfilled transitions', s
 $test('generic journal reversal rejects payroll-linked entries', static function () use ($assert): void {
     foreach (['payroll_payment','payroll_accrual'] as $sourceKey) {
         $rejected=false;
-        try { EducationERP\\Core\\Accounting\\AccountingPolicy::assertGenericReversalAllowed($sourceKey); }
+        try { EducationERP\Core\Accounting\AccountingPolicy::assertGenericReversalAllowed($sourceKey); }
         catch (InvalidArgumentException) { $rejected=true; }
         $assert($rejected, 'Payroll-linked journals must not use generic reversal: '.$sourceKey);
     }
     foreach ([null,'fee_payment','manual_journal'] as $sourceKey) {
-        EducationERP\\Core\\Accounting\\AccountingPolicy::assertGenericReversalAllowed($sourceKey);
+        EducationERP\Core\Accounting\AccountingPolicy::assertGenericReversalAllowed($sourceKey);
     }
 });
 
