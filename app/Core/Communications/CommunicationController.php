@@ -136,7 +136,14 @@ final class CommunicationController
             $q=$this->db->prepare("INSERT INTO sys_notification_channel_preferences(tenant_id,institution_id,user_id,channel,is_enabled,consented_at)
                 VALUES(?,?,?,?,?,IF(?=1,UTC_TIMESTAMP(6),NULL))
                 ON DUPLICATE KEY UPDATE is_enabled=VALUES(is_enabled),consented_at=VALUES(consented_at)");
-            foreach($allowed as $channel){$enabled=in_array($channel,$channels,true)?1:0;$q->execute([$u->tenantId,$c->institutionId,$u->userId,$channel,$enabled,$enabled]);}
+            foreach($allowed as $channel){
+                $enabled=in_array($channel,$channels,true)?1:0;
+                $q->execute([$u->tenantId,$c->institutionId,$u->userId,$channel,$enabled,$enabled]);
+                if($enabled===0){
+                    $cancel=$this->db->prepare("UPDATE sys_notification_deliveries d INNER JOIN sys_notifications n ON n.tenant_id=d.tenant_id AND n.notification_id=d.notification_id SET d.status='failed',d.locked_until=NULL,d.last_error='Recipient withdrew channel consent' WHERE n.tenant_id=? AND n.institution_id=? AND n.user_id=? AND d.channel=? AND d.status IN ('queued','processing')");
+                    $cancel->execute([$u->tenantId,$c->institutionId,$u->userId,$channel]);
+                }
+            }
             $this->db->commit();return $this->backInbox($c);
         }catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Notification preferences update failed: '.$e->getMessage());return Response::html('Unable to save notification preferences.',409);}
     }
