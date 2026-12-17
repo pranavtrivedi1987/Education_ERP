@@ -49,7 +49,7 @@ final class SupplierPayablesAgingController
                   GROUP BY tenant_id,institution_id,purchase_order_id
               ) pay ON pay.tenant_id=i.tenant_id AND pay.institution_id=i.institution_id AND pay.purchase_order_id=i.purchase_order_id
               WHERE i.tenant_id=? AND i.institution_id=? AND i.status='verified' AND i.invoice_date<=?
-              ORDER BY i.purchase_order_id,i.invoice_date,i.supplier_invoice_id";
+              ORDER BY i.purchase_order_id,i.invoice_date,i.supplier_invoice_id LIMIT 1000";
         $query=$this->db->prepare($sql);
         $query->execute([$user->tenantId,(int)$context->institutionId,$user->tenantId,(int)$context->institutionId,$asOf]);
         $sourceRows=$query->fetchAll(PDO::FETCH_ASSOC);
