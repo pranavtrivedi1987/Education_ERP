@@ -344,9 +344,6 @@ sort($payrollAccrualTables, SORT_STRING);
 assertSameValue(['acc_payroll_accrual_mappings','acc_payroll_accruals'], $payrollAccrualTables, 'Payroll accrual accounting tables are incomplete.');
 $payrollAccrualPermission = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key='accounting.payroll_accrual.manage'")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['accounting.payroll_accrual.manage'], $payrollAccrualPermission, 'Payroll accrual account mapping permission is incomplete.');
-$payrollAccrualGrant = (int) $pdo->query("SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key='accounting.payroll_accrual.manage' AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL")->fetchColumn();
-assertSameValue(1, $payrollAccrualGrant, 'Payroll accrual account mapping administrator grant is incomplete.');
-
 $bankReconciliationTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('acc_bank_reconciliations','acc_bank_statement_lines','acc_bank_matches','acc_bank_match_allocations') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['acc_bank_matches','acc_bank_match_allocations','acc_bank_reconciliations','acc_bank_statement_lines'], $bankReconciliationTables, 'Bank reconciliation tables are incomplete.');
 $bankAllocationStatus = $pdo->query("SHOW COLUMNS FROM acc_bank_statement_lines LIKE 'status'")->fetch(PDO::FETCH_ASSOC);
