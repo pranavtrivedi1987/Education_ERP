@@ -23,7 +23,7 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(177, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(178, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
 assertSameValue(56, $migrationCount, 'All fifty-six numbered migrations must be recorded.');
@@ -222,6 +222,14 @@ $payrollPaymentTable = (int) $pdo->query("SELECT COUNT(*) FROM information_schem
 assertSameValue(1, $payrollPaymentTable, 'The staff payroll payment ledger is missing.');
 $payrollPaymentUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='hr_payroll_payments' AND index_name='uq_hr_payroll_payment_reference' AND non_unique=0")->fetchColumn();
 assertSameValue(1, $payrollPaymentUnique, 'Payroll payment references must be unique per institution.');
+
+$payrollPaymentReversalTable = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='hr_payroll_payment_reversals'")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['hr_payroll_payment_reversals'], $payrollPaymentReversalTable, 'The audited payroll payment reversal table is missing.');
+$payrollPaymentReversalForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='hr_payroll_payment_reversals' AND referenced_table_name IS NOT NULL")->fetchColumn();
+assertSameValue(3, $payrollPaymentReversalForeignKeys, 'Payroll payment reversals must enforce payment, journal, and actor foreign keys.');
+$sourceEventStatus = $pdo->query("SHOW COLUMNS FROM acc_source_events LIKE 'status'")->fetch(PDO::FETCH_ASSOC);
+assertSameValue("enum('pending','posted','cancelled')", strtolower((string)($sourceEventStatus['Type'] ?? '')), 'Cancelled accounting source events must be supported.');
+
 
 $attendancePayrollPolicy = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='hr_institution_payroll_attendance_policies'")->fetchColumn();
 assertSameValue(1, $attendancePayrollPolicy, 'The institution attendance payroll policy table is missing.');
