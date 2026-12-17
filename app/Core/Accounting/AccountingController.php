@@ -99,8 +99,8 @@ final class AccountingController
         $to=$rawTo===''?gmdate('Y-m-d'):$rawTo;
         try{AccountingPolicy::validateReportDateRange($from,$to);}
         catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
-        $incomeRows=$this->rows("SELECT a.account_code,a.account_name,a.account_type,COALESCE(SUM(l.credit_amount-l.debit_amount),0) AS net_amount FROM acc_accounts a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.account_type='income' AND (j.status='posted' OR (j.status='reversed' AND EXISTS (SELECT 1 FROM acc_journals rv WHERE rv.tenant_id=j.tenant_id AND rv.institution_id=j.institution_id AND rv.journal_id=j.reversal_journal_id AND rv.status='posted' AND rv.journal_date>?))) AND j.journal_date BETWEEN ? AND ? GROUP BY a.account_id,a.account_code,a.account_name HAVING ABS(net_amount)>0.0001 ORDER BY a.account_code",[$tenant,$institution,$to,$from,$to]);
-        $expenseRows=$this->rows("SELECT a.account_code,a.account_name,a.account_type,COALESCE(SUM(l.debit_amount-l.credit_amount),0) AS net_amount FROM acc_accounts a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.account_type='expense' AND (j.status='posted' OR (j.status='reversed' AND EXISTS (SELECT 1 FROM acc_journals rv WHERE rv.tenant_id=j.tenant_id AND rv.institution_id=j.institution_id AND rv.journal_id=j.reversal_journal_id AND rv.status='posted' AND rv.journal_date>?))) AND j.journal_date BETWEEN ? AND ? GROUP BY a.account_id,a.account_code,a.account_name HAVING ABS(net_amount)>0.0001 ORDER BY a.account_code",[$tenant,$institution,$to,$from,$to]);
+        $incomeRows=$this->rows("SELECT a.account_code,a.account_name,a.account_type,COALESCE(SUM(l.credit_amount-l.debit_amount),0) AS net_amount FROM acc_accounts a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.account_type='income' AND (j.status='posted' OR (j.status='reversed' AND EXISTS (SELECT 1 FROM acc_journals rv WHERE rv.tenant_id=j.tenant_id AND rv.institution_id=j.institution_id AND rv.journal_id=j.reversal_journal_id AND rv.status='posted' AND rv.journal_date>?))) AND j.journal_date BETWEEN ? AND ? AND COALESCE(j.source_key,'')<>'year_end_closing' GROUP BY a.account_id,a.account_code,a.account_name HAVING ABS(net_amount)>0.0001 ORDER BY a.account_code",[$tenant,$institution,$to,$from,$to]);
+        $expenseRows=$this->rows("SELECT a.account_code,a.account_name,a.account_type,COALESCE(SUM(l.debit_amount-l.credit_amount),0) AS net_amount FROM acc_accounts a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.account_type='expense' AND (j.status='posted' OR (j.status='reversed' AND EXISTS (SELECT 1 FROM acc_journals rv WHERE rv.tenant_id=j.tenant_id AND rv.institution_id=j.institution_id AND rv.journal_id=j.reversal_journal_id AND rv.status='posted' AND rv.journal_date>?))) AND j.journal_date BETWEEN ? AND ? AND COALESCE(j.source_key,'')<>'year_end_closing' GROUP BY a.account_id,a.account_code,a.account_name HAVING ABS(net_amount)>0.0001 ORDER BY a.account_code",[$tenant,$institution,$to,$from,$to]);
         $balanceRows=$this->rows("SELECT a.account_code,a.account_name,a.account_type,COALESCE(SUM(CASE WHEN a.account_type='asset' THEN l.debit_amount-l.credit_amount ELSE l.credit_amount-l.debit_amount END),0) AS net_amount FROM acc_accounts a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.account_type IN ('asset','liability','equity') AND (j.status='posted' OR (j.status='reversed' AND EXISTS (SELECT 1 FROM acc_journals rv WHERE rv.tenant_id=j.tenant_id AND rv.institution_id=j.institution_id AND rv.journal_id=j.reversal_journal_id AND rv.status='posted' AND rv.journal_date>?))) AND j.journal_date<=? GROUP BY a.account_id,a.account_code,a.account_name,a.account_type HAVING ABS(net_amount)>0.0001 ORDER BY FIELD(a.account_type,'asset','liability','equity'),a.account_code",[$tenant,$institution,$to,$to]);
         $retained=$this->rows("SELECT COALESCE(SUM(CASE WHEN a.account_type='income' THEN l.credit_amount-l.debit_amount ELSE l.debit_amount-l.credit_amount END),0) AS net_amount FROM acc_accounts a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.account_type IN ('income','expense') AND (j.status='posted' OR (j.status='reversed' AND EXISTS (SELECT 1 FROM acc_journals rv WHERE rv.tenant_id=j.tenant_id AND rv.institution_id=j.institution_id AND rv.journal_id=j.reversal_journal_id AND rv.status='posted' AND rv.journal_date>?))) AND j.journal_date<=?",[$tenant,$institution,$to,$to])[0]['net_amount']??0;
         $incomeTotal=array_sum(array_map(static fn($r)=>(float)$r['net_amount'],$incomeRows));
@@ -117,8 +117,32 @@ final class AccountingController
         foreach($balanceRows as $r){$amount=(float)$r['net_amount'];if($r['account_type']==='asset')$assetTotal+=$amount;elseif($r['account_type']==='liability')$liabilityTotal+=$amount;else $equityTotal+=$amount;$html.='<tr><td>'.$this->e($r['account_code']).'</td><td>'.$this->e($r['account_name']).'</td><td>'.$this->e(ucfirst($r['account_type'])).'</td><td>'.number_format($amount,2).'</td></tr>';}
         $equityWithEarnings=$equityTotal+(float)$retained;$balanceDifference=$assetTotal-$liabilityTotal-$equityWithEarnings;
         $html.='<tr><th colspan="3">Total assets</th><th>'.number_format($assetTotal,2).'</th></tr><tr><th colspan="3">Total liabilities</th><th>'.number_format($liabilityTotal,2).'</th></tr><tr><th colspan="3">Equity accounts</th><th>'.number_format($equityTotal,2).'</th></tr><tr><th colspan="3">Accumulated earnings (not closed)</th><th>'.number_format((float)$retained,2).'</th></tr><tr><th colspan="3">Total liabilities and equity</th><th>'.number_format($liabilityTotal+$equityWithEarnings,2).'</th></tr><tr><th colspan="3">Balance check (assets − liabilities − equity)</th><th>'.number_format($balanceDifference,2).'</th></tr></table></section>';
+        $canYearEndClose=$this->allows($user,$context,'accounting.year_end.close');
+        $closingRows=$this->rows('SELECT c.period_start,c.period_end,c.income_total,c.expense_total,c.net_result,j.voucher_number FROM acc_year_end_closings c INNER JOIN acc_journals j ON j.tenant_id=c.tenant_id AND j.institution_id=c.institution_id AND j.journal_id=c.journal_id WHERE c.tenant_id=? AND c.institution_id=? ORDER BY c.period_end DESC',[$tenant,$institution]);
+        if($canYearEndClose){
+            $html.='<section><h2>Year-end closing</h2><p>Close a completed period once its transactions and bank reconciliations are finalized. The closing voucher transfers income and expense balances to retained earnings. Closed periods reject new back-dated ledger postings.</p><form method="post" action="/accounting/year-end-close">'.$this->hidden($context).'<label>Period start <input type="date" name="period_start" required></label><label>Period end <input type="date" name="period_end" required></label><label>Retained earnings account <select name="retained_earnings_account_id" required><option value="">Select equity account</option>';
+            foreach($accounts as $a)if($a['status']==='active'&&$a['account_type']==='equity')$html.='<option value="'.(int)$a['account_id'].'">'.$this->e($a['account_code'].' — '.$a['account_name']).'</option>';
+            $html.='</select></label><button>Post year-end closing</button></form></section>';
+        }
+        $html.='<section><h2>Completed year-end closings</h2><table><tr><th>Period</th><th>Income</th><th>Expenses</th><th>Net result</th><th>Closing voucher</th></tr>';
+        foreach($closingRows as $close)$html.='<tr><td>'.$this->e($close['period_start'].' to '.$close['period_end']).'</td><td>₹'.number_format((float)$close['income_total'],2).'</td><td>₹'.number_format((float)$close['expense_total'],2).'</td><td>₹'.number_format((float)$close['net_result'],2).'</td><td>'.$this->e($close['voucher_number']).'</td></tr>';
+        $html.='</table></section>';
         return $this->page($html);
 
+    }
+
+    public function closeYearEnd(Request $request): Response
+    {
+        if(!$this->csrf($request))return Response::html('Invalid session token.',419);
+        $scope=$this->scope($request,'accounting.year_end.close');if($scope instanceof Response)return $scope;[$user,$context]=$scope;
+        $from=$this->input($request,'period_start');$to=$this->input($request,'period_end');$retained=$this->id($request,'retained_earnings_account_id');
+        try{
+            $this->db->beginTransaction();
+            $result=YearEndClosingPoster::close($this->db,$user->tenantId,(int)$context->institutionId,$user->userId,$from,$to,$retained);
+            $this->db->commit();
+            return Response::html('<p>Year-end closing posted: '.$this->e($result['voucher']).'. Net result: ₹'.number_format((float)$result['net_result'],2).'. '.$result['line_count'].' closing lines recorded.</p><p><a href="/accounting?institution_id='.(int)$context->institutionId.'">Return to accounting</a></p>');
+        }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Accounting year-end close failed: '.$e->getMessage());return Response::html('Unable to complete year-end closing.',409);}
     }
 
     public function createAccount(Request $request): Response
@@ -206,6 +230,7 @@ final class AccountingController
             $lines=array_values(array_filter($raw,static fn($line)=>is_array($line)&&((string)($line['account_id']??'')!==''||(string)($line['debit']??'')!==''||(string)($line['credit']??'')!=='')));
             $validated=AccountingPolicy::validateJournal($lines);
             $this->db->beginTransaction();
+            AccountingPeriodGuard::assertOpen($this->db,$user->tenantId,(int)$context->institutionId,$date);
             $check=$this->db->prepare("SELECT account_id FROM acc_accounts WHERE tenant_id=? AND institution_id=? AND status='active' AND account_id IN (".implode(',',array_fill(0,count($validated['lines']),'?')).")");
             $check->execute(array_merge([$user->tenantId,$context->institutionId],array_column($validated['lines'],'account_id')));
             if(count($check->fetchAll(PDO::FETCH_COLUMN))!==count(array_unique(array_column($validated['lines'],'account_id'))))throw new InvalidArgumentException('Every journal line must use an active account from this institution.');
@@ -227,10 +252,11 @@ final class AccountingController
         $id=$this->id($request,'journal_id');if($id<1)return Response::html('Invalid journal voucher.',422);
         try{
             $this->db->beginTransaction();
-            $q=$this->db->prepare('SELECT status FROM acc_journals WHERE tenant_id=? AND institution_id=? AND journal_id=? FOR UPDATE');
-            $q->execute([$user->tenantId,$context->institutionId,$id]);$status=$q->fetchColumn();
-            if($status===false)throw new InvalidArgumentException('Journal voucher was not found.');
-            AccountingPolicy::validateTransition((string)$status,'posted');
+            $q=$this->db->prepare('SELECT status,journal_date FROM acc_journals WHERE tenant_id=? AND institution_id=? AND journal_id=? FOR UPDATE');
+            $q->execute([$user->tenantId,$context->institutionId,$id]);$journal=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$journal)throw new InvalidArgumentException('Journal voucher was not found.');
+            AccountingPeriodGuard::assertOpen($this->db,$user->tenantId,(int)$context->institutionId,(string)$journal['journal_date']);
+            AccountingPolicy::validateTransition((string)$journal['status'],'posted');
             $totals=$this->db->prepare('SELECT COUNT(*) line_count,COALESCE(SUM(debit_amount),0) debits,COALESCE(SUM(credit_amount),0) credits FROM acc_journal_lines WHERE tenant_id=? AND institution_id=? AND journal_id=?');
             $totals->execute([$user->tenantId,$context->institutionId,$id]);$v=$totals->fetch(PDO::FETCH_ASSOC);
             if((int)$v['line_count']<2||(float)$v['debits']<=0||abs((float)$v['debits']-(float)$v['credits'])>0.001)throw new InvalidArgumentException('Only a balanced journal voucher can be posted.');
@@ -253,6 +279,7 @@ final class AccountingController
             $q->execute([$user->tenantId,$context->institutionId,$id]);$original=$q->fetch(PDO::FETCH_ASSOC);
             if(!$original)throw new InvalidArgumentException('Journal voucher was not found.');
             AccountingPolicy::validateTransition((string)$original['status'],'reversed');
+            AccountingPeriodGuard::assertOpen($this->db,$user->tenantId,(int)$context->institutionId,(string)$original['journal_date']);
             $lines=$this->rows('SELECT account_id,line_description,debit_amount,credit_amount FROM acc_journal_lines WHERE tenant_id=? AND institution_id=? AND journal_id=? ORDER BY journal_line_id',[$user->tenantId,$context->institutionId,$id]);
             if(count($lines)<2)throw new InvalidArgumentException('The original journal has no valid lines to reverse.');
             $voucher='REV-'.gmdate('YmdHis').'-'.strtoupper(bin2hex(random_bytes(3)));

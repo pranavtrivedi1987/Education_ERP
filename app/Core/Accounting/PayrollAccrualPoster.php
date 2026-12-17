@@ -20,6 +20,8 @@ final class PayrollAccrualPoster
         if (!$run) {
             throw new InvalidArgumentException('Payroll run was not found for accrual posting.');
         }
+        AccountingPeriodGuard::assertOpen($db,$tenant,$institution,(string)$run['period_end']);
+
         if ($run['currency_code'] !== 'INR') {
             throw new InvalidArgumentException('Payroll accrual posting currently supports INR runs only. Finalize this run after INR accounting is configured or wait for multi-currency accounting support.');
         }

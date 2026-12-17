@@ -272,6 +272,7 @@ return static function (Router $router): void {
     $router->post('/accounting/accounts', static fn (Request $request): Response => $accounting()->createAccount($request));
     $router->post('/accounting/mappings', static fn (Request $request): Response => $accounting()->saveMapping($request));
     $router->post('/accounting/payroll-accrual-mapping', static fn (Request $request): Response => $accounting()->savePayrollAccrualMapping($request));
+    $router->post('/accounting/year-end-close', static fn (Request $request): Response => $accounting()->closeYearEnd($request));
     $router->post('/accounting/journals', static fn (Request $request): Response => $accounting()->createJournal($request));
     $router->post('/accounting/journals/post', static fn (Request $request): Response => $accounting()->postJournal($request));
     $router->post('/accounting/journals/reverse', static fn (Request $request): Response => $accounting()->reverseJournal($request));

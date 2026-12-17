@@ -16,7 +16,7 @@ The merged application currently includes the following areas:
 | Admissions | Inquiry pipeline, applications, assessment workflow, private document handling and verification, admission fees, collections, receipts, refunds/concessions workflows, and enrollment |
 | Academics | Academic terms, programs/classes and offerings, sections/divisions, batches, subject assignments, timetables, and examinations/results |
 | Student services | Student attendance, student/parent portal access to permitted published/finalized information |
-| Finance | Student fee demands and collections, shared payment records and receipts, admission finance workflows, institution-scoped chart of accounts, double-entry journals, reversals, trial balance, income statement and balance sheet reports, and bank reconciliation with manual or CSV statement entry and partial / split ledger matching |
+| Finance | Student fee demands and collections, shared payment records and receipts, admission finance workflows, institution-scoped chart of accounts, double-entry journals, reversals, trial balance, income statement and balance sheet reports, bank reconciliation with manual or CSV statement entry and partial / split ledger matching, payroll accrual posting, and year-end closing workflow |
 | Human resources | Staff directory and employment records, staff attendance, leave categories and requests, holiday calendar, leave entitlements, salary assignments, payroll snapshots, payslips, payroll payment register, attendance-based payroll deductions, and staff self-service |
 | Library | Catalogue, individually tracked copies, and student issue/return circulation |
 | Transport | Fleet, drivers, routes/stops, student allocations, transport fee plans and collections, maintenance, compliance records, operational reports, and CSV exports |
@@ -50,8 +50,9 @@ Tenant-owned data is scoped by tenant identity. Institution-owned data is scoped
 ## Repository status
 
 - Default branch: `main`
-- Current delivered milestone: **Phase 4K5 — Split and partial bank reconciliation matching**
-- Latest merged milestone PR: [#49 — Phase 4K5 split and partial bank reconciliation matching](https://github.com/pranavtrivedi1987/Education_ERP/pull/49)
+- Current delivered milestone: **Phase 4K6 — Payroll accrual accounting and liability-based payments**
+- Latest merged milestone PR: [#50 — Phase 4K6 payroll accrual accounting and liability-based payments](https://github.com/pranavtrivedi1987/Education_ERP/pull/50)
+- Current development branch: `phase-4k7/year-end-closing` — year-end closing and retained earnings
 - Recent accounting milestones: [#48 Bank statement CSV import](https://github.com/pranavtrivedi1987/Education_ERP/pull/48), [#47 Bank reconciliation](https://github.com/pranavtrivedi1987/Education_ERP/pull/47), and [#46 Financial statements](https://github.com/pranavtrivedi1987/Education_ERP/pull/46).
 
 Development proceeds in small, reviewable feature branches and pull requests. The main branch is the integration branch; do not assume every future roadmap item is already available.
