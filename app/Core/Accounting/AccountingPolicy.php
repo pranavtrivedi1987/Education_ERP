@@ -57,7 +57,7 @@ final class AccountingPolicy
     public static function signedAmountToCents(string $value): int
     {
         $value = trim($value);
-        if (!preg_match('/^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,2})?$/D', $value)) {
+        if (!preg_match('/^-?(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,2})?$/D', $value)) {
             throw new InvalidArgumentException('Enter a signed amount with up to two decimal places within the supported range.');
         }
         $negative = str_starts_with($value, '-');
@@ -108,11 +108,6 @@ final class AccountingPolicy
             throw new InvalidArgumentException('Total debits and credits must be equal and greater than zero.');
         }
         return ['lines'=>$normalized,'total'=>self::formatCents($debits)];
-    }
-
-    private static function formatCents(int $cents): string
-    {
-        return sprintf('%d.%02d', intdiv($cents, 100), $cents % 100);
     }
 
     public static function validateTransition(string $current, string $next): void
