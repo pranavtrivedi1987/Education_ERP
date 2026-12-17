@@ -226,13 +226,6 @@ final class AccountingController
         catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Accounting journal reversal failed: '.$e->getMessage());return Response::html('Unable to reverse journal voucher.',409);}
     }
 
-    private function reportDate(string $value):?string
-    {
-        if($value==='')return null;
-        if(!preg_match('/^(\\d{4})-(\\d{2})-(\\d{2})$/',$value,$m)||!checkdate((int)$m[2],(int)$m[3],(int)$m[1]))return null;
-        return $value;
-    }
-
     private function scope(Request $r,string $permission):array|Response
     {
         $user=(new AuthenticationGuard($this->db))->user();if(!$user)return Response::redirect('/login');
