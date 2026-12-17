@@ -50,10 +50,10 @@ Tenant-owned data is scoped by tenant identity. Institution-owned data is scoped
 ## Repository status
 
 - Default branch: `main`
-- Current delivered milestone: **Phase 4K6 — Payroll accrual accounting and liability-based payments**
-- Latest merged milestone PR: [#50 — Phase 4K6 payroll accrual accounting and liability-based payments](https://github.com/pranavtrivedi1987/Education_ERP/pull/50)
-- Current development branch: `phase-4k7/year-end-closing` — year-end closing and retained earnings
-- Recent accounting milestones: [#48 Bank statement CSV import](https://github.com/pranavtrivedi1987/Education_ERP/pull/48), [#47 Bank reconciliation](https://github.com/pranavtrivedi1987/Education_ERP/pull/47), and [#46 Financial statements](https://github.com/pranavtrivedi1987/Education_ERP/pull/46).
+- Current delivered milestone: **Phase 4K9 — Canteen order payment settlement**
+- Latest merged milestone PR: [#53 — Phase 4K9 canteen order payment settlement](https://github.com/pranavtrivedi1987/Education_ERP/pull/53)
+- Current development branch: `phase-4k10/inventory-supplier-settlement` — inventory supplier payment settlement
+- Recent accounting milestones: [#53 Canteen order payment settlement](https://github.com/pranavtrivedi1987/Education_ERP/pull/53), [#51 Year-end closing](https://github.com/pranavtrivedi1987/Education_ERP/pull/51), and [#50 Payroll accrual accounting](https://github.com/pranavtrivedi1987/Education_ERP/pull/50).
 
 Development proceeds in small, reviewable feature branches and pull requests. The main branch is the integration branch; do not assume every future roadmap item is already available.
 

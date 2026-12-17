@@ -7,6 +7,7 @@ namespace EducationERP\Core\Inventory;
 use EducationERP\Core\Auth\AuthenticationGuard;
 use EducationERP\Core\Auth\AuthorizationException;
 use EducationERP\Core\Auth\AuthorizationService;
+use EducationERP\Core\Accounting\AccountingSourcePoster;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\MultiTenancy\TenantContext;
@@ -81,13 +82,16 @@ final class InventoryController
 
         if ($canPurchases) {
             $orders = $this->rows(
-                "SELECT p.purchase_order_id,p.order_number,p.order_date,p.expected_date,p.status,s.supplier_name,COUNT(l.purchase_order_line_id) AS line_count,COALESCE(SUM(l.line_total),0) AS order_total
+                "SELECT p.purchase_order_id,p.order_number,p.order_date,p.expected_date,p.status,s.supplier_name,COUNT(l.purchase_order_line_id) AS line_count,COALESCE(SUM(l.line_total),0) AS order_total,
+                 COALESCE((SELECT SUM(sl.quantity*sl.unit_cost) FROM inv_stock_transactions st INNER JOIN inv_stock_transaction_lines sl ON sl.tenant_id=st.tenant_id AND sl.institution_id=st.institution_id AND sl.transaction_id=st.transaction_id WHERE st.tenant_id=p.tenant_id AND st.institution_id=p.institution_id AND st.purchase_order_id=p.purchase_order_id AND st.transaction_type='receipt' AND st.status='posted'),0) AS received_value,
+                 COALESCE((SELECT SUM(a.allocated_amount) FROM inv_supplier_payments sp WHERE sp.tenant_id=p.tenant_id AND sp.institution_id=p.institution_id AND sp.purchase_order_id=p.purchase_order_id AND sp.status='posted'),0) AS paid_value
                  FROM inv_purchase_orders p INNER JOIN inv_suppliers s ON s.tenant_id=p.tenant_id AND s.institution_id=p.institution_id AND s.supplier_id=p.supplier_id
                  LEFT JOIN inv_purchase_order_lines l ON l.tenant_id=p.tenant_id AND l.institution_id=p.institution_id AND l.purchase_order_id=p.purchase_order_id
                  WHERE p.tenant_id=? AND p.institution_id=? GROUP BY p.purchase_order_id,p.order_number,p.order_date,p.expected_date,p.status,s.supplier_name ORDER BY p.created_at DESC LIMIT 300",
                 [$tenant,$institution]
             );
-            $html .= '<section><h2>Purchase requests and supplier orders</h2>';
+            $paymentMethods = $canPurchaseManage ? $this->rows("SELECT payment_method_id,method_name,requires_reference FROM fin_payment_methods WHERE tenant_id=? AND institution_id=? AND is_active=1 ORDER BY method_name",[$tenant,$institution]) : [];
+            $html .= '<section><h2>Purchase requests and supplier orders</h2><p>Supplier balances are based on stock actually received, not the unreceived purchase-order value.</p>';
             if ($canPurchaseManage && $suppliers !== [] && $items !== []) {
                 $html .= '<h3>Create purchase request</h3><form method="post" action="/inventory/purchase-order">'.$this->hidden($context)
                     .'<label>Supplier<select name="supplier_id" required><option value="">Select supplier</option>';
@@ -100,13 +104,22 @@ final class InventoryController
                 }
                 $html .= '<button>Create purchase request</button></form>';
             }
-            $html .= '<table><tr><th>Request / order</th><th>Supplier</th><th>Date</th><th>Expected</th><th>Lines</th><th>Total</th><th>Status / action</th></tr>';
+            $html .= '<table><tr><th>Request / order</th><th>Supplier</th><th>Date</th><th>Expected</th><th>Lines</th><th>Order total</th><th>Received</th><th>Paid</th><th>Outstanding</th><th>Status / action</th></tr>';
             foreach ($orders as $o) {
-                $html .= '<tr><td>'.$this->e($o['order_number']).'</td><td>'.$this->e($o['supplier_name']).'</td><td>'.$this->e($o['order_date']).'</td><td>'.$this->e((string)($o['expected_date']??'—')).'</td><td>'.(int)$o['line_count'].'</td><td>'.number_format((float)$o['order_total'],2).'</td><td>'.$this->e($o['status']);
+                $receivedCents=(int)round((float)$o['received_value']*100);
+                $paidCents=(int)round((float)$o['paid_value']*100);
+                $outstandingCents=max(0,$receivedCents-$paidCents);
+                $html .= '<tr><td>'.$this->e($o['order_number']).'</td><td>'.$this->e($o['supplier_name']).'</td><td>'.$this->e($o['order_date']).'</td><td>'.$this->e((string)($o['expected_date']??'—')).'</td><td>'.(int)$o['line_count'].'</td><td>'.number_format((float)$o['order_total'],2).'</td><td>'.number_format($receivedCents/100,2).'</td><td>'.number_format($paidCents/100,2).'</td><td>'.number_format($outstandingCents/100,2).'</td><td>'.$this->e($o['status']);
                 if ($o['status']==='requested' && $canPurchaseApprove) $html .= '<form method="post" action="/inventory/purchase-order/approve">'.$this->hidden($context).'<input type="hidden" name="purchase_order_id" value="'.(int)$o['purchase_order_id'].'"><button>Approve request</button></form>';
+                if ($canPurchaseManage && $outstandingCents>0 && $paymentMethods!==[]) {
+                    $html .= '<form method="post" action="/inventory/purchase-order/payment">'.$this->hidden($context).'<input type="hidden" name="purchase_order_id" value="'.(int)$o['purchase_order_id'].'"><label>Payment method<select name="payment_method_id" required>';
+                    foreach($paymentMethods as $method) $html .= '<option value="'.(int)$method['payment_method_id'].'">'.$this->e($method['method_name']).'</option>';
+                    $html .= '</select></label><label>Amount<input type="number" name="amount" min="0.01" max="'.number_format($outstandingCents/100,2,'.','').'" step="0.01" value="'.number_format($outstandingCents/100,2,'.','').'" required></label><label>Reference<input name="reference" maxlength="190"></label><button>Record supplier payment</button></form>';
+                } elseif ($canPurchaseManage && $outstandingCents===0 && $receivedCents>0) $html .= '<p>Settled</p>';
+                elseif ($canPurchaseManage && $outstandingCents>0 && $paymentMethods===[]) $html .= '<p>Configure an active payment method first.</p>';
                 $html .= '</td></tr>';
             }
-            if ($orders===[]) $html .= '<tr><td colspan="7">No purchase requests yet.</td></tr>';
+            if ($orders===[]) $html .= '<tr><td colspan="10">No purchase requests yet.</td></tr>';
             $html .= '</table></section>';
 
             if ($canPurchaseManage) {
@@ -294,6 +307,35 @@ final class InventoryController
             $this->db->commit();
         } catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
         catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Inventory purchase approval failed: '.$e->getMessage());return Response::html('Unable to approve this purchase request.',409);}
+        return $this->redirect($context);
+    }
+
+    public function recordSupplierPayment(Request $request): Response
+    {
+        if (!$this->csrf($request)) return Response::html('Invalid session token.',419);
+        $scope=$this->scope($request,'inventory.purchases.manage');if($scope instanceof Response)return $scope;
+        [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;
+        try {
+            $orderId=$this->id($request,'purchase_order_id');$methodId=$this->id($request,'payment_method_id');
+            $amountRaw=$this->required($request,'amount',20);$reference=$this->optional($request,'reference',190);
+            $this->db->beginTransaction();
+            $order=$this->one("SELECT purchase_order_id,order_number,status FROM inv_purchase_orders WHERE tenant_id=? AND institution_id=? AND purchase_order_id=? FOR UPDATE",[$tenant,$institution,$orderId]);
+            if(!$order||$order['status']==='cancelled'||$order['status']==='requested')throw new InvalidArgumentException('Select an approved supplier order with received stock.');
+            $received=$this->one("SELECT COALESCE(SUM(l.quantity*l.unit_cost),0) AS total FROM inv_stock_transactions t INNER JOIN inv_stock_transaction_lines l ON l.tenant_id=t.tenant_id AND l.institution_id=t.institution_id AND l.transaction_id=t.transaction_id WHERE t.tenant_id=? AND t.institution_id=? AND t.purchase_order_id=? AND t.transaction_type='receipt' AND t.status='posted'",[$tenant,$institution,$orderId]);
+            $paid=$this->one("SELECT COALESCE(SUM(amount),0) AS total FROM inv_supplier_payments WHERE tenant_id=? AND institution_id=? AND purchase_order_id=? AND status='posted'",[$tenant,$institution,$orderId]);
+            $outstanding=(int)round((float)$received['total']*100)-(int)round((float)$paid['total']*100);
+            $amount=InventorySupplierPaymentPolicy::validateAmount($amountRaw,$outstanding);
+            $methodRow=$this->one("SELECT payment_method_id,requires_reference FROM fin_payment_methods WHERE tenant_id=? AND institution_id=? AND payment_method_id=? AND is_active=1",[$tenant,$institution,$methodId]);
+            if(!$methodRow)throw new InvalidArgumentException('Select an active payment method.');
+            if((int)$methodRow['requires_reference']===1&&$reference===null)throw new InvalidArgumentException('This payment method requires a transaction reference.');
+            $paymentNumber=$this->number('INVP');
+            $q=$this->db->prepare("INSERT INTO inv_supplier_payments(tenant_id,institution_id,purchase_order_id,payment_method_id,payment_number,external_transaction_reference,amount,currency_code,status,paid_at,paid_by_user_id,notes) VALUES(?,?,?,?,?,?,?,'INR','posted',UTC_TIMESTAMP(6),?,'Inventory supplier settlement')");
+            $q->execute([$tenant,$institution,$orderId,$methodId,$paymentNumber,$reference,$amount,$user->userId]);$paymentId=(int)$this->db->lastInsertId();
+            $this->audit($tenant,$institution,$user->userId,'inventory.supplier.payment.posted','inv_supplier_payments',$paymentId);
+            AccountingSourcePoster::record($this->db,$tenant,$institution,$user->userId,'inventory_supplier_payment',$paymentId,gmdate('Y-m-d'),'Inventory supplier settlement '.$order['order_number'].' / '.$paymentNumber,$amount,'INR');
+            $this->db->commit();
+        } catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Inventory supplier payment failed: '.$e->getMessage());return Response::html('Unable to record supplier payment.',409);}
         return $this->redirect($context);
     }
 
