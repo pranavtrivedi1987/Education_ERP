@@ -272,7 +272,15 @@ return static function (Router $router): void {
     $router->post('/accounting/mappings', static fn (Request $request): Response => $accounting()->saveMapping($request));
     $router->post('/accounting/journals', static fn (Request $request): Response => $accounting()->createJournal($request));
     $router->post('/accounting/journals/post', static fn (Request $request): Response => $accounting()->postJournal($request));
-    $router->post('/accounting/journals/reverse', static fn (Request $request): Response => $accounting()->reverseJournal($request));\n\n    $bankReconciliation = static fn (): BankReconciliationController => new BankReconciliationController(Connection::connect());\n    $router->get('/accounting/bank-reconciliation', static fn (Request $request): Response => $bankReconciliation()->index($request));\n    $router->post('/accounting/bank-reconciliation/create', static fn (Request $request): Response => $bankReconciliation()->create($request));\n    $router->post('/accounting/bank-reconciliation/line', static fn (Request $request): Response => $bankReconciliation()->addLine($request));\n    $router->post('/accounting/bank-reconciliation/match', static fn (Request $request): Response => $bankReconciliation()->match($request));\n    $router->post('/accounting/bank-reconciliation/unmatch', static fn (Request $request): Response => $bankReconciliation()->unmatch($request));\n    $router->post('/accounting/bank-reconciliation/complete', static fn (Request $request): Response => $bankReconciliation()->complete($request));
+    $router->post('/accounting/journals/reverse', static fn (Request $request): Response => $accounting()->reverseJournal($request));
+
+    $bankReconciliation = static fn (): BankReconciliationController => new BankReconciliationController(Connection::connect());
+    $router->get('/accounting/bank-reconciliation', static fn (Request $request): Response => $bankReconciliation()->index($request));
+    $router->post('/accounting/bank-reconciliation/create', static fn (Request $request): Response => $bankReconciliation()->create($request));
+    $router->post('/accounting/bank-reconciliation/line', static fn (Request $request): Response => $bankReconciliation()->addLine($request));
+    $router->post('/accounting/bank-reconciliation/match', static fn (Request $request): Response => $bankReconciliation()->match($request));
+    $router->post('/accounting/bank-reconciliation/unmatch', static fn (Request $request): Response => $bankReconciliation()->unmatch($request));
+    $router->post('/accounting/bank-reconciliation/complete', static fn (Request $request): Response => $bankReconciliation()->complete($request));
 
     $installer = new InstallerController();
     $router->get('/install', static fn (Request $request): Response => $installer->show());
