@@ -39,8 +39,7 @@ final class AccountingLedgerStatementController
         catch(Throwable $e){error_log('General ledger statement failed: '.$e->getMessage());return Response::html('Unable to prepare the general ledger statement.',409);}
         $account=$data['account'];$type=(string)$account['account_type'];
         $html.='<section><h2>'.$this->e($account['account_code'].' — '.$account['account_name']).'</h2><p>Period: '.$this->e($from).' to '.$this->e($to).'</p><p><a href="/accounting/ledger/export?institution_id='.$institution.'&amp;account_id='.(int)$account['account_id'].'&amp;from='.rawurlencode($from).'&amp;to='.rawurlencode($to).'">Download ledger as CSV</a></p>';
-        $html.='<table><tr><th colspan="5">Opening balance</th><th>'.AccountingLedgerStatementPolicy::formatBalance($data['opening'],$type).'</th></tr><tr><th>Date</th><th>Voucher</th><th>Narration</th><th>Line description</th><th>Debit (₹)</th><th>Credit (₹)</th><th>Running balance</th></tr>';
-        $html=str_replace('<tr><th>Date</th><th>Voucher</th><th>Narration</th><th>Line description</th><th>Debit (₹)</th><th>Credit (₹)</th><th>Running balance</th></tr>','<tr><th>Date</th><th>Voucher</th><th>Narration</th><th>Line description</th><th>Debit (₹)</th><th>Credit (₹)</th><th>Running balance</th></tr>',$html);
+        $html.='<table><tr><th colspan="6">Opening balance</th><th>'.AccountingLedgerStatementPolicy::formatBalance($data['opening'],$type).'</th></tr><tr><th>Date</th><th>Voucher</th><th>Narration</th><th>Line description</th><th>Debit (₹)</th><th>Credit (₹)</th><th>Running balance</th></tr>';
         $running=$data['opening'];
         foreach($data['rows'] as $row){
             $debit=AccountingLedgerStatementPolicy::signedCents((string)$row['debits']);
