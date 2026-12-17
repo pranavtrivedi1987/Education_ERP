@@ -58,7 +58,7 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `040_accounting_source_integration.sql` | 2 | Institution source-to-account mappings and idempotent operational accounting events | CI-verified; not production-deployed |
 | `041_bank_reconciliation.sql` | 3 | Institution bank reconciliation periods, statement lines, and ledger match groups | CI-verified; not production-deployed |
 | `042_bank_reconciliation_allocations.sql` | 1 | Partial and split bank reconciliation allocations with exact-cent matching | CI-verified; not production-deployed |
-| `043_payroll_accrual_accounting.sql` | 2 | Institution payroll accrual account mappings, immutable accrual records, and deactivation of legacy payroll-payment mappings that would expense salary twice | CI-verified; not production-deployed |
+| `043_payroll_accrual_accounting.sql` | 2 | Institution payroll accrual account mappings, immutable accrual records, and deactivation of legacy payroll-payment mappings that would expense salary twice; historical runs and already-posted payment journals are not backfilled or rewritten | CI-verified; not production-deployed |
 | **Total** | **165** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, transport management, inventory, hostel facilities, student stays, hostel billing, and payroll accrual accounting | **CI-verified; not production-deployed** |
 
 ## Import procedure
