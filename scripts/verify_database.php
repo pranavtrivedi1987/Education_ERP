@@ -26,7 +26,7 @@ $tableCount = (int) $pdo->query(
 assertSameValue(178, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(57, $migrationCount, 'All fifty-seven numbered migrations must be recorded.');
+assertSameValue(58, $migrationCount, 'All fifty-eight numbered migrations must be recorded.');
 
 $allocationTable = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='inv_supplier_payment_allocations'")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['inv_supplier_payment_allocations'], $allocationTable, 'Supplier invoice payment allocation table is missing.');
@@ -228,7 +228,7 @@ assertSameValue(['hr_payroll_payment_reversals'], $payrollPaymentReversalTable, 
 $payrollPaymentReversalForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='hr_payroll_payment_reversals' AND referenced_table_name IS NOT NULL")->fetchColumn();
 assertSameValue(3, $payrollPaymentReversalForeignKeys, 'Payroll payment reversals must enforce payment, journal, and actor foreign keys.');
 $sourceEventStatus = $pdo->query("SHOW COLUMNS FROM acc_source_events LIKE 'status'")->fetch(PDO::FETCH_ASSOC);
-assertSameValue("enum('pending','posted','cancelled')", strtolower((string)($sourceEventStatus['Type'] ?? '')), 'Cancelled accounting source events must be supported.');
+assertSameValue("enum('pending','posted','cancelled','reversed')", strtolower((string)($sourceEventStatus['Type'] ?? '')), 'Accounting source events must distinguish cancelled and reversed events.');
 
 
 $attendancePayrollPolicy = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='hr_institution_payroll_attendance_policies'")->fetchColumn();

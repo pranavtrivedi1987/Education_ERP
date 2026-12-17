@@ -1265,6 +1265,8 @@ $test('payroll payment reversal keeps pending accounting events from later posti
     $controller = file_get_contents(__DIR__.'/../app/Core/Staff/StaffPayrollController.php');
     $assert(is_string($controller) && str_contains($controller, "SET status='cancelled'"), 'Reversing a payment with a pending event must cancel that event.');
     $assert(is_string($controller) && str_contains($controller, 'hr_payroll_payment_reversals'), 'Payroll payment history and balances must account for immutable reversal records.');
+    $assert(is_string($controller) && str_contains($controller, "SET status='reversed'"), 'Posted payroll payment reversals must mark their accounting source event reversed.');
+    $assert(is_string($poster) && str_contains($poster, "status']!=='pending'"), 'The accounting poster must not repost reversed source events.');
 });
 
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));

@@ -248,6 +248,9 @@ final class StaffPayrollController
                 $update=$this->db->prepare("UPDATE acc_journals SET status='reversed',reversal_journal_id=? WHERE tenant_id=? AND institution_id=? AND journal_id=? AND status='posted' AND reversal_journal_id IS NULL");
                 $update->execute([$reversalJournalId,$tenant,$institution,$originalJournalId]);
                 if($update->rowCount()!==1)throw new \InvalidArgumentException('The original payment journal was concurrently changed.');
+                $eventUpdate=$this->db->prepare("UPDATE acc_source_events SET status='reversed' WHERE tenant_id=? AND institution_id=? AND event_id=? AND status='posted' AND journal_id=?");
+                $eventUpdate->execute([$tenant,$institution,(int)$event['event_id'],$originalJournalId]);
+                if($eventUpdate->rowCount()!==1)throw new \InvalidArgumentException('The original accounting source event changed during reversal.');
                 $save=$this->db->prepare('UPDATE hr_payroll_payment_reversals SET reversal_journal_id=? WHERE tenant_id=? AND institution_id=? AND payroll_payment_reversal_id=?');
                 $save->execute([$reversalJournalId,$tenant,$institution,$reversalId]);
             }
