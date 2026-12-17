@@ -215,12 +215,17 @@ final class AdmissionDocumentController
         $applicationId = $this->queryId($request, 'application_id');
         $documentId = $this->queryId($request, 'document_id');
         $rows = $this->rows(
-            'SELECT d.storage_key,d.original_filename,d.mime_type FROM adm_application_documents d INNER JOIN sys_file_registry f ON f.tenant_id=d.tenant_id AND f.institution_id=d.institution_id AND f.storage_key=d.storage_key AND f.owner_module=\'admissions\' AND f.owner_record_id=d.application_id AND f.scan_status=\'clean\' WHERE d.tenant_id=? AND d.institution_id=? AND d.application_id=? AND d.application_document_id=?',
+            'SELECT d.storage_key,d.original_filename,d.mime_type,f.checksum_sha256 FROM adm_application_documents d INNER JOIN sys_file_registry f ON f.tenant_id=d.tenant_id AND f.institution_id=d.institution_id AND f.storage_key=d.storage_key AND f.owner_module=\'admissions\' AND f.owner_record_id=d.application_id AND f.scan_status=\'clean\' WHERE d.tenant_id=? AND d.institution_id=? AND d.application_id=? AND d.application_document_id=?',
             [$tenant, $institution, $applicationId, $documentId]
         );
         if ($rows === []) return Response::html('Document not found or not security-cleared.', 404);
         $path = $this->storage->resolve((string) $rows[0]['storage_key']);
         if ($path === null || !is_readable($path)) return Response::html('Document not found.', 404);
+        $expectedChecksum = (string) ($rows[0]['checksum_sha256'] ?? '');
+        $actualChecksum = hash_file('sha256', $path);
+        if (!preg_match('/^[a-f0-9]{64}$/D', $expectedChecksum) || !is_string($actualChecksum) || !hash_equals($expectedChecksum, $actualChecksum)) {
+            return Response::html('Document integrity verification failed.', 409);
+        }
         $content = file_get_contents($path);
         if (!is_string($content)) return Response::html('Document could not be read.', 500);
         return Response::download($content, (string) $rows[0]['original_filename'], (string) $rows[0]['mime_type']);
