@@ -7,6 +7,31 @@ use EducationERP\Installer\InstallerController;
 use EducationERP\Core\Admissions\FeeReceiptPdf;
 $passed = 0; $failed = 0;
 
+$test('operational accounting mappings enforce correct debit and credit account types', static function () use ($assert): void {
+    $valid = [
+        ['hostel_fee_collection','asset','income'],
+        ['canteen_order_sale','asset','income'],
+        ['inventory_receipt','asset','liability'],
+        ['inventory_issue','expense','asset'],
+        ['payroll_payment','liability','asset'],
+        ['fee_refund','expense','asset'],
+    ];
+    foreach ($valid as [$source,$debit,$credit]) {
+        $assert(EducationERP\\Core\\Accounting\\AccountingSourcePolicy::supports($source), 'Expected source type to be supported: '.$source);
+        $assert(EducationERP\\Core\\Accounting\\AccountingSourcePolicy::validMapping($source,$debit,$credit), 'Expected valid account mapping for '.$source);
+    }
+    foreach ([
+        ['hostel_fee_collection','income','asset'],
+        ['canteen_order_sale','asset','liability'],
+        ['inventory_receipt','expense','liability'],
+        ['inventory_issue','asset','expense'],
+        ['payroll_payment','expense','asset'],
+        ['unknown_source','asset','income'],
+    ] as [$source,$debit,$credit]) {
+        $assert(!EducationERP\\Core\\Accounting\\AccountingSourcePolicy::validMapping($source,$debit,$credit), 'Invalid account mapping must be rejected for '.$source);
+    }
+});
+
 $test = static function (string $name, callable $callback) use (&$passed, &$failed): void {
     try { $callback(); $passed++; fwrite(STDOUT, "[PASS] {$name}\n"); }
     catch (Throwable $exception) { $failed++; fwrite(STDERR, "[FAIL] {$name}: {$exception->getMessage()}\n"); }
