@@ -88,6 +88,9 @@ final class BankReconciliationController
             $account=$this->id($request,'account_id');if($account<1)throw new InvalidArgumentException('Select an asset ledger account.');
             $q=$this->db->prepare("SELECT account_id FROM acc_accounts WHERE tenant_id=? AND institution_id=? AND account_id=? AND account_type='asset' AND status='active'");
             $q->execute([$user->tenantId,$context->institutionId,$account]);if(!$q->fetchColumn())throw new InvalidArgumentException('Select an active asset account from this institution.');
+            $overlap=$this->db->prepare('SELECT COUNT(*) FROM acc_bank_reconciliations WHERE tenant_id=? AND institution_id=? AND account_id=? AND period_start<=? AND period_end>=?');
+            $overlap->execute([$user->tenantId,$context->institutionId,$account,$period['to'],$period['from']]);
+            if((int)$overlap->fetchColumn()>0)throw new InvalidArgumentException('This bank account already has a reconciliation overlapping the selected period.');
             $q=$this->db->prepare('INSERT INTO acc_bank_reconciliations(tenant_id,institution_id,account_id,period_start,period_end,opening_balance,closing_balance,created_by_user_id) VALUES(?,?,?,?,?,?,?,?)');
             $q->execute([$user->tenantId,$context->institutionId,$account,$period['from'],$period['to'],$opening,$closing,$user->userId]);
             $id=(int)$this->db->lastInsertId();$this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.bank_reconciliation.created','acc_bank_reconciliations',$id);
