@@ -51,6 +51,8 @@ final class NotificationDeliveryWorker
     {
         $this->db->beginTransaction();
         try{
+            $expired=$this->db->prepare("UPDATE sys_notification_deliveries SET status='failed',locked_until=NULL,last_error=COALESCE(last_error,'Delivery worker lease expired after the final attempt') WHERE status='processing' AND locked_until<UTC_TIMESTAMP(6) AND attempt_count>=max_attempts");
+            $expired->execute();
             $q=$this->db->prepare("SELECT d.delivery_id,d.tenant_id,d.notification_id,d.channel,d.recipient_ciphertext,d.attempt_count,d.max_attempts,n.institution_id,n.user_id,n.subject,n.body
                 FROM sys_notification_deliveries d
                 INNER JOIN sys_notifications n ON n.tenant_id=d.tenant_id AND n.notification_id=d.notification_id
@@ -77,7 +79,7 @@ final class NotificationDeliveryWorker
 
     private function fail(array $row,?int $status,string $error):void
     {
-        $attempt=(int)$row['attempt_count'];$terminal=$attempt>=5;
+        $attempt=(int)$row['attempt_count'];$terminal=NotificationDeliveryPolicy::attemptsExhausted($attempt,(int)$row['max_attempts']);
         $delay=min(3600,60*(2**min(6,max(0,$attempt-1))));
         $q=$this->db->prepare("UPDATE sys_notification_deliveries SET status=?,last_http_status=?,last_error=?,locked_until=NULL,next_attempt_at=DATE_ADD(UTC_TIMESTAMP(6),INTERVAL ? SECOND) WHERE delivery_id=? AND status='processing'");
         $q->execute([$terminal?'failed':'queued',$status,$error,$delay,(int)$row['delivery_id']]);
