@@ -60,6 +60,7 @@ EXPECTED_TABLES = {
     "045_canteen_order_payment_settlement.sql": 1,
     "046_inventory_supplier_payment_settlement.sql": 1,
     "047_inventory_supplier_invoice_register.sql": 1,
+    "048_inventory_supplier_invoice_gst_details.sql": 0,
 }
 
 
