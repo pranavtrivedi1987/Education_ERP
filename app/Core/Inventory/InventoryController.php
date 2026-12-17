@@ -129,6 +129,16 @@ final class InventoryController
             if ($orders===[]) $html .= '<tr><td colspan="12">No purchase requests yet.</td></tr>';
             $html .= '</table></section>';
 
+            $supplierInvoices = $this->rows(
+                "SELECT si.supplier_invoice_number,si.invoice_date,si.due_date,si.invoice_amount,si.status,s.supplier_name,p.order_number
+                 FROM inv_supplier_invoices si
+                 INNER JOIN inv_suppliers s ON s.tenant_id=si.tenant_id AND s.institution_id=si.institution_id AND s.supplier_id=si.supplier_id
+                 INNER JOIN inv_purchase_orders p ON p.tenant_id=si.tenant_id AND p.institution_id=si.institution_id AND p.purchase_order_id=si.purchase_order_id
+                 WHERE si.tenant_id=? AND si.institution_id=? ORDER BY si.invoice_date DESC,si.supplier_invoice_id DESC LIMIT 500",
+                [$tenant,$institution]
+            );
+            $html .= '<section><h2>Supplier invoice register</h2>'.$this->table($supplierInvoices,['supplier_name'=>'Supplier','supplier_invoice_number'=>'Invoice number','order_number'=>'Purchase order','invoice_date'=>'Invoice date','due_date'=>'Due date','invoice_amount'=>'Amount (INR)','status'=>'Status']).'</section>';
+
             if ($canPurchaseManage) {
                 $receivable = $this->rows(
                     "SELECT l.purchase_order_line_id,p.order_number,p.status,s.supplier_name,i.sku,i.item_name,l.quantity,l.received_quantity,(l.quantity-l.received_quantity) AS outstanding,l.unit_cost
