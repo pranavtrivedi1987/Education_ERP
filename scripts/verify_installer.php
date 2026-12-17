@@ -100,8 +100,8 @@ try {
         }
     };
 
-    $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 157, 'Migrated table count');
-    $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 40, 'Migration registry count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 159, 'Migrated table count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 41, 'Migration registry count');
     $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('lib_books','lib_book_copies','lib_loans')", 3, 'Library catalogue and circulation tables');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key LIKE 'library.%'", 4, 'Library permissions');
     $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'hst_%'", 8, 'Hostel management tables');
