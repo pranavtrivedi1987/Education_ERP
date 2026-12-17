@@ -176,7 +176,6 @@ final class StaffPayrollController
             $this->audit($request,$tenant,$institution,$user->userId,'staff.payroll_run.finalized',$id,['staff_count'=>$count]);
             $this->db->commit();return Response::redirect('/staff/payroll/run?institution_id='.$institution.'&payroll_run_id='.$id);
         }catch(\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
-        catch(\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
         catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Payroll finalization failed: '.$e->getMessage());return Response::html('Unable to finalize payroll.',500);}
     }
 
