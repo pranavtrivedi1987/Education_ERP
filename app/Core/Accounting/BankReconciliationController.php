@@ -47,6 +47,7 @@ final class BankReconciliationController
             $html.='<section><h2>Reconciliation #'.$id.' — '.$this->e($current['account_code'].' '.$current['account_name']).'</h2><p>Opening: ₹'.number_format((float)$current['opening_balance'],2).' · Statement closing: ₹'.number_format((float)$current['closing_balance'],2).' · Status: '.$this->e($current['status']).'</p>';
             if($canManage&&$current['status']==='draft'){
                 $html.='<h3>Add statement transaction</h3><form method="post" action="/accounting/bank-reconciliation/line">'.$this->hidden($context).'<input type="hidden" name="reconciliation_id" value="'.$id.'"><label>Date <input type="date" name="transaction_date" required></label><label>Description <input name="description" maxlength="255" required></label><label>Bank reference (optional) <input name="bank_reference" maxlength="100"></label><label>Signed amount (₹): deposits positive, withdrawals negative <input type="number" name="signed_amount" step="0.01" required></label><button>Add statement line</button></form>';
+                $html.='<h3>Import statement CSV</h3><p>Upload a CSV with headers <code>transaction_date,description,signed_amount,bank_reference</code>. Dates must use YYYY-MM-DD; deposits are positive and withdrawals negative. Up to 5,000 rows are imported atomically.</p><form method="post" enctype="multipart/form-data" action="/accounting/bank-reconciliation/import-csv">'.$this->hidden($context).'<input type="hidden" name="reconciliation_id" value="'.$id.'"><label>CSV file <input type="file" name="statement_csv" accept=".csv,text/csv" required></label><button>Import CSV</button></form>';
             }
             $html.='<h3>Statement transactions and matching</h3><table><tr><th>Date</th><th>Description / reference</th><th>Amount (₹)</th><th>Match</th><th>Action</th></tr>';
             foreach($lines as $line){
@@ -116,6 +117,36 @@ final class BankReconciliationController
             return Response::redirect('/accounting/bank-reconciliation?institution_id='.(int)$context->institutionId.'&reconciliation_id='.$id);
         }catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
         catch(Throwable $e){error_log('Bank statement line create failed: '.$e->getMessage());return Response::html('Unable to add statement line. Check the bank reference is unique.',409);}
+    }
+
+    public function importCsv(Request $request): Response
+    {
+        if(!$this->csrf($request))return Response::html('Invalid session token.',419);
+        $scope=$this->scope($request,'accounting.bank_reconciliation.manage');if($scope instanceof Response)return $scope;[$user,$context]=$scope;
+        $id=$this->id($request,'reconciliation_id');
+        try{
+            if($id<1)throw new InvalidArgumentException('Select a valid draft reconciliation.');
+            $upload=$request->file('statement_csv');
+            if(!is_array($upload)||($upload['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK)throw new InvalidArgumentException('Choose a CSV file that uploaded successfully.');
+            $path=$upload['tmp_name']??null;
+            if(!is_string($path)||$path===''||!is_uploaded_file($path))throw new InvalidArgumentException('The uploaded CSV could not be validated.');
+            $size=$upload['size']??0;
+            if(!is_int($size)||$size<1||$size>BankStatementCsvImporter::MAX_BYTES)throw new InvalidArgumentException('CSV files must be between 1 byte and 2 MB.');
+            $csv=file_get_contents($path);
+            if(!is_string($csv))throw new InvalidArgumentException('The uploaded CSV could not be read.');
+            $lines=BankStatementCsvImporter::parse($csv);
+            $this->db->beginTransaction();
+            $q=$this->db->prepare("SELECT period_start,period_end,status FROM acc_bank_reconciliations WHERE tenant_id=? AND institution_id=? AND reconciliation_id=? FOR UPDATE");
+            $q->execute([$user->tenantId,$context->institutionId,$id]);$recon=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$recon||$recon['status']!=='draft')throw new InvalidArgumentException('The draft reconciliation was not found.');
+            foreach($lines as $line)if($line['date']<$recon['period_start']||$line['date']>$recon['period_end'])throw new InvalidArgumentException('CSV row '.$line['row'].': transaction date must be within the reconciliation period.');
+            $q=$this->db->prepare('INSERT INTO acc_bank_statement_lines(tenant_id,institution_id,reconciliation_id,transaction_date,description,bank_reference,signed_amount) VALUES(?,?,?,?,?,?,?)');
+            foreach($lines as $line)$q->execute([$user->tenantId,$context->institutionId,$id,$line['date'],$line['description'],$line['reference'],$line['amount']]);
+            $this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.bank_statement_csv.imported','acc_bank_reconciliations',$id);
+            $this->db->commit();
+            return Response::redirect('/accounting/bank-reconciliation?institution_id='.(int)$context->institutionId.'&reconciliation_id='.$id);
+        }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Bank statement CSV import failed: '.$e->getMessage());return Response::html('Unable to import CSV. Check for duplicate bank references and valid statement data.',409);}
     }
 
     public function match(Request $request): Response
