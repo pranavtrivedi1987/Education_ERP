@@ -32,7 +32,7 @@ final class AuthenticationGuard
             . 'INNER JOIN platform_tenants t ON t.tenant_id = u.tenant_id '
             . 'WHERE s.session_id = :session_id AND s.tenant_id = :tenant_id AND s.user_id = :user_id '
             . 'AND s.session_token_hash = :token_hash AND s.revoked_at IS NULL AND s.expires_at > UTC_TIMESTAMP(6) '
-            . 'AND u.status = \'active\' AND u.deleted_at IS NULL AND t.status = \'active\' LIMIT 1'
+            . 'AND u.status = \'active\' AND u.deleted_at IS NULL AND t.status = \'active\' AND t.deleted_at IS NULL LIMIT 1'
         );
         $statement->execute([
             'session_id' => (int) $auth['session_id'],
