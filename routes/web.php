@@ -209,6 +209,7 @@ return static function (Router $router): void {
     $router->post('/inventory/purchase-order', static fn (Request $request): Response => $inventory()->createPurchaseOrder($request));
     $router->post('/inventory/purchase-order/approve', static fn (Request $request): Response => $inventory()->approvePurchaseOrder($request));
     $router->post('/inventory/purchase-order/payment', static fn (Request $request): Response => $inventory()->recordSupplierPayment($request));
+    $router->post('/inventory/purchase-order/invoice', static fn (Request $request): Response => $inventory()->recordSupplierInvoice($request));
     $router->post('/inventory/receive', static fn (Request $request): Response => $inventory()->receive($request));
     $router->post('/inventory/movement', static fn (Request $request): Response => $inventory()->movement($request));
     $router->post('/inventory/return', static fn (Request $request): Response => $inventory()->returnStock($request));
