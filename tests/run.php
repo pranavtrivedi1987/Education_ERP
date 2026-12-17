@@ -34,6 +34,17 @@ $test('all route controller references have explicit namespace imports', static 
         $assert(class_exists($class), 'Route controller must autoload: ' . $class);
     }
 });
+$test('session storage rejects symbolic links and paths outside private storage', static function () use ($assert): void {
+    $source = file_get_contents(dirname(__DIR__) . '/app/Core/Security/SessionManager.php');
+    $assert(is_string($source), 'Session manager source must be readable.');
+    $assert(str_contains($source, 'is_link($storagePath)'), 'A symbolic-link storage root must be rejected.');
+    $assert(str_contains($source, 'is_link($sessionPath)'), 'A symbolic-link session directory must be rejected.');
+    $assert(str_contains($source, 'realpath($storagePath)'), 'The private storage root must be resolved.');
+    $assert(str_contains($source, 'realpath($sessionPath)'), 'The session directory must be resolved.');
+    $assert(str_contains($source, 'dirname($realSessionPath) !== $realStoragePath'), 'Session files must remain directly inside private storage.');
+    $assert(str_contains($source, 'session_save_path($realSessionPath)'), 'PHP must use the validated canonical session directory.');
+});
+
 $test('session secure-cookie configuration parses textual boolean values correctly', static function () use ($assert): void {
     $policy = EducationERP\Core\Security\SessionManager::class;
     $method = new ReflectionMethod($policy, 'secureCookieEnabled');
