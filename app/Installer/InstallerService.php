@@ -11,8 +11,8 @@ use Throwable;
 
 final class InstallerService
 {
-    private const EXPECTED_MIGRATIONS = 9;
-    private const EXPECTED_TABLES = 95;
+    private const EXPECTED_MIGRATIONS = 10;
+    private const EXPECTED_TABLES = 96;
 
     /**
      * @param array<string,mixed> $input
