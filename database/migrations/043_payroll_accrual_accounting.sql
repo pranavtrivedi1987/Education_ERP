@@ -74,6 +74,17 @@ CREATE TABLE acc_payroll_accruals (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   COMMENT='Immutable payroll accrual posting linked to a finalized payroll run';
 
+-- Existing payroll payment mappings that expense salaries a second time are disabled.
+-- Reconfigure them to debit a payroll liability and credit a cash/bank asset account.
+UPDATE acc_source_mappings m
+INNER JOIN acc_accounts debit
+    ON debit.tenant_id=m.tenant_id AND debit.institution_id=m.institution_id AND debit.account_id=m.debit_account_id
+INNER JOIN acc_accounts credit
+    ON credit.tenant_id=m.tenant_id AND credit.institution_id=m.institution_id AND credit.account_id=m.credit_account_id
+SET m.status='inactive'
+WHERE m.source_key='payroll_payment'
+  AND (debit.account_type<>'liability' OR credit.account_type<>'asset');
+
 INSERT INTO auth_permissions (permission_key,module_key,description,is_active)
 VALUES ('accounting.payroll_accrual.manage','fees','Configure salary expense and payroll liability accounts for payroll accrual posting',1)
 ON DUPLICATE KEY UPDATE module_key=VALUES(module_key),description=VALUES(description),is_active=VALUES(is_active);
