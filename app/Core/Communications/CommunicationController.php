@@ -100,8 +100,18 @@ final class CommunicationController
     {
         $s=$this->scope($r,null);if($s instanceof Response)return $s;[$u,$c]=$s;
         $rows=$this->rows("SELECT notification_id,subject,body,status,sent_at,created_at,read_at FROM sys_notifications WHERE tenant_id=? AND institution_id=? AND user_id=? ORDER BY created_at DESC,notification_id DESC LIMIT 250",[$u->tenantId,$c->institutionId,$u->userId]);
+        $preferences=$this->rows("SELECT channel,is_enabled FROM sys_notification_channel_preferences WHERE tenant_id=? AND institution_id=? AND user_id=? ORDER BY channel",[$u->tenantId,$c->institutionId,$u->userId]);
+        $enabled=[];foreach($preferences as $p)$enabled[$p['channel']]=(bool)$p['is_enabled'];
         $unread=count(array_filter($rows,static fn($x)=>$x['status']!=='read'));
-        $html='<h1>My notifications</h1><p>Unread: '.$unread.'</p><p><a href="/announcements?institution_id='.(int)$c->institutionId.'">Announcement register</a></p><table><tr><th>Subject</th><th>Message</th><th>Status</th><th>Received</th><th>Action</th></tr>';
+        $html='<h1>My notifications</h1><p>Unread: '.$unread.'</p><p><a href="/announcements?institution_id='.(int)$c->institutionId.'">Announcement register</a></p>';
+        $html.='<h2>External notification preferences</h2><p>Email, SMS and WhatsApp are optional. Each channel is off until you enable it. Contact details must be present on your account. Your choices apply only to this institution.</p>';
+        $html.='<form method="post" action="/notifications/preferences">'.$this->hidden($c);
+        foreach(['email'=>'Email','sms'=>'SMS','whatsapp'=>'WhatsApp'] as $channel=>$label){
+            $checked=($enabled[$channel]??false)?' checked':'';
+            $html.='<label><input type="checkbox" name="channels[]" value="'.$channel.'"'.$checked.'> '.$label.'</label> ';
+        }
+        $html.='<button>Save preferences</button></form>';
+        $html.='<h2>Notification inbox</h2><table><tr><th>Subject</th><th>Message</th><th>Status</th><th>Received</th><th>Action</th></tr>';
         foreach($rows as $n){
             $html.='<tr><td>'.$this->e($n['subject']??'Notification').'</td><td>'.$this->e($n['body']).'</td><td>'.$this->e(ucfirst($n['status'])).'</td><td>'.$this->e($n['sent_at']??$n['created_at']).'</td><td>';
             if($n['status']!=='read')$html.='<form method="post" action="/notifications/read">'.$this->hidden($c).'<input type="hidden" name="notification_id" value="'.(int)$n['notification_id'].'"><button>Mark read</button></form>';
@@ -109,6 +119,25 @@ final class CommunicationController
         }
         if(!$rows)$html.='<tr><td colspan="5">Your inbox is empty.</td></tr>';
         return $this->page($html,$c);
+    }
+
+    public function updatePreferences(Request $r):Response
+    {
+        if(!$this->csrf($r))return Response::html('Invalid session token.',419);
+        $s=$this->scope($r,null);if($s instanceof Response)return $s;[$u,$c]=$s;
+        $channels=$r->input('channels',[]);
+        if(!is_array($channels))$channels=[];
+        $allowed=['email','sms','whatsapp'];
+        foreach($channels as $channel)if(!is_string($channel)||!in_array($channel,$allowed,true))return Response::html('Invalid notification channel preference.',422);
+        $channels=array_values(array_unique($channels));
+        try{
+            $this->db->beginTransaction();
+            $q=$this->db->prepare("INSERT INTO sys_notification_channel_preferences(tenant_id,institution_id,user_id,channel,is_enabled,consented_at)
+                VALUES(?,?,?,?,?,IF(?=1,UTC_TIMESTAMP(6),NULL))
+                ON DUPLICATE KEY UPDATE is_enabled=VALUES(is_enabled),consented_at=VALUES(consented_at)");
+            foreach($allowed as $channel){$enabled=in_array($channel,$channels,true)?1:0;$q->execute([$u->tenantId,$c->institutionId,$u->userId,$channel,$enabled,$enabled]);}
+            $this->db->commit();return $this->backInbox($c);
+        }catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Notification preferences update failed: '.$e->getMessage());return Response::html('Unable to save notification preferences.',409);}
     }
 
     public function markRead(Request $r):Response
