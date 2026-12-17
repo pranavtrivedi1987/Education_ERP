@@ -23,11 +23,16 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(170, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(172, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(51, $migrationCount, 'All fifty-one numbered migrations must be recorded.');
+assertSameValue(52, $migrationCount, 'All fifty-two numbered migrations must be recorded.');
 
+
+$canteenOperationsTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('can_meal_subscriptions','can_meal_attendance') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['can_meal_attendance','can_meal_subscriptions'], $canteenOperationsTables, 'Canteen subscriptions and attendance tables are incomplete.');
+$canteenOperationsPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key IN ('canteen.attendance.manage','canteen.attendance.view','canteen.subscriptions.manage') ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['canteen.attendance.manage','canteen.attendance.view','canteen.subscriptions.manage'], $canteenOperationsPermissions, 'Canteen subscriptions and attendance permissions are incomplete.');
 
 $certificateTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='stu_student_certificates'")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['stu_student_certificates'], $certificateTables, 'Student certificate register table is missing.');
