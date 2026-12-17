@@ -8,6 +8,11 @@ use RuntimeException;
 
 final class NotificationAddressCipher
 {
+    public static function isConfigured(): bool
+    {
+        return strlen((string)env('APP_KEY',''))>=32;
+    }
+
     private static function key(): string
     {
         $secret=(string) env('APP_KEY','');
