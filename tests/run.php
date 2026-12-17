@@ -7,6 +7,15 @@ use EducationERP\Installer\InstallerController;
 use EducationERP\Core\Admissions\FeeReceiptPdf;
 $passed = 0; $failed = 0;
 
+$test = static function (string $name, callable $callback) use (&$passed, &$failed): void {
+    try { $callback(); $passed++; fwrite(STDOUT, "[PASS] {$name}\n"); }
+    catch (Throwable $exception) { $failed++; fwrite(STDERR, "[FAIL] {$name}: {$exception->getMessage()}\n"); }
+};
+$assert = static function (bool $condition, string $message = 'Assertion failed'): void {
+    if (!$condition) throw new RuntimeException($message);
+};
+
+
 $test('operational accounting mappings enforce correct debit and credit account types', static function () use ($assert): void {
     $valid = [
         ['hostel_fee_collection','asset','income'],
@@ -31,15 +40,6 @@ $test('operational accounting mappings enforce correct debit and credit account 
         $assert(!EducationERP\\Core\\Accounting\\AccountingSourcePolicy::validMapping($source,$debit,$credit), 'Invalid account mapping must be rejected for '.$source);
     }
 });
-
-$test = static function (string $name, callable $callback) use (&$passed, &$failed): void {
-    try { $callback(); $passed++; fwrite(STDOUT, "[PASS] {$name}\n"); }
-    catch (Throwable $exception) { $failed++; fwrite(STDERR, "[FAIL] {$name}: {$exception->getMessage()}\n"); }
-};
-$assert = static function (bool $condition, string $message = 'Assertion failed'): void {
-    if (!$condition) throw new RuntimeException($message);
-};
-
 $test('library circulation policy validates dates and prevents retroactive or excessive due dates', static function () use ($assert): void {
     foreach ([['2026-12-16','2026-12-15'],['2026-02-30','2026-03-01'],['not-a-date','2026-12-20'],['2026-12-16','2027-12-17']] as [$issue,$due]) {
         $rejected=false;
