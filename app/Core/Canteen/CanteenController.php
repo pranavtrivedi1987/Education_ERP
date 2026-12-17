@@ -98,16 +98,13 @@ final class CanteenController
   if(!$this->csrf($r))return Response::html('Invalid session token.',419);
   $s=$this->scope($r,'canteen.orders.manage');if($s instanceof Response)return $s;[$u,$c]=$s;
   try{
-   $orderId=$this->id($r,'order_id');$methodId=$this->id($r,'payment_method_id');$amountRaw=$this->required($r,'amount',20);
-   if(!preg_match('/^(?:0|[1-9][0-9]{0,9})(?:\\.[0-9]{1,2})?$/D',$amountRaw)||(float)$amountRaw<=0)throw new InvalidArgumentException('Enter a positive payment amount with up to two decimal places.');
-   $amount=number_format((float)$amountRaw,2,'.','');$reference=$this->optional($r,'reference',190);
+   $orderId=$this->id($r,'order_id');$methodId=$this->id($r,'payment_method_id');$amountRaw=$this->required($r,'amount',20);$reference=$this->optional($r,'reference',190);
    $this->db->beginTransaction();
    $order=$this->one("SELECT order_id,order_number,total_amount,order_status FROM can_orders WHERE tenant_id=? AND institution_id=? AND order_id=? FOR UPDATE",[$u->tenantId,$c->institutionId,$orderId]);
    if(!$order||$order['order_status']==='cancelled')throw new InvalidArgumentException('Active canteen order not found.');
    $paid=$this->one("SELECT COALESCE(SUM(a.allocated_amount),0) AS total FROM can_order_payment_allocations a INNER JOIN fin_payments p ON p.tenant_id=a.tenant_id AND p.institution_id=a.institution_id AND p.payment_id=a.payment_id WHERE a.tenant_id=? AND a.institution_id=? AND a.order_id=? AND p.status='posted'",[$u->tenantId,$c->institutionId,$orderId]);
    $outstanding=(int)round((float)$order['total_amount']*100)-(int)round((float)$paid['total']*100);
-   $cents=(int)round((float)$amount*100);
-   if($cents<1||$cents>$outstanding)throw new InvalidArgumentException('Payment cannot exceed the remaining order balance.');
+   $amount=CanteenPaymentPolicy::validateAmount($amountRaw,$outstanding);
    $method=$this->one('SELECT payment_method_id,requires_reference FROM fin_payment_methods WHERE tenant_id=? AND institution_id=? AND payment_method_id=? AND is_active=1',[$u->tenantId,$c->institutionId,$methodId]);
    if(!$method)throw new InvalidArgumentException('Select an active payment method.');
    if((int)$method['requires_reference']===1&&$reference===null)throw new InvalidArgumentException('This payment method requires a transaction reference.');
