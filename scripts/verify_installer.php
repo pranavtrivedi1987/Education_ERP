@@ -101,7 +101,7 @@ try {
     };
 
     $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 178, 'Migrated table count');
-    $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 57, 'Migration registry count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 58, 'Migration registry count');
     $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='hr_payroll_payment_reversals'", 1, 'Audited payroll payment reversal table');
     $assertCount($pdo, "SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='hr_payroll_payment_reversals' AND referenced_table_name IS NOT NULL", 3, 'Payroll payment reversal foreign keys');
 
