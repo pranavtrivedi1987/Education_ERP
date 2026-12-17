@@ -206,7 +206,7 @@ final class StaffPayrollController
         $amountCents=(int)round((float)$amount*100,0,PHP_ROUND_HALF_UP);if($amountCents<1)return Response::html('Payment amount must be greater than zero.',422);
         try{
             $this->db->beginTransaction();
-            $item=$this->one("SELECT i.payroll_item_id,i.net_amount,i.payroll_run_id,r.status AS run_status FROM hr_payroll_items i INNER JOIN hr_payroll_runs r ON r.tenant_id=i.tenant_id AND r.institution_id=i.institution_id AND r.payroll_run_id=i.payroll_run_id WHERE i.tenant_id=? AND i.institution_id=? AND i.payroll_item_id=? FOR UPDATE",[$tenant,$institution,$id]);
+            $item=$this->one("SELECT i.payroll_item_id,i.net_amount,i.payroll_run_id,r.status AS run_status,r.currency_code FROM hr_payroll_items i INNER JOIN hr_payroll_runs r ON r.tenant_id=i.tenant_id AND r.institution_id=i.institution_id AND r.payroll_run_id=i.payroll_run_id WHERE i.tenant_id=? AND i.institution_id=? AND i.payroll_item_id=? FOR UPDATE",[$tenant,$institution,$id]);
             if(!$item||$item['run_status']!=='finalized')throw new \InvalidArgumentException('Payments can only be recorded against an item in a finalized payroll run.');
             $paidRow=$this->one('SELECT COALESCE(SUM(amount),0) AS paid_total FROM hr_payroll_payments WHERE tenant_id=? AND institution_id=? AND payroll_item_id=?',[$tenant,$institution,$id]);
             $paidCents=(int)round((float)$paidRow['paid_total']*100,0,PHP_ROUND_HALF_UP);$netCents=(int)round((float)$item['net_amount']*100,0,PHP_ROUND_HALF_UP);
@@ -215,6 +215,7 @@ final class StaffPayrollController
             $q->execute([$tenant,$institution,$id,$reference,$method,number_format($amountCents/100,2,'.',''),$date,$notes?:null,$user->userId]);
             $paymentId=(int)$this->db->lastInsertId();
             $this->audit($request,$tenant,$institution,$user->userId,'staff.payroll_payment.recorded',$paymentId,['payroll_item_id'=>$id,'amount'=>number_format($amountCents/100,2,'.',''),'payment_reference'=>$reference,'payment_method'=>$method],'hr_payroll_payments');
+            \EducationERP\Core\Accounting\AccountingSourcePoster::record($this->db,$tenant,$institution,$user->userId,'payroll_payment',$paymentId,$date,'Payroll payment '.$reference,number_format($amountCents/100,2,'.',''),(string)$item['currency_code']);
             $this->db->commit();return Response::redirect('/staff/payroll/payments?institution_id='.$institution.'&payroll_item_id='.$id);
         }catch(\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
         catch(\PDOException $e){if($this->db->inTransaction())$this->db->rollBack();if($e->getCode()==='23000')return Response::html('That payment reference is already used in this institution.',422);error_log('Payroll payment failed: '.$e->getMessage());return Response::html('Unable to record payroll payment.',500);}

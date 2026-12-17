@@ -329,6 +329,7 @@ final class AdmissionFinanceController
             $q = $this->db->prepare('UPDATE fin_receipts SET receipt_number=? WHERE tenant_id=? AND institution_id=? AND receipt_id=?');
             $q->execute([$receiptNumber, $tenant, $institution, $receiptId]);
             $this->audit($request, $tenant, $institution, $user['id'], 'admission.finance.payment_posted', 'payment', $paymentId, ['payment_number' => $paymentNumber, 'amount' => $amount, 'receipt_number' => $receiptNumber]);
+            \EducationERP\Core\Accounting\AccountingSourcePoster::record($this->db,$tenant,$institution,$user['id'],'student_fee_collection',$paymentId,gmdate('Y-m-d'), 'Admission fee collection '.$paymentNumber, $amount, (string)$demand['currency_code']);
             $this->db->commit();
             return $receiptId;
         }, true);

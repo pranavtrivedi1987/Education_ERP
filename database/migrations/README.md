@@ -391,3 +391,12 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Test CSRF rejection, institution isolation, duplicate account codes, unbalanced journals, invalid status transitions, and audit events.
 - Bank reconciliation, payment allocation automation, financial statements, tax/statutory reporting, and production data changes are not included in this foundation.
 \n\n### 039 — Accounting ledger foundation\n\n- Three institution-scoped tables: chart of accounts, journal headers, and journal lines.\n- Double-entry validation requires at least two lines, one positive debit or credit per line, and equal totals to the cent.\n- Draft journals can be posted once; posted vouchers are immutable. Reversals create a separate posted voucher with debit and credit sides swapped.\n- Trial balance and recent ledger activity use posted entries; reversal vouchers offset the original posted amounts.\n- Five accounting permissions are separately provisioned to system tenant and institution administrator roles.\n- Bank reconciliation, financial statements, statutory reporting, and live payment automation are not included in this foundation.\n
+### 040 — Accounting source integration
+
+- Adds institution-scoped mappings from student/admission fee collections, transport collections, payroll payments, and processed fee refunds to debit and credit ledger accounts.
+- Adds an idempotent source-event queue. Operational transactions create a pending source event in the same database transaction; when a valid mapping exists, the event becomes a posted double-entry journal.
+- Only transactions recorded after this migration are queued; historical payments and refunds are not automatically backfilled.
+- Mapping validation enforces asset/income accounts for collections, expense/asset accounts for payroll payments, and income-or-expense/asset accounts for refunds.
+- Mapping changes automatically post eligible pending INR events. Non-INR events remain pending because the current general ledger is single-currency.
+- Source references are unique per institution and source type, preventing duplicate journal creation. Manual journals remain unaffected.
+- Financial statements and broader source coverage (hostel, canteen, inventory purchases, and payroll accrual at finalization) remain subsequent work.
