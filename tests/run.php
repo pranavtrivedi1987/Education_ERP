@@ -610,11 +610,11 @@ $test('accounting policy validates journal dates and immutable posting transitio
 });
 
 $test('accounting financial report date ranges accept valid periods and reject invalid or reversed dates', static function () use ($assert): void {
-    $range=EducationERP\\Core\\Accounting\\AccountingPolicy::validateReportDateRange('2026-04-01','2027-03-31');
+    $range=EducationERP\Core\Accounting\AccountingPolicy::validateReportDateRange('2026-04-01','2027-03-31');
     $assert($range===['from'=>'2026-04-01','to'=>'2027-03-31'],'Valid report dates must be retained.');
     foreach ([['2026-02-30','2026-03-01'],['2026-04-01','2026-03-31'],['bad','2026-12-31'],['2026-12-01','2026-13-01']] as [$from,$to]) {
         $rejected=false;
-        try { EducationERP\\Core\\Accounting\\AccountingPolicy::validateReportDateRange($from,$to); }
+        try { EducationERP\Core\Accounting\AccountingPolicy::validateReportDateRange($from,$to); }
         catch (InvalidArgumentException) { $rejected=true; }
         $assert($rejected,'Invalid or reversed accounting report dates must be rejected.');
     }
