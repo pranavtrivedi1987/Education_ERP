@@ -340,7 +340,7 @@ $accountingPermissions = $pdo->query("SELECT permission_key FROM auth_permission
 assertSameValue(['accounting.accounts.manage','accounting.bank_reconciliation.manage','accounting.bank_reconciliation.view','accounting.journals.create','accounting.journals.post','accounting.journals.reverse','accounting.mappings.manage','accounting.view'], $accountingPermissions, 'Accounting permissions are incomplete.');
 
 $bankReconciliationTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('acc_bank_reconciliations','acc_bank_statement_lines','acc_bank_matches','acc_bank_match_allocations') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
-assertSameValue(['acc_bank_match_allocations','acc_bank_matches','acc_bank_reconciliations','acc_bank_statement_lines'], $bankReconciliationTables, 'Bank reconciliation tables are incomplete.');
+assertSameValue(['acc_bank_matches','acc_bank_match_allocations','acc_bank_reconciliations','acc_bank_statement_lines'], $bankReconciliationTables, 'Bank reconciliation tables are incomplete.');
 $bankAllocationStatus = $pdo->query("SHOW COLUMNS FROM acc_bank_statement_lines LIKE 'status'")->fetch(PDO::FETCH_ASSOC);
 assertSameValue("enum('unmatched','partially_matched','matched')", strtolower((string)($bankAllocationStatus['Type'] ?? '')), 'Bank statement partial allocation status is missing.');
 $bankReconciliationPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key IN ('accounting.bank_reconciliation.view','accounting.bank_reconciliation.manage') ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
