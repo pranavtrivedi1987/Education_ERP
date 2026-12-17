@@ -34,6 +34,16 @@ final class AccountingPolicy
         return $date;
     }
 
+    public static function validateReportDateRange(string $from, string $to): array
+    {
+        self::validateDate($from);
+        self::validateDate($to);
+        if ($to < $from) {
+            throw new InvalidArgumentException('The report end date must be on or after its start date.');
+        }
+        return ['from'=>$from,'to'=>$to];
+    }
+
     public static function moneyToCents(string $value): int
     {
         $value = trim($value);
