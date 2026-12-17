@@ -890,5 +890,24 @@ $test('year-end closing policy accepts only valid completed date ranges', static
     }
 });
 
+$test('student certificate policy validates types, purpose, issue dates, and numbering', static function () use ($assert): void {
+    $valid=EducationERP\Core\Students\StudentCertificatePolicy::validate('bonafide','For scholarship application','2026-12-17');
+    $assert($valid===['certificate_type'=>'bonafide','purpose'=>'For scholarship application','issue_date'=>'2026-12-17'],'Valid certificate data must be normalized.');
+    $number=EducationERP\Core\Students\StudentCertificatePolicy::certificateNumber('2026-12-17','abcdef123456');
+    $assert($number==='CERT-20261217-ABCDEF123456','Certificate numbers must be deterministic and normalized.');
+    foreach ([['unknown','Purpose','2026-12-17'],['study','','2026-12-17'],['study',str_repeat('x',501),'2026-12-17'],['study','Purpose','2026-02-30'],['study','Purpose','2026-2-3']] as [$type,$purpose,$date]) {
+        $rejected=false;
+        try { EducationERP\Core\Students\StudentCertificatePolicy::validate($type,$purpose,$date); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid certificate type, purpose, or date must be rejected.');
+    }
+    foreach ([['2026-12-17','bad'],['bad-date','abcdef123456']] as [$date,$random]) {
+        $rejected=false;
+        try { EducationERP\Core\Students\StudentCertificatePolicy::certificateNumber($date,$random); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid certificate number components must be rejected.');
+    }
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);

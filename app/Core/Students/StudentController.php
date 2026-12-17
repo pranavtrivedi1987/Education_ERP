@@ -78,6 +78,9 @@ final class StudentController
         $enrollments = $this->rows('SELECT e.enrollment_number,e.enrollment_date,e.status,y.year_name,o.offering_name FROM stu_student_enrollments e INNER JOIN acad_academic_years y ON y.tenant_id=e.tenant_id AND y.institution_id=e.institution_id AND y.academic_year_id=e.academic_year_id INNER JOIN acad_academic_offerings o ON o.tenant_id=e.tenant_id AND o.institution_id=e.institution_id AND o.academic_year_id=e.academic_year_id AND o.offering_id=e.offering_id WHERE e.tenant_id=? AND e.institution_id=? AND e.student_id=? ORDER BY e.enrollment_date DESC,e.enrollment_id DESC', [$tenant, $institution, $studentId]);
         $guardians = $this->rows('SELECT g.first_name,g.last_name,g.phone,g.email,sg.relationship_type,sg.is_primary_contact,sg.is_emergency_contact,sg.is_financial_responsible,sg.can_pick_up FROM stu_student_guardians sg INNER JOIN stu_guardians g ON g.tenant_id=sg.tenant_id AND g.guardian_id=sg.guardian_id WHERE sg.tenant_id=? AND sg.student_id=? ORDER BY sg.is_primary_contact DESC,g.first_name', [$tenant, $studentId]);
         $history = $this->rows('SELECT old_status,new_status,reason,changed_at FROM stu_student_status_history WHERE tenant_id=? AND student_id=? ORDER BY changed_at DESC,status_history_id DESC LIMIT 50', [$tenant, $studentId]);
+        $canViewCertificates=$this->allows($user,$context,'student.certificates.view');
+        $canIssueCertificates=$this->allows($user,$context,'student.certificates.issue');
+        $certificates = ($canViewCertificates||$canIssueCertificates) ? $this->rows('SELECT certificate_id,certificate_number,certificate_type,purpose,issue_date,revoked_at FROM stu_student_certificates WHERE tenant_id=? AND institution_id=? AND student_id=? ORDER BY issue_date DESC,certificate_id DESC', [$tenant,$institution,$studentId]) : [];
         $name = trim($student['first_name'] . ' ' . ($student['middle_name'] ?? '') . ' ' . ($student['last_name'] ?? ''));
         $body = '<h1>' . $this->e($name) . '</h1><p><strong>' . $this->e($student['student_number']) . '</strong> · Status: ' . $this->e($student['status']) . '</p><p><a href="/students?institution_id=' . $institution . '">Back to student directory</a></p>'
             . '<section><h2>Identity and contact</h2><p>Date of birth: ' . $this->e((string) ($student['date_of_birth'] ?? '—')) . ' · Gender: ' . $this->e($student['gender']) . '</p><p>Phone: ' . $this->e((string) ($student['primary_phone'] ?? '—')) . ' · Email: ' . $this->e((string) ($student['primary_email'] ?? '—')) . '</p></section>'
@@ -86,7 +89,19 @@ final class StudentController
             $body .= '<form method="post" action="/students/profile"><input type="hidden" name="csrf_token" value="' . $this->e(CsrfTokenManager::token()) . '"><input type="hidden" name="institution_id" value="' . $institution . '"><input type="hidden" name="student_id" value="' . $studentId . '">'
                 . '<div class="grid"><label>First name<input name="first_name" maxlength="100" value="' . $this->e($student['first_name']) . '" required></label><label>Middle name<input name="middle_name" maxlength="100" value="' . $this->e((string) ($student['middle_name'] ?? '')) . '"></label><label>Last name<input name="last_name" maxlength="100" value="' . $this->e((string) ($student['last_name'] ?? '')) . '"></label><label>Phone<input name="primary_phone" maxlength="40" value="' . $this->e((string) ($student['primary_phone'] ?? '')) . '"></label><label>Email<input type="email" name="primary_email" maxlength="190" value="' . $this->e((string) ($student['primary_email'] ?? '')) . '"></label><label>Birth place<input name="birth_place" maxlength="150" value="' . $this->e((string) ($student['birth_place'] ?? '')) . '"></label><label>Nationality<input name="nationality" maxlength="80" value="' . $this->e((string) ($student['nationality'] ?? '')) . '"></label><label>Category<input name="category_name" maxlength="80" value="' . $this->e((string) ($student['category_name'] ?? '')) . '"></label><label>Blood group<input name="blood_group" maxlength="8" value="' . $this->e((string) ($student['blood_group'] ?? '')) . '"></label><label>Previous school<input name="previous_school_name" maxlength="190" value="' . $this->e((string) ($student['previous_school_name'] ?? '')) . '"></label><label>Previous board<input name="previous_school_board" maxlength="120" value="' . $this->e((string) ($student['previous_school_board'] ?? '')) . '"></label></div><button>Save profile</button></form>';
         }
-        $body .= '</section><section><h2>Guardians</h2><table><tr><th>Name</th><th>Relationship</th><th>Phone</th><th>Email</th><th>Responsibilities</th></tr>';
+        if ($canViewCertificates||$canIssueCertificates) {
+        $body .= '</section><section><h2>Certificates</h2><p>Issued certificates are recorded against this institution and enrollment. Issued records are retained; contact an administrator for any correction.</p><table><tr><th>Number</th><th>Type</th><th>Issue date</th><th>Purpose</th><th>Status</th><th></th></tr>';
+        foreach ($certificates as $certificate) $body .= '<tr><td>' . $this->e($certificate['certificate_number']) . '</td><td>' . $this->e(ucfirst($certificate['certificate_type'])) . '</td><td>' . $this->e($certificate['issue_date']) . '</td><td>' . $this->e($certificate['purpose']) . '</td><td>' . ($certificate['revoked_at'] === null ? 'Issued' : 'Revoked') . '</td><td>' . ($this->allows($user,$context,'student.certificates.view') ? '<a href="/students/certificates/view?institution_id='.$institution.'&certificate_id='.(int)$certificate['certificate_id'].'">Print / view</a>' : '—') . '</td></tr>';
+        if ($certificates === []) $body .= '<tr><td colspan="6">No certificates issued.</td></tr>';
+        $body .= '</table>';
+        if ($canIssueCertificates) {
+            $body .= '<h3>Issue certificate</h3><form method="post" action="/students/certificates/issue"><input type="hidden" name="csrf_token" value="'.$this->e(CsrfTokenManager::token()).'"><input type="hidden" name="institution_id" value="'.$institution.'"><input type="hidden" name="student_id" value="'.$studentId.'"><label>Enrollment<select name="enrollment_id" required><option value="">Select enrollment</option>';
+            foreach ($enrollments as $enrollment) if ($enrollment['status'] === 'active') $body .= '<option value="'.(int)$enrollment['enrollment_id'].'">'.$this->e($enrollment['enrollment_number'].' — '.$enrollment['year_name'].' — '.$enrollment['offering_name']).'</option>';
+            $body .= '</select></label><label>Certificate type<select name="certificate_type" required><option value="bonafide">Bonafide certificate</option><option value="study">Study certificate</option><option value="character">Character certificate</option><option value="transfer">Transfer certificate</option></select></label><label>Purpose<textarea name="purpose" maxlength="500" required></textarea></label><label>Issue date<input type="date" name="issue_date" value="'.date('Y-m-d').'" required></label><button>Issue certificate</button></form>';
+        }
+        $body .= '</section>';
+        }
+        $body .= '<section><h2>Guardians</h2><table><tr><th>Name</th><th>Relationship</th><th>Phone</th><th>Email</th><th>Responsibilities</th></tr>';
         foreach ($guardians as $g) {
             $flags = []; foreach (['is_primary_contact'=>'Primary contact','is_emergency_contact'=>'Emergency','is_financial_responsible'=>'Financial','can_pick_up'=>'Pickup'] as $key=>$label) if ((int)$g[$key]===1) $flags[]=$label;
             $body .= '<tr><td>' . $this->e(trim($g['first_name'] . ' ' . ($g['last_name'] ?? ''))) . '</td><td>' . $this->e($g['relationship_type']) . '</td><td>' . $this->e((string) ($g['phone'] ?? '—')) . '</td><td>' . $this->e((string) ($g['email'] ?? '—')) . '</td><td>' . $this->e(implode(', ', $flags)) . '</td></tr>';
@@ -103,6 +118,45 @@ final class StudentController
             $body .= '<section><h2>Change student status</h2><form method="post" action="/students/status"><input type="hidden" name="csrf_token" value="' . $this->e(CsrfTokenManager::token()) . '"><input type="hidden" name="institution_id" value="' . $institution . '"><input type="hidden" name="student_id" value="' . $studentId . '"><div class="grid"><label>New status<select name="status"><option value="active">Active</option><option value="inactive">Inactive</option><option value="graduated">Graduated</option><option value="withdrawn">Withdrawn</option><option value="archived">Archived</option></select></label><label>Reason<textarea name="reason" maxlength="2000" required></textarea></label></div><button>Record status change</button></form></section>';
         }
         return $this->page($body, $context);
+    }
+
+    public function issueCertificate(Request $request): Response
+    {
+        $scope=$this->scope($request,'student.certificates.issue',true);if($scope instanceof Response)return $scope;
+        [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;
+        $studentId=$this->id($request,'student_id');$enrollmentId=$this->id($request,'enrollment_id');
+        try {
+            $validated=StudentCertificatePolicy::validate($this->input($request,'certificate_type'),$this->input($request,'purpose'),$this->input($request,'issue_date'));
+            if($studentId<1||$enrollmentId<1)throw new \InvalidArgumentException('Select a valid student and enrollment.');
+            $this->db->beginTransaction();
+            $q=$this->db->prepare("SELECT s.student_id FROM stu_students s INNER JOIN stu_student_enrollments e ON e.tenant_id=s.tenant_id AND e.student_id=s.student_id WHERE s.tenant_id=? AND s.student_id=? AND s.deleted_at IS NULL AND s.status='active' AND e.institution_id=? AND e.enrollment_id=? AND e.status='active' FOR UPDATE");
+            $q->execute([$tenant,$studentId,$institution,$enrollmentId]);
+            if(!$q->fetchColumn())throw new \InvalidArgumentException('An active student and active enrollment in this institution are required.');
+            $number=StudentCertificatePolicy::certificateNumber($validated['issue_date'],bin2hex(random_bytes(6)));
+            $q=$this->db->prepare('INSERT INTO stu_student_certificates (tenant_id,institution_id,student_id,enrollment_id,certificate_number,certificate_type,purpose,issue_date,issued_by_user_id) VALUES (?,?,?,?,?,?,?,?,?)');
+            $q->execute([$tenant,$institution,$studentId,$enrollmentId,$number,$validated['certificate_type'],$validated['purpose'],$validated['issue_date'],$user->userId]);
+            $this->db->commit();
+        } catch(\Throwable $e) {
+            if($this->db->inTransaction())$this->db->rollBack();
+            error_log('Student certificate issuance failed: '.$e->getMessage());
+            return Response::html($e instanceof \InvalidArgumentException?$this->e($e->getMessage()):'Unable to issue the student certificate.',422);
+        }
+        return Response::redirect('/students/view?institution_id='.$institution.'&student_id='.$studentId);
+    }
+
+    public function viewCertificate(Request $request): Response
+    {
+        $scope=$this->scope($request,'student.certificates.view');if($scope instanceof Response)return $scope;
+        [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;
+        $certificateId=$this->id($request,'certificate_id');
+        $q=$this->db->prepare('SELECT c.*,s.student_number,s.first_name,s.middle_name,s.last_name,e.enrollment_number,o.institution_name,o.legal_name FROM stu_student_certificates c INNER JOIN stu_students s ON s.tenant_id=c.tenant_id AND s.student_id=c.student_id INNER JOIN stu_student_enrollments e ON e.tenant_id=c.tenant_id AND e.institution_id=c.institution_id AND e.enrollment_id=c.enrollment_id AND e.student_id=c.student_id INNER JOIN org_institutions o ON o.tenant_id=c.tenant_id AND o.institution_id=c.institution_id WHERE c.tenant_id=? AND c.institution_id=? AND c.certificate_id=?');
+        $q->execute([$tenant,$institution,$certificateId]);$c=$q->fetch(PDO::FETCH_ASSOC);
+        if(!$c)return Response::html('Certificate not found for this institution.',404);
+        $name=trim($c['first_name'].' '.($c['middle_name']??'').' '.($c['last_name']??''));
+        $title=match($c['certificate_type']){'bonafide'=>'Bonafide Certificate','study'=>'Study Certificate','character'=>'Character Certificate','transfer'=>'Transfer Certificate',default=>'Student Certificate'};
+        $status=$c['revoked_at']===null?'':'<div class="void">REVOKED / VOID</div>';
+        $html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.$this->e($title).'</title><style>body{font:16px Georgia,serif;color:#172033;margin:0;padding:2rem}.paper{max-width:850px;margin:auto;border:8px double #334155;padding:3rem;min-height:650px}.center{text-align:center}.number{text-align:right}.body{font-size:19px;line-height:2.1;margin:4rem 0}.void{color:#b91c1c;font:bold 30px sans-serif;text-align:center}@media print{.no-print{display:none}body{padding:0}.paper{border:8px double #334155}}</style></head><body><div class="paper">'.$status.'<div class="center"><h1>'.$this->e($c['institution_name']).'</h1><p>'.$this->e((string)($c['legal_name']??'')).'</p><h2>'.$this->e($title).'</h2></div><p class="number">Certificate No: <strong>'.$this->e($c['certificate_number']).'</strong></p><div class="body">This is to certify that <strong>'.$this->e($name).'</strong> (Student No. <strong>'.$this->e($c['student_number']).'</strong>) is / was enrolled in this institution under enrollment number <strong>'.$this->e($c['enrollment_number']).'</strong>. This certificate is issued for the following purpose: <strong>'.$this->e($c['purpose']).'</strong>.</div><p>Date of issue: '.$this->e($c['issue_date']).'</p><p style="text-align:right;margin-top:6rem">Authorized Signatory<br>Institution Seal</p></div><p class="center no-print"><button onclick="window.print()">Print certificate</button> <a href="/students/view?institution_id='.$institution.'&student_id='.(int)$c['student_id'].'">Return to student</a></p></body></html>';
+        return Response::html($html);
     }
 
     public function updateProfile(Request $request): Response

@@ -127,6 +127,8 @@ return static function (Router $router): void {
     $router->get('/students/view', static fn (Request $request): Response => $students()->view($request));
     $router->post('/students/profile', static fn (Request $request): Response => $students()->updateProfile($request));
     $router->post('/students/status', static fn (Request $request): Response => $students()->updateStatus($request));
+    $router->post('/students/certificates/issue', static fn (Request $request): Response => $students()->issueCertificate($request));
+    $router->get('/students/certificates/view', static fn (Request $request): Response => $students()->viewCertificate($request));
 
     $attendance = static fn (): AttendanceController => new AttendanceController(Connection::connect());
     $router->get('/attendance', static fn (Request $request): Response => $attendance()->index($request));
