@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Communications;
+namespace EducationERP\Core\Communications;
 
 use PDO;
 
@@ -26,8 +26,8 @@ final class NotificationDeliveryQueue
         while($row=$q->fetch(PDO::FETCH_ASSOC)){
             $address=(string)(($row['channel']==='email')?$row['email']:$row['phone']);
             if($row['channel']==='email'&&!filter_var($address,FILTER_VALIDATE_EMAIL))continue;
-            if($row['channel']!=='email'&&!preg_match('/^\\+?[1-9][0-9]{7,14}$/',preg_replace('/[\\s().-]/','',$address)))continue;
-            $address=preg_replace('/[\\s().-]/','',$address);
+            if($row['channel']!=='email'&&!preg_match('/^\+?[1-9][0-9]{7,14}$/',preg_replace('/[\s().-]/','',$address)))continue;
+            $address=preg_replace('/[\s().-]/','',$address);
             $insert->execute([$tenantId,(int)$row['notification_id'],$row['channel'],NotificationAddressCipher::encrypt($address),NotificationAddressCipher::fingerprint($address)]);
             $count+=$insert->rowCount();
         }
