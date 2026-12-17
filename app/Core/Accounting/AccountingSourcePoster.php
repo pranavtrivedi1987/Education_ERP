@@ -63,6 +63,17 @@ final class AccountingSourcePoster
         } catch (\InvalidArgumentException) {
             return false;
         }
+        try {
+            BankReconciliationGuard::lockAndAssertPostingAllowed(
+                $db,
+                $tenant,
+                $institution,
+                (string)$row['event_date'],
+                [(int)$map['debit_account_id'], (int)$map['credit_account_id']]
+            );
+        } catch (\\InvalidArgumentException) {
+            return false;
+        }
         $voucher='SRC-'.strtoupper(substr(hash('sha256',$sourceKey.':'.$sourceId.':'.$tenant.':'.$institution),0,24));
         $insert=$db->prepare("INSERT INTO acc_journals(tenant_id,institution_id,voucher_number,journal_date,narration,source_key,source_id,status,created_by_user_id,posted_by_user_id,posted_at) VALUES(?,?,?,?,?,?,?,'posted',?,?,UTC_TIMESTAMP(6))");
         $insert->execute([$tenant,$institution,$voucher,$row['event_date'],$row['narration'],$sourceKey,$sourceId,(int)$row['created_by_user_id'],(int)$row['created_by_user_id']]);
