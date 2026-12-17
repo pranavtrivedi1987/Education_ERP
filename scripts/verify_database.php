@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(163, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(165, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(43, $migrationCount, 'All forty-three numbered migrations must be recorded.');
+assertSameValue(44, $migrationCount, 'All forty-four numbered migrations must be recorded.');
 
 
 $libraryTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('lib_books','lib_book_copies','lib_loans') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
@@ -337,7 +337,14 @@ assertSameValue(['acc_accounts','acc_journal_lines','acc_journals'], $accounting
 $sourceMappingTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('acc_source_mappings','acc_source_events') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['acc_source_events','acc_source_mappings'], $sourceMappingTables, 'Accounting source integration tables are incomplete.');
 $accountingPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'accounting.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
-assertSameValue(['accounting.accounts.manage','accounting.bank_reconciliation.manage','accounting.bank_reconciliation.view','accounting.journals.create','accounting.journals.post','accounting.journals.reverse','accounting.mappings.manage','accounting.view'], $accountingPermissions, 'Accounting permissions are incomplete.');
+assertSameValue(['accounting.accounts.manage','accounting.bank_reconciliation.manage','accounting.bank_reconciliation.view','accounting.journals.create','accounting.journals.post','accounting.journals.reverse','accounting.mappings.manage','accounting.payroll_accrual.manage','accounting.view'], $accountingPermissions, 'Accounting permissions are incomplete.');
+
+$payrollAccrualTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('acc_payroll_accrual_mappings','acc_payroll_accruals') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['acc_payroll_accrual_mappings','acc_payroll_accruals'], $payrollAccrualTables, 'Payroll accrual accounting tables are incomplete.');
+$payrollAccrualPermission = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key='accounting.payroll_accrual.manage'")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['accounting.payroll_accrual.manage'], $payrollAccrualPermission, 'Payroll accrual account mapping permission is incomplete.');
+$payrollAccrualGrant = (int) $pdo->query("SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key='accounting.payroll_accrual.manage' AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL")->fetchColumn();
+assertSameValue(1, $payrollAccrualGrant, 'Payroll accrual account mapping administrator grant is incomplete.');
 
 $bankReconciliationTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('acc_bank_reconciliations','acc_bank_statement_lines','acc_bank_matches','acc_bank_match_allocations') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['acc_bank_matches','acc_bank_match_allocations','acc_bank_reconciliations','acc_bank_statement_lines'], $bankReconciliationTables, 'Bank reconciliation tables are incomplete.');
