@@ -55,6 +55,17 @@ $test('admission private storage rejects symlinked parent directories outside it
     $assert(str_contains($source, 'str_starts_with('), 'Resolved upload directory must be contained within the private root.');
 });
 
+$test('private-file downloads verify registry checksum before serving content', static function () use ($assert): void {
+    $admission = file_get_contents(dirname(__DIR__) . '/app/Core/Admissions/AdmissionDocumentController.php');
+    $transport = file_get_contents(dirname(__DIR__) . '/app/Core/Transport/VehicleComplianceController.php');
+    $assert(is_string($admission) && str_contains($admission, 'f.checksum_sha256'), 'Admission download must load the registry checksum.');
+    $assert(str_contains($admission, "hash_file('sha256', $path)"), 'Admission download must hash the stored file.');
+    $assert(str_contains($admission, 'hash_equals($expectedChecksum, $actualChecksum)'), 'Admission download must compare checksums safely.');
+    $assert(is_string($transport) && str_contains($transport, 'f.checksum_sha256'), 'Transport download must load the registry checksum.');
+    $assert(str_contains($transport, 'hash_file(\'sha256\',$path)'), 'Transport download must hash the stored file.');
+    $assert(str_contains($transport, 'hash_equals($expectedChecksum,$actualChecksum)'), 'Transport download must compare checksums safely.');
+});
+
 $test('private-file scanner verifies upload checksum before marking files clean', static function () use ($assert): void {
     $source = file_get_contents(dirname(__DIR__) . '/scripts/scan_admission_documents.php');
     $assert(is_string($source), 'Private-file scanner source must be readable.');
