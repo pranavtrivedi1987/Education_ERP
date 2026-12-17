@@ -32,7 +32,7 @@ final class StaffPayrollMoneyPolicy
 
     public static function normalizeAmount(string $value): string
     {
-        return self::formatCents(self::toCents($value));
+        if (!preg_match('/^[0-9]{1,11}(?:\\.[0-9]{1,2})?$/D', trim($value))) {\n            throw new InvalidArgumentException('Payroll amounts must fit the salary assignment and payment limit.');\n        }\n        return self::formatCents(self::toCents($value));
     }
 
     public static function prorateCents(string|int $monthlyAmount, int $eligibleDays, int $calendarDays): int
