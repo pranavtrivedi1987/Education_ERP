@@ -57,6 +57,7 @@ EXPECTED_TABLES = {
     "042_bank_reconciliation_allocations.sql": 1,
     "043_payroll_accrual_accounting.sql": 2,
     "044_accounting_year_end_closing.sql": 1,
+    "045_canteen_order_payment_settlement.sql": 1,
 }
 
 
