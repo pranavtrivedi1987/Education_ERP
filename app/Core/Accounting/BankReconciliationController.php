@@ -61,13 +61,14 @@ final class BankReconciliationController
                     $direction=(float)$line['signed_amount']>0?1:-1;
                     $candidates=$this->rows("SELECT l.journal_line_id,j.voucher_number,j.journal_date,j.narration,ROUND((l.debit_amount-l.credit_amount)-COALESCE(SUM(a.allocated_amount),0),2) AS remaining_amount FROM acc_journal_lines l INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id LEFT JOIN acc_bank_match_allocations a ON a.tenant_id=l.tenant_id AND a.institution_id=l.institution_id AND a.journal_line_id=l.journal_line_id WHERE l.tenant_id=? AND l.institution_id=? AND l.account_id=? AND j.status='posted' AND j.journal_date BETWEEN ? AND ? GROUP BY l.journal_line_id,j.voucher_number,j.journal_date,j.narration,l.debit_amount,l.credit_amount HAVING ABS(remaining_amount)>0.001 AND SIGN(remaining_amount)=? ORDER BY j.journal_date,l.journal_line_id LIMIT 30",[$tenant,$institution,$current['account_id'],$current['period_start'],$current['period_end'],$direction]);
                     if($candidates){
+                        $firstAvailable=min(abs((float)$candidates[0]['remaining_amount']),$remainingCents/100);
+                        $defaultAllocation=number_format($firstAvailable,2,'.','');
                         $html.='<form method="post" action="/accounting/bank-reconciliation/match">'.$this->hidden($context).'<input type="hidden" name="reconciliation_id" value="'.$id.'"><input type="hidden" name="statement_line_id" value="'.(int)$line['statement_line_id'].'"><label>Ledger entry <select name="journal_line_id" required><option value="">Select entry</option>';
                         foreach($candidates as $candidate){
                             $available=abs((float)$candidate['remaining_amount']);
-                            $suggested=min($available,$remainingCents/100);
                             $html.='<option value="'.(int)$candidate['journal_line_id'].'">'.$this->e($candidate['journal_date'].' · '.$candidate['voucher_number'].' · '.$candidate['narration'].' · remaining ₹'.number_format($available,2)).'</option>';
                         }
-                        $html.='</select></label><label>Allocate amount (₹) <input type="number" name="allocated_amount" min="0.01" max="'.$remainingAmount.'" step="0.01" value="'.$remainingAmount.'" required></label><button>Allocate match</button></form>';
+                        $html.='</select></label><label>Allocate amount (₹) <input type="number" name="allocated_amount" min="0.01" max="'.$remainingAmount.'" step="0.01" value="'.$defaultAllocation.'" required></label><button>Allocate match</button></form>';
                     }else $html.='No remaining posted ledger entry with the same transaction direction was found.';
                 }
                 if($canManage&&$current['status']==='draft'&&$line['match_id']!==null){
