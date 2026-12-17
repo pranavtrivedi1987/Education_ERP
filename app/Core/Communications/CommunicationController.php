@@ -77,6 +77,7 @@ final class CommunicationController
             $q->execute([$id,$a['title'],$a['body'],$u->tenantId,$c->institutionId]);$recipients=$q->rowCount();
             $up=$this->db->prepare("UPDATE sys_announcements SET status='published',published_at=UTC_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND announcement_id=? AND status='draft'");
             $up->execute([$u->tenantId,$c->institutionId,$id]);
+            (new NotificationDeliveryQueue($this->db))->queueConsentedRecipients($u->tenantId,(int)$c->institutionId,$id);
             $this->audit($u->tenantId,$c->institutionId,$u->userId,'announcement.published',$id);
             $this->db->commit();
             return $this->back($c);
