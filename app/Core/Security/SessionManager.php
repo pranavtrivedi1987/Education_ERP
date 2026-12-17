@@ -26,7 +26,7 @@ final class SessionManager
 
         $secureCookie = self::secureCookieEnabled(
             env('SESSION_SECURE_COOKIE', env('APP_ENV', 'production') !== 'local'),
-            env('APP_ENV', 'production') !== 'local
+            env('APP_ENV', 'production') !== 'local'
         );
         $sessionPath = storage_path('sessions');
 
