@@ -17,10 +17,10 @@ $assert = static function (bool $condition, string $message = 'Assertion failed'
 
 
 $test('canteen order payment settlement requires asset-to-asset accounting', static function () use ($assert): void {
-    $assert(EducationERP\\Core\\Accounting\\AccountingSourcePolicy::supports('canteen_order_payment'), 'Canteen order payment source must be supported.');
-    $assert(EducationERP\\Core\\Accounting\\AccountingSourcePolicy::validMapping('canteen_order_payment','asset','asset'), 'Settlement must debit cash/bank and credit receivables.');
+    $assert(EducationERP\Core\Accounting\AccountingSourcePolicy::supports('canteen_order_payment'), 'Canteen order payment source must be supported.');
+    $assert(EducationERP\Core\Accounting\AccountingSourcePolicy::validMapping('canteen_order_payment','asset','asset'), 'Settlement must debit cash/bank and credit receivables.');
     foreach ([['income','asset'],['asset','income'],['liability','asset'],['asset','liability']] as [$debit,$credit]) {
-        $assert(!EducationERP\\Core\\Accounting\\AccountingSourcePolicy::validMapping('canteen_order_payment',$debit,$credit), 'Invalid settlement mapping must be rejected.');
+        $assert(!EducationERP\Core\Accounting\AccountingSourcePolicy::validMapping('canteen_order_payment',$debit,$credit), 'Invalid settlement mapping must be rejected.');
     }
 });
 
