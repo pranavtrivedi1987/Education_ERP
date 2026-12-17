@@ -1111,6 +1111,16 @@ $test('external notification recipient encryption authenticates ciphertext and f
 });
 
 
+$test('notification delivery retry policy honors each delivery maximum', static function () use ($assert): void {
+    $policy=EducationERP\\Core\\Communications\\NotificationDeliveryPolicy::class;
+    $assert(!$policy::attemptsExhausted(1,5),'A delivery below its retry limit must remain retryable.');
+    $assert(!$policy::attemptsExhausted(4,5),'A delivery before its final attempt must remain retryable.');
+    $assert($policy::attemptsExhausted(5,5),'A delivery at its retry limit must become terminal.');
+    $assert(!$policy::attemptsExhausted(5,10),'A configured retry limit above five must be honored.');
+    $assert($policy::attemptsExhausted(10,10),'A delivery at a custom retry limit must become terminal.');
+});
+
+
 $test('institution analytics report policy restricts report keys and date ranges', static function () use ($assert): void {
     $assert(EducationERP\Core\Analytics\AnalyticsReportPolicy::validateReport('students') === 'students', 'Known report keys must be accepted.');
     $assert(EducationERP\Core\Analytics\AnalyticsReportPolicy::validateReport('payroll') === 'payroll', 'Payroll report key must be accepted.');
