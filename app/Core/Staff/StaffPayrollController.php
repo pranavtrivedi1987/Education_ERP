@@ -167,12 +167,14 @@ final class StaffPayrollController
             if(!$run||$run['status']!=='draft')throw new \InvalidArgumentException('Only an existing draft payroll run can be finalized.');
             $count=(int)$this->one('SELECT COUNT(*) AS total FROM hr_payroll_items WHERE tenant_id=? AND institution_id=? AND payroll_run_id=?',[$tenant,$institution,$id])['total'];
             if($count<1)throw new \InvalidArgumentException('An empty payroll run cannot be finalized.');
-            \\EducationERP\\Core\\Accounting\\PayrollAccrualPoster::post($this->db,$tenant,$institution,$id,$user->userId);\n            $q=$this->db->prepare("UPDATE hr_payroll_runs SET status='finalized',finalized_by_user_id=?,finalized_at=UTC_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND payroll_run_id=? AND status='draft'");
+            \EducationERP\Core\Accounting\PayrollAccrualPoster::post($this->db,$tenant,$institution,$id,$user->userId);
+            $q=$this->db->prepare("UPDATE hr_payroll_runs SET status='finalized',finalized_by_user_id=?,finalized_at=UTC_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND payroll_run_id=? AND status='draft'");
             $q->execute([$user->userId,$tenant,$institution,$id]);if($q->rowCount()!==1)throw new \RuntimeException('Payroll run changed during finalization.');
             $this->audit($request,$tenant,$institution,$user->userId,'staff.payroll_run.finalized',$id,['staff_count'=>$count]);
             $this->db->commit();return Response::redirect('/staff/payroll/run?institution_id='.$institution.'&payroll_run_id='.$id);
         }catch(\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
-        catch(\\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}\n        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Payroll finalization failed: '.$e->getMessage());return Response::html('Unable to finalize payroll.',500);}
+        catch(\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Payroll finalization failed: '.$e->getMessage());return Response::html('Unable to finalize payroll.',500);}
     }
 
 
