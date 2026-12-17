@@ -80,7 +80,8 @@ final class InventoryController
                 .'<h3>Locations</h3>'.$this->table($locations,['location_code'=>'Code','location_name'=>'Location','location_type'=>'Type','status'=>'Status']).'</section>';
         }
 
-        if ($canPurchases) {\n            $html .= '<p><a href="/inventory/reports/supplier-gst?institution_id='.$institution.'">Supplier GST register and ITC reconciliation</a></p>';
+        if ($canPurchases) {
+            $html .= '<p><a href="/inventory/reports/supplier-gst?institution_id='.$institution.'">Supplier GST register and ITC reconciliation</a></p>';
             $orders = $this->rows(
                 "SELECT p.purchase_order_id,p.order_number,p.order_date,p.expected_date,p.status,s.supplier_name,COUNT(l.purchase_order_line_id) AS line_count,COALESCE(SUM(l.line_total),0) AS order_total,
                  COALESCE((SELECT SUM(sl.quantity*sl.unit_cost) FROM inv_stock_transactions st INNER JOIN inv_stock_transaction_lines sl ON sl.tenant_id=st.tenant_id AND sl.institution_id=st.institution_id AND sl.transaction_id=st.transaction_id WHERE st.tenant_id=p.tenant_id AND st.institution_id=p.institution_id AND st.purchase_order_id=p.purchase_order_id AND st.transaction_type='receipt' AND st.status='posted'),0) AS received_value,
