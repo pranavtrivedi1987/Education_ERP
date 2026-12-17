@@ -215,7 +215,7 @@ final class StaffPayrollController
             $q->execute([$tenant,$institution,$id,$reference,$method,number_format($amountCents/100,2,'.',''),$date,$notes?:null,$user->userId]);
             $paymentId=(int)$this->db->lastInsertId();
             $this->audit($request,$tenant,$institution,$user->userId,'staff.payroll_payment.recorded',$paymentId,['payroll_item_id'=>$id,'amount'=>number_format($amountCents/100,2,'.',''),'payment_reference'=>$reference,'payment_method'=>$method],'hr_payroll_payments');
-            \\EducationERP\\Core\\Accounting\\AccountingSourcePoster::record($this->db,$tenant,$institution,$user->userId,'payroll_payment',$paymentId,$date,'Payroll payment '.$reference,number_format($amountCents/100,2,'.',''),(string)$item['currency_code']);
+            \EducationERP\Core\Accounting\AccountingSourcePoster::record($this->db,$tenant,$institution,$user->userId,'payroll_payment',$paymentId,$date,'Payroll payment '.$reference,number_format($amountCents/100,2,'.',''),(string)$item['currency_code']);
             $this->db->commit();return Response::redirect('/staff/payroll/payments?institution_id='.$institution.'&payroll_item_id='.$id);
         }catch(\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
         catch(\PDOException $e){if($this->db->inTransaction())$this->db->rollBack();if($e->getCode()==='23000')return Response::html('That payment reference is already used in this institution.',422);error_log('Payroll payment failed: '.$e->getMessage());return Response::html('Unable to record payroll payment.',500);}
