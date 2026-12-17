@@ -121,6 +121,26 @@ final class CashFlowStatementPolicy
         return [$quotient,$remainder];
     }
 
+    public static function signedAmountToCents(string $amount): int
+    {
+        $amount = trim($amount);
+        if (!preg_match('/^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,2})?$/D', $amount)) {
+            throw new InvalidArgumentException('Cash balance exceeds the supported exact-cent range.');
+        }
+        $negative = str_starts_with($amount, '-');
+        $absolute = $negative ? substr($amount, 1) : $amount;
+        [$whole,$fraction] = array_pad(explode('.', $absolute, 2), 2, '0');
+        $cents = ((int)$whole * 100) + (int)str_pad($fraction, 2, '0');
+        return $negative ? -$cents : $cents;
+    }
+
+    public static function formatCents(int $cents): string
+    {
+        $negative = $cents < 0;
+        $absolute = abs($cents);
+        return ($negative ? '-' : '').intdiv($absolute,100).'.'.str_pad((string)($absolute % 100),2,'0',STR_PAD_LEFT);
+    }
+
     private static function cents(string $amount): int
     {
         $amount = trim($amount);
