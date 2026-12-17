@@ -26,8 +26,8 @@ $test('operational accounting mappings enforce correct debit and credit account 
         ['fee_refund','expense','asset'],
     ];
     foreach ($valid as [$source,$debit,$credit]) {
-        $assert(EducationERP\\Core\\Accounting\\AccountingSourcePolicy::supports($source), 'Expected source type to be supported: '.$source);
-        $assert(EducationERP\\Core\\Accounting\\AccountingSourcePolicy::validMapping($source,$debit,$credit), 'Expected valid account mapping for '.$source);
+        $assert(EducationERP\Core\Accounting\AccountingSourcePolicy::supports($source), 'Expected source type to be supported: '.$source);
+        $assert(EducationERP\Core\Accounting\AccountingSourcePolicy::validMapping($source,$debit,$credit), 'Expected valid account mapping for '.$source);
     }
     foreach ([
         ['hostel_fee_collection','income','asset'],
@@ -37,7 +37,7 @@ $test('operational accounting mappings enforce correct debit and credit account 
         ['payroll_payment','expense','asset'],
         ['unknown_source','asset','income'],
     ] as [$source,$debit,$credit]) {
-        $assert(!EducationERP\\Core\\Accounting\\AccountingSourcePolicy::validMapping($source,$debit,$credit), 'Invalid account mapping must be rejected for '.$source);
+        $assert(!EducationERP\Core\Accounting\AccountingSourcePolicy::validMapping($source,$debit,$credit), 'Invalid account mapping must be rejected for '.$source);
     }
 });
 $test('library circulation policy validates dates and prevents retroactive or excessive due dates', static function () use ($assert): void {
