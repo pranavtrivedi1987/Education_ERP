@@ -40,7 +40,7 @@ final class CashFlowStatementPolicy
         foreach ($lines as $line) {
             if ((string)($line['flow_category'] ?? '') === 'cash') continue;
             $category = (string)($line['flow_category'] ?? '');
-            if ($category === 'excluded') continue;
+            if ($category === 'excluded') $category = 'unclassified';
             $debit = self::cents((string)($line['debit_amount'] ?? '0'));
             $credit = self::cents((string)($line['credit_amount'] ?? '0'));
             $weight = $cashNet > 0 ? $credit : $debit;
@@ -59,7 +59,7 @@ final class CashFlowStatementPolicy
         foreach ($active as $index=>$category) {
             $share = $index === count($active)-1
                 ? $remaining
-                : intdiv(abs($cashNet) * $weights[$category], $totalWeight);
+                : (int)round((float)abs($cashNet) * ($weights[$category] / $totalWeight));
             $remaining -= $share;
             $result[$category] = $cashNet > 0 ? $share : -$share;
         }
