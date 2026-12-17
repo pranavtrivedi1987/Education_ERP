@@ -52,7 +52,7 @@ Tenant-owned data is scoped by tenant identity. Institution-owned data is scoped
 - Default branch: `main`
 - Current delivered milestone: **Phase 4K3 — Bank reconciliation**
 - Latest merged milestone PR: [#47 — Phase 4K3 bank reconciliation](https://github.com/pranavtrivedi1987/Education_ERP/pull/47)
-- Recent milestones: [#42 Hostel visitor management](https://github.com/pranavtrivedi1987/Education_ERP/pull/42), [#41 README refresh](https://github.com/pranavtrivedi1987/Education_ERP/pull/41), [#40 Hostel management](https://github.com/pranavtrivedi1987/Education_ERP/pull/40), [#39 Inventory management](https://github.com/pranavtrivedi1987/Education_ERP/pull/39), [#38 Transport reports](https://github.com/pranavtrivedi1987/Education_ERP/pull/38), [#37 Vehicle maintenance and compliance](https://github.com/pranavtrivedi1987/Education_ERP/pull/37), [#36 Transport fees](https://github.com/pranavtrivedi1987/Education_ERP/pull/36), [#35 Student transport allocations](https://github.com/pranavtrivedi1987/Education_ERP/pull/35).
+- Recent accounting milestones: [#46 Financial statements](https://github.com/pranavtrivedi1987/Education_ERP/pull/46), [#45 Operational accounting integration](https://github.com/pranavtrived3/Education_ERP/pull/45), and [#44 General ledger foundation](https://github.com/pranavtrived3/Education_ERP/pull/44).
 
 Development proceeds in small, reviewable feature branches and pull requests. The main branch is the integration branch; do not assume every future roadmap item is already available.
 
