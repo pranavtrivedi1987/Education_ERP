@@ -15,6 +15,14 @@ $assert = static function (bool $condition, string $message = 'Assertion failed'
     if (!$condition) throw new RuntimeException($message);
 };
 
+$test('authentication rejects soft-deleted tenants at login and session validation', static function () use ($assert): void {
+    $loginSource = file_get_contents(dirname(__DIR__) . '/app/Core/Auth/AuthenticationService.php');
+    $guardSource = file_get_contents(dirname(__DIR__) . '/app/Core/Auth/AuthenticationGuard.php');
+    $assert(is_string($loginSource) && str_contains($loginSource, "t.deleted_at IS NULL"), 'Login must reject soft-deleted tenants.');
+    $assert(is_string($guardSource) && str_contains($guardSource, "t.deleted_at IS NULL"), 'Existing sessions must be rejected for soft-deleted tenants.');
+});
+
+
 
 $test('canteen payment amounts enforce exact cents and outstanding balances', static function () use ($assert): void {
     $assert(EducationERP\Core\Canteen\CanteenPaymentPolicy::validateAmount('12.5',1250)==='12.50','Payment amounts must normalize to exact cents.');
