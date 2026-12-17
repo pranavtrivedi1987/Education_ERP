@@ -15,190 +15,233 @@ use InvalidArgumentException;
 use PDO;
 use Throwable;
 
-final class BankReconciliationController
+final class AccountingController
 {
     public function __construct(private readonly PDO $db) {}
 
     public function index(Request $request): Response
     {
-        $scope=$this->scope($request,'accounting.bank_reconciliation.view');
+        $scope=$this->scope($request,'accounting.view');
         if($scope instanceof Response)return $scope;
         [$user,$context]=$scope;
         $tenant=$user->tenantId;$institution=(int)$context->institutionId;
-        $accounts=$this->rows("SELECT account_id,account_code,account_name FROM acc_accounts WHERE tenant_id=? AND institution_id=? AND status='active' AND account_type='asset' ORDER BY account_code",[$tenant,$institution]);
-        $reconciliations=$this->rows('SELECT r.*,a.account_code,a.account_name,(SELECT COUNT(*) FROM acc_bank_statement_lines s WHERE s.tenant_id=r.tenant_id AND s.institution_id=r.institution_id AND s.reconciliation_id=r.reconciliation_id) AS statement_count,(SELECT COUNT(*) FROM acc_bank_matches m WHERE m.tenant_id=r.tenant_id AND m.institution_id=r.institution_id AND m.reconciliation_id=r.reconciliation_id) AS matched_count FROM acc_bank_reconciliations r INNER JOIN acc_accounts a ON a.tenant_id=r.tenant_id AND a.institution_id=r.institution_id AND a.account_id=r.account_id WHERE r.tenant_id=? AND r.institution_id=? ORDER BY r.period_end DESC,r.reconciliation_id DESC LIMIT 100',[$tenant,$institution]);
-        $canManage=$this->allows($user,$context,'accounting.bank_reconciliation.manage');
-        $selected=$this->id($request,'reconciliation_id');
-        $current=null;
-        foreach($reconciliations as $r)if((int)$r['reconciliation_id']===$selected)$current=$r;
-        if(!$current&&$reconciliations)$current=$reconciliations[0];
-        $html='<h1>Bank reconciliation</h1><p>Match statement transactions to posted ledger entries for the selected institution. Reconciliation does not create or modify journal vouchers.</p><p><a href="/accounting?institution_id='.$institution.'">Return to general ledger</a></p>';
-        if($canManage&&$accounts){
-            $html.='<section><h2>Start statement period</h2><form method="post" action="/accounting/bank-reconciliation/create">'.$this->hidden($context).'<label>Bank / cash ledger account <select name="account_id" required><option value="">Select asset account</option>';
-            foreach($accounts as $a)$html.='<option value="'.(int)$a['account_id'].'">'.$this->e($a['account_code'].' — '.$a['account_name']).'</option>';
-            $html.='</select></label><label>Period from <input type="date" name="period_start" required></label><label>To <input type="date" name="period_end" required></label><label>Opening balance (₹) <input type="number" name="opening_balance" min="0" step="0.01" required></label><label>Closing balance (₹) <input type="number" name="closing_balance" min="0" step="0.01" required></label><button>Create reconciliation</button></form></section>';
-        }elseif($canManage){$html.='<p>Create an active asset account in the chart of accounts before starting a reconciliation.</p>';}
-        $html.='<section><h2>Statement periods</h2><table><tr><th>Account</th><th>Period</th><th>Statement lines</th><th>Matched</th><th>Status</th><th>Open</th></tr>';
-        foreach($reconciliations as $r)$html.='<tr><td>'.$this->e($r['account_code'].' — '.$r['account_name']).'</td><td>'.$this->e($r['period_start'].' to '.$r['period_end']).'</td><td>'.(int)$r['statement_count'].'</td><td>'.(int)$r['matched_count'].'</td><td>'.$this->e($r['status']).'</td><td><a href="/accounting/bank-reconciliation?institution_id='.$institution.'&reconciliation_id='.(int)$r['reconciliation_id'].'">Open</a></td></tr>';
-        $html.='</table></section>';
-        if($current){
-            $id=(int)$current['reconciliation_id'];
-            $lines=$this->rows('SELECT s.*,m.match_id,m.journal_line_id,j.voucher_number,j.journal_date,j.narration FROM acc_bank_statement_lines s LEFT JOIN acc_bank_matches m ON m.tenant_id=s.tenant_id AND m.institution_id=s.institution_id AND m.statement_line_id=s.statement_line_id LEFT JOIN acc_journal_lines l ON l.tenant_id=m.tenant_id AND l.institution_id=m.institution_id AND l.journal_line_id=m.journal_line_id LEFT JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE s.tenant_id=? AND s.institution_id=? AND s.reconciliation_id=? ORDER BY s.transaction_date,s.statement_line_id',[$tenant,$institution,$id]);
-            $html.='<section><h2>Reconciliation #'.$id.' — '.$this->e($current['account_code'].' '.$current['account_name']).'</h2><p>Opening: ₹'.number_format((float)$current['opening_balance'],2).' · Statement closing: ₹'.number_format((float)$current['closing_balance'],2).' · Status: '.$this->e($current['status']).'</p>';
-            if($canManage&&$current['status']==='draft'){
-                $html.='<h3>Add statement transaction</h3><form method="post" action="/accounting/bank-reconciliation/line">'.$this->hidden($context).'<input type="hidden" name="reconciliation_id" value="'.$id.'"><label>Date <input type="date" name="transaction_date" required></label><label>Description <input name="description" maxlength="255" required></label><label>Bank reference (optional) <input name="bank_reference" maxlength="100"></label><label>Signed amount (₹): deposits positive, withdrawals negative <input type="number" name="signed_amount" step="0.01" required></label><button>Add statement line</button></form>';
-            }
-            $html.='<h3>Statement transactions and matching</h3><table><tr><th>Date</th><th>Description / reference</th><th>Amount (₹)</th><th>Match</th><th>Action</th></tr>';
-            foreach($lines as $line){
-                $html.='<tr><td>'.$this->e($line['transaction_date']).'</td><td>'.$this->e($line['description'].' '.(string)$line['bank_reference']).'</td><td>'.number_format((float)$line['signed_amount'],2).'</td><td>';
-                if($line['match_id']!==null)$html.='<strong>Matched:</strong> '.$this->e($line['voucher_number'].' · '.$line['journal_date'].' · '.$line['narration']);
-                else $html.='Unmatched';
-                $html.='</td><td>';
-                if($canManage&&$current['status']==='draft'&&$line['match_id']===null){
-                    $candidates=$this->rows("SELECT l.journal_line_id,j.voucher_number,j.journal_date,j.narration,l.debit_amount,l.credit_amount FROM acc_journal_lines l INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE l.tenant_id=? AND l.institution_id=? AND l.account_id=? AND j.status='posted' AND j.journal_date BETWEEN ? AND ? AND ROUND(l.debit_amount-l.credit_amount,2)=? AND NOT EXISTS(SELECT 1 FROM acc_bank_matches m WHERE m.tenant_id=l.tenant_id AND m.institution_id=l.institution_id AND m.journal_line_id=l.journal_line_id) ORDER BY j.journal_date,l.journal_line_id LIMIT 30",[$tenant,$institution,$current['account_id'],$current['period_start'],$current['period_end'],$line['signed_amount']]);
-                    if($candidates){
-                        $html.='<form method="post" action="/accounting/bank-reconciliation/match">'.$this->hidden($context).'<input type="hidden" name="reconciliation_id" value="'.$id.'"><input type="hidden" name="statement_line_id" value="'.(int)$line['statement_line_id'].'"><select name="journal_line_id" required><option value="">Select matching ledger entry</option>';
-                        foreach($candidates as $candidate)$html.='<option value="'.(int)$candidate['journal_line_id'].'">'.$this->e($candidate['journal_date'].' · '.$candidate['voucher_number'].' · '.$candidate['narration']).'</option>';
-                        $html.='</select><button>Match</button></form>';
-                    }else $html.='No exact posted ledger match found.';
-                }elseif($canManage&&$current['status']==='draft'&&$line['match_id']!==null){
-                    $html.='<form method="post" action="/accounting/bank-reconciliation/unmatch">'.$this->hidden($context).'<input type="hidden" name="reconciliation_id" value="'.$id.'"><input type="hidden" name="statement_line_id" value="'.(int)$line['statement_line_id'].'"><button>Unmatch</button></form>';
-                }
-                $html.='</td></tr>';
-            }
-            $html.='</table>';
-            $unmatchedLedger=$this->rows("SELECT l.journal_line_id,j.voucher_number,j.journal_date,j.narration,l.debit_amount,l.credit_amount FROM acc_journal_lines l INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE l.tenant_id=? AND l.institution_id=? AND l.account_id=? AND j.status='posted' AND j.journal_date BETWEEN ? AND ? AND NOT EXISTS(SELECT 1 FROM acc_bank_matches m WHERE m.tenant_id=l.tenant_id AND m.institution_id=l.institution_id AND m.journal_line_id=l.journal_line_id) ORDER BY j.journal_date,l.journal_line_id",[$tenant,$institution,$current['account_id'],$current['period_start'],$current['period_end']]);
-            $html.='<h3>Unmatched posted ledger entries</h3><table><tr><th>Date</th><th>Voucher</th><th>Narration</th><th>Signed amount (₹)</th></tr>';
-            foreach($unmatchedLedger as $entry)$html.='<tr><td>'.$this->e($entry['journal_date']).'</td><td>'.$this->e($entry['voucher_number']).'</td><td>'.$this->e($entry['narration']).'</td><td>'.number_format((float)$entry['debit_amount']-(float)$entry['credit_amount'],2).'</td></tr>';
-            $html.='</table>';
-            if($canManage&&$current['status']==='draft')$html.='<form method="post" action="/accounting/bank-reconciliation/complete">'.$this->hidden($context).'<input type="hidden" name="reconciliation_id" value="'.$id.'"><button>Complete reconciliation</button></form>';
-            $html.='</section>';
+        $accounts=$this->rows('SELECT account_id,account_code,account_name,account_type,status FROM acc_accounts WHERE tenant_id=? AND institution_id=? ORDER BY account_code',[$tenant,$institution]);
+        $journals=$this->rows('SELECT j.*,(SELECT COALESCE(SUM(l.debit_amount),0) FROM acc_journal_lines l WHERE l.tenant_id=j.tenant_id AND l.institution_id=j.institution_id AND l.journal_id=j.journal_id) AS total_amount FROM acc_journals j WHERE j.tenant_id=? AND j.institution_id=? ORDER BY j.journal_date DESC,j.journal_id DESC LIMIT 100',[$tenant,$institution]);
+        // Only posted vouchers contribute to balances. A reversed source is paired with a posted reversal voucher.
+        $trial=$this->rows("SELECT a.account_code,a.account_name,a.account_type,COALESCE(SUM(CASE WHEN j.status='posted' THEN l.debit_amount ELSE 0 END),0) AS debits,COALESCE(SUM(CASE WHEN j.status='posted' THEN l.credit_amount ELSE 0 END),0) AS credits FROM acc_accounts a LEFT JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id LEFT JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.status='active' GROUP BY a.account_id,a.account_code,a.account_name,a.account_type ORDER BY a.account_code",[$tenant,$institution]);
+        $activity=$this->rows("SELECT j.voucher_number,j.journal_date,j.narration,a.account_code,a.account_name,l.debit_amount,l.credit_amount FROM acc_journal_lines l INNER JOIN acc_accounts a ON a.tenant_id=l.tenant_id AND a.institution_id=l.institution_id AND a.account_id=l.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE l.tenant_id=? AND l.institution_id=? AND j.status='posted' ORDER BY j.journal_date DESC,l.journal_line_id DESC LIMIT 200",[$tenant,$institution]);
+        $canAccounts=$this->allows($user,$context,'accounting.accounts.manage');
+        $canCreate=$this->allows($user,$context,'accounting.journals.create');
+        $canPost=$this->allows($user,$context,'accounting.journals.post');
+        $canReverse=$this->allows($user,$context,'accounting.journals.reverse');
+        $canMappings=$this->allows($user,$context,'accounting.mappings.manage');
+        $mappings=$this->rows('SELECT source_key,debit_account_id,credit_account_id,status FROM acc_source_mappings WHERE tenant_id=? AND institution_id=?',[$tenant,$institution]);
+        $mappingByKey=[];foreach($mappings as $mapping)$mappingByKey[$mapping['source_key']]=$mapping;
+        $pending=(int)$this->rows("SELECT COUNT(*) AS total FROM acc_source_events WHERE tenant_id=? AND institution_id=? AND status='pending'",[$tenant,$institution])[0]['total'];
+        $html='<h1>Accounting &amp; general ledger</h1><p>Institution-scoped chart of accounts, double-entry vouchers and trial balance.</p><p><a href="/dashboard">Dashboard</a> · <a href="/students/fees?institution_id='.$institution.'">Student fees</a> · <a href="/admissions/finance?institution_id='.$institution.'">Admission finance</a> · <a href="/accounting/bank-reconciliation?institution_id='.$institution.'">Bank reconciliation</a></p>';
+        if($canAccounts){
+            $html.='<section><h2>Create account</h2><form method="post" action="/accounting/accounts">'.$this->hidden($context).'<label>Account code <input name="account_code" maxlength="30" required></label><label>Account name <input name="account_name" maxlength="160" required></label><label>Type <select name="account_type" required><option value="asset">Asset</option><option value="liability">Liability</option><option value="equity">Equity</option><option value="income">Income</option><option value="expense">Expense</option></select></label><button>Create account</button></form></section>';
         }
-        return $this->page($html);
-    }
-
-    public function create(Request $request): Response
-    {
-        if(!$this->csrf($request))return Response::html('Invalid session token.',419);
-        $scope=$this->scope($request,'accounting.bank_reconciliation.manage');if($scope instanceof Response)return $scope;[$user,$context]=$scope;
-        try{
-            $period=BankReconciliationPolicy::validatePeriod($this->input($request,'period_start'),$this->input($request,'period_end'));
-            $opening=BankReconciliationPolicy::validateBalance($this->input($request,'opening_balance'));
-            $closing=BankReconciliationPolicy::validateBalance($this->input($request,'closing_balance'));
-            $account=$this->id($request,'account_id');if($account<1)throw new InvalidArgumentException('Select an asset ledger account.');
-            $q=$this->db->prepare("SELECT account_id FROM acc_accounts WHERE tenant_id=? AND institution_id=? AND account_id=? AND account_type='asset' AND status='active'");
-            $q->execute([$user->tenantId,$context->institutionId,$account]);if(!$q->fetchColumn())throw new InvalidArgumentException('Select an active asset account from this institution.');
-            $q=$this->db->prepare('INSERT INTO acc_bank_reconciliations(tenant_id,institution_id,account_id,period_start,period_end,opening_balance,closing_balance,created_by_user_id) VALUES(?,?,?,?,?,?,?,?)');
-            $q->execute([$user->tenantId,$context->institutionId,$account,$period['from'],$period['to'],$opening,$closing,$user->userId]);
-            $id=(int)$this->db->lastInsertId();$this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.bank_reconciliation.created','acc_bank_reconciliations',$id);
-            return Response::redirect('/accounting/bank-reconciliation?institution_id='.(int)$context->institutionId.'&reconciliation_id='.$id);
-        }catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
-        catch(Throwable $e){error_log('Bank reconciliation create failed: '.$e->getMessage());return Response::html('Unable to create reconciliation. Check for an existing period for this account.',409);}
-    }
-
-    public function addLine(Request $request): Response
-    {
-        if(!$this->csrf($request))return Response::html('Invalid session token.',419);
-        $scope=$this->scope($request,'accounting.bank_reconciliation.manage');if($scope instanceof Response)return $scope;[$user,$context]=$scope;
-        try{
-            $line=BankReconciliationPolicy::validateStatementLine($this->input($request,'transaction_date'),$this->input($request,'description'),$this->input($request,'signed_amount'),$this->input($request,'bank_reference'));
-            $id=$this->id($request,'reconciliation_id');
-            $q=$this->db->prepare("SELECT period_start,period_end,status FROM acc_bank_reconciliations WHERE tenant_id=? AND institution_id=? AND reconciliation_id=?");
-            $q->execute([$user->tenantId,$context->institutionId,$id]);$recon=$q->fetch(PDO::FETCH_ASSOC);
-            if(!$recon||$recon['status']!=='draft')throw new InvalidArgumentException('The draft reconciliation was not found.');
-            if($line['date']<$recon['period_start']||$line['date']>$recon['period_end'])throw new InvalidArgumentException('Statement transaction date must be within the reconciliation period.');
-            $q=$this->db->prepare("INSERT INTO acc_bank_statement_lines(tenant_id,institution_id,reconciliation_id,transaction_date,description,bank_reference,signed_amount) VALUES(?,?,?,?,?,?,?)");
-            $q->execute([$user->tenantId,$context->institutionId,$id,$line['date'],$line['description'],$line['reference'],$line['amount']]);
-            $lineId=(int)$this->db->lastInsertId();$this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.bank_statement_line.created','acc_bank_statement_lines',$lineId);
-            return Response::redirect('/accounting/bank-reconciliation?institution_id='.(int)$context->institutionId.'&reconciliation_id='.$id);
-        }catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
-        catch(Throwable $e){error_log('Bank statement line create failed: '.$e->getMessage());return Response::html('Unable to add statement line. Check the bank reference is unique.',409);}
-    }
-
-    public function match(Request $request): Response
-    {
-        return $this->changeMatch($request,true);
-    }
-
-    public function unmatch(Request $request): Response
-    {
-        return $this->changeMatch($request,false);
-    }
-
-    private function changeMatch(Request $request,bool $match): Response
-    {
-        if(!$this->csrf($request))return Response::html('Invalid session token.',419);
-        $scope=$this->scope($request,'accounting.bank_reconciliation.manage');if($scope instanceof Response)return $scope;[$user,$context]=$scope;
-        $id=$this->id($request,'reconciliation_id');$lineId=$this->id($request,'statement_line_id');$journalLineId=$this->id($request,'journal_line_id');
-        if($id<1||$lineId<1)return Response::html('Invalid reconciliation or statement line.',422);
-        try{
-            $this->db->beginTransaction();
-            $q=$this->db->prepare("SELECT r.account_id,r.period_start,r.period_end,r.status,s.signed_amount,s.status AS line_status FROM acc_bank_reconciliations r INNER JOIN acc_bank_statement_lines s ON s.tenant_id=r.tenant_id AND s.institution_id=r.institution_id AND s.reconciliation_id=r.reconciliation_id WHERE r.tenant_id=? AND r.institution_id=? AND r.reconciliation_id=? AND s.statement_line_id=? FOR UPDATE");
-            $q->execute([$user->tenantId,$context->institutionId,$id,$lineId]);$recon=$q->fetch(PDO::FETCH_ASSOC);
-            if(!$recon||$recon['status']!=='draft')throw new InvalidArgumentException('Only a statement line in a draft reconciliation can be changed.');
-            if($match){
-                if($journalLineId<1)throw new InvalidArgumentException('Select a ledger entry to match.');
-                $q=$this->db->prepare("SELECT l.journal_line_id FROM acc_journal_lines l INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE l.tenant_id=? AND l.institution_id=? AND l.journal_line_id=? AND l.account_id=? AND j.status='posted' AND j.journal_date BETWEEN ? AND ? AND ROUND(l.debit_amount-l.credit_amount,2)=? AND NOT EXISTS(SELECT 1 FROM acc_bank_matches m WHERE m.tenant_id=l.tenant_id AND m.institution_id=l.institution_id AND m.journal_line_id=l.journal_line_id)");
-                $q->execute([$user->tenantId,$context->institutionId,$journalLineId,$recon['account_id'],$recon['period_start'],$recon['period_end'],$recon['signed_amount']]);
-                if(!$q->fetchColumn())throw new InvalidArgumentException('The ledger entry is not an eligible exact match for this statement line.');
-                $q=$this->db->prepare("INSERT INTO acc_bank_matches(tenant_id,institution_id,reconciliation_id,statement_line_id,journal_line_id,matched_by_user_id) VALUES(?,?,?,?,?,?)");
-                $q->execute([$user->tenantId,$context->institutionId,$id,$lineId,$journalLineId,$user->userId]);
-                $q=$this->db->prepare("UPDATE acc_bank_statement_lines SET status='matched' WHERE tenant_id=? AND institution_id=? AND reconciliation_id=? AND statement_line_id=? AND status='unmatched'");
-                $q->execute([$user->tenantId,$context->institutionId,$id,$lineId]);
-                $event='accounting.bank_statement_line.matched';
-            }else{
-                $q=$this->db->prepare('DELETE FROM acc_bank_matches WHERE tenant_id=? AND institution_id=? AND reconciliation_id=? AND statement_line_id=?');
-                $q->execute([$user->tenantId,$context->institutionId,$id,$lineId]);
-                $q=$this->db->prepare("UPDATE acc_bank_statement_lines SET status='unmatched' WHERE tenant_id=? AND institution_id=? AND reconciliation_id=? AND statement_line_id=?");
-                $q->execute([$user->tenantId,$context->institutionId,$id,$lineId]);
-                $event='accounting.bank_statement_line.unmatched';
+        if($canMappings){
+            $html.='<section><h2>Automatic posting mappings</h2><p>Map each operational transaction to the debit and credit accounts used by your institution. Collections require an asset debit and income credit; payroll payments require an expense debit and asset credit. Refunds debit an income/expense account and credit an asset account.</p>';
+            $sources=['student_fee_collection'=>'Student / admission fee collection','transport_fee_collection'=>'Transport fee collection','payroll_payment'=>'Payroll payment','fee_refund'=>'Processed fee refund'];
+            foreach($sources as $key=>$label){
+                $current=$mappingByKey[$key]??[];
+                $html.='<form method="post" action="/accounting/mappings">'.$this->hidden($context).'<input type="hidden" name="source_key" value="'.$this->e($key).'"><strong>'.$this->e($label).'</strong><label>Debit account <select name="debit_account_id" required><option value="">Select account</option>';
+                foreach($accounts as $a)if($a['status']==='active')$html.='<option value="'.(int)$a['account_id'].'"'.((int)($current['debit_account_id']??0)===(int)$a['account_id']?' selected':'').'>'.$this->e($a['account_code'].' — '.$a['account_name'].' ('.$a['account_type'].')').'</option>';
+                $html.='</select></label><label>Credit account <select name="credit_account_id" required><option value="">Select account</option>';
+                foreach($accounts as $a)if($a['status']==='active')$html.='<option value="'.(int)$a['account_id'].'"'.((int)($current['credit_account_id']??0)===(int)$a['account_id']?' selected':'').'>'.$this->e($a['account_code'].' — '.$a['account_name'].' ('.$a['account_type'].')').'</option>';
+                $html.='</select></label><button>Save mapping and post pending entries</button></form>';
             }
-            $this->audit($user->tenantId,$context->institutionId,$user->userId,$event,'acc_bank_statement_lines',$lineId);
-            $this->db->commit();
-            return Response::redirect('/accounting/bank-reconciliation?institution_id='.(int)$context->institutionId.'&reconciliation_id='.$id);
-        }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
-        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Bank reconciliation match failed: '.$e->getMessage());return Response::html('Unable to update reconciliation match.',409);}
+            $html.='<p>Pending source transactions: <strong>'.$pending.'</strong>. Entries in currencies other than INR remain pending until multi-currency accounting is supported.</p></section>';
+        }
+        if($canCreate && count($accounts)>=2){
+            $html.='<section><h2>New journal voucher</h2><form method="post" action="/accounting/journals">'.$this->hidden($context).'<label>Date <input type="date" name="journal_date" value="'.gmdate('Y-m-d').'" required></label><label>Narration <input name="narration" maxlength="500" required></label><p>Enter at least two lines. Use only one amount column on each line.</p><table><tr><th>Account</th><th>Description</th><th>Debit</th><th>Credit</th></tr>';
+            for($n=0;$n<6;$n++){
+                $html.='<tr><td><select name="lines['.$n.'][account_id]"><option value="">Select account</option>';
+                foreach($accounts as $a)if($a['status']==='active')$html.='<option value="'.(int)$a['account_id'].'">'.$this->e($a['account_code'].' — '.$a['account_name']).'</option>';
+                $html.='</select></td><td><input name="lines['.$n.'][description]" maxlength="255"></td><td><input type="number" min="0" step="0.01" name="lines['.$n.'][debit]"></td><td><input type="number" min="0" step="0.01" name="lines['.$n.'][credit]"></td></tr>';
+            }
+            $html.='</table><button>Save draft voucher</button></form></section>';
+        }elseif($canCreate){$html.='<p>Create at least two accounts before entering a journal voucher.</p>';}
+        $html.='<section><h2>Chart of accounts</h2><table><tr><th>Code</th><th>Account</th><th>Type</th><th>Status</th></tr>';
+        foreach($accounts as $a)$html.='<tr><td>'.$this->e($a['account_code']).'</td><td>'.$this->e($a['account_name']).'</td><td>'.$this->e(ucfirst($a['account_type'])).'</td><td>'.$this->e($a['status']).'</td></tr>';
+        $html.='</table></section><section><h2>Journal vouchers</h2><table><tr><th>Voucher</th><th>Date</th><th>Narration</th><th>Total</th><th>Status / action</th></tr>';
+        foreach($journals as $j){
+            $html.='<tr><td>'.$this->e($j['voucher_number']).'</td><td>'.$this->e($j['journal_date']).'</td><td>'.$this->e($j['narration']).'</td><td>₹'.number_format((float)$j['total_amount'],2).'</td><td>'.$this->e($j['status']);
+            if($j['status']==='draft'&&$canPost)$html.='<form method="post" action="/accounting/journals/post">'.$this->hidden($context).'<input type="hidden" name="journal_id" value="'.(int)$j['journal_id'].'"><button>Post</button></form>';
+            if($j['status']==='posted'&&$canReverse)$html.='<form method="post" action="/accounting/journals/reverse">'.$this->hidden($context).'<input type="hidden" name="journal_id" value="'.(int)$j['journal_id'].'"><button>Reverse</button></form>';
+            $html.='</td></tr>';
+        }
+        $html.='</table></section><section><h2>Trial balance</h2><p>Only posted vouchers and their posted reversals affect balances.</p><table><tr><th>Code</th><th>Account</th><th>Type</th><th>Debit</th><th>Credit</th></tr>';
+        $debits=0.0;$credits=0.0;
+        foreach($trial as $v){$d=(float)$v['debits'];$c=(float)$v['credits'];$debits+=$d;$credits+=$c;$html.='<tr><td>'.$this->e($v['account_code']).'</td><td>'.$this->e($v['account_name']).'</td><td>'.$this->e(ucfirst($v['account_type'])).'</td><td>'.number_format($d,2).'</td><td>'.number_format($c,2).'</td></tr>';}
+        $html.='<tr><th colspan="3">Totals</th><th>'.number_format($debits,2).'</th><th>'.number_format($credits,2).'</th></tr></table></section>';
+        $html.='</table></section><section><h2>Recent ledger activity</h2><table><tr><th>Date</th><th>Voucher</th><th>Account</th><th>Narration</th><th>Debit</th><th>Credit</th></tr>';
+        foreach($activity as $v)$html.='<tr><td>'.$this->e($v['journal_date']).'</td><td>'.$this->e($v['voucher_number']).'</td><td>'.$this->e($v['account_code'].' — '.$v['account_name']).'</td><td>'.$this->e($v['narration']).'</td><td>'.number_format((float)$v['debit_amount'],2).'</td><td>'.number_format((float)$v['credit_amount'],2).'</td></tr>';
+        $html.='</table></section>';
+        $rawFrom=$this->input($request,'report_from');$rawTo=$this->input($request,'report_to');
+        $from=$rawFrom===''?gmdate('Y-01-01'):$rawFrom;
+        $to=$rawTo===''?gmdate('Y-m-d'):$rawTo;
+        try{AccountingPolicy::validateReportDateRange($from,$to);}
+        catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
+        $incomeRows=$this->rows("SELECT a.account_code,a.account_name,a.account_type,COALESCE(SUM(l.credit_amount-l.debit_amount),0) AS net_amount FROM acc_accounts a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.account_type='income' AND (j.status='posted' OR (j.status='reversed' AND EXISTS (SELECT 1 FROM acc_journals rv WHERE rv.tenant_id=j.tenant_id AND rv.institution_id=j.institution_id AND rv.journal_id=j.reversal_journal_id AND rv.status='posted' AND rv.journal_date>?))) AND j.journal_date BETWEEN ? AND ? GROUP BY a.account_id,a.account_code,a.account_name HAVING ABS(net_amount)>0.0001 ORDER BY a.account_code",[$tenant,$institution,$to,$from,$to]);
+        $expenseRows=$this->rows("SELECT a.account_code,a.account_name,a.account_type,COALESCE(SUM(l.debit_amount-l.credit_amount),0) AS net_amount FROM acc_accounts a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.account_type='expense' AND (j.status='posted' OR (j.status='reversed' AND EXISTS (SELECT 1 FROM acc_journals rv WHERE rv.tenant_id=j.tenant_id AND rv.institution_id=j.institution_id AND rv.journal_id=j.reversal_journal_id AND rv.status='posted' AND rv.journal_date>?))) AND j.journal_date BETWEEN ? AND ? GROUP BY a.account_id,a.account_code,a.account_name HAVING ABS(net_amount)>0.0001 ORDER BY a.account_code",[$tenant,$institution,$to,$from,$to]);
+        $balanceRows=$this->rows("SELECT a.account_code,a.account_name,a.account_type,COALESCE(SUM(CASE WHEN a.account_type='asset' THEN l.debit_amount-l.credit_amount ELSE l.credit_amount-l.debit_amount END),0) AS net_amount FROM acc_accounts a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.account_type IN ('asset','liability','equity') AND (j.status='posted' OR (j.status='reversed' AND EXISTS (SELECT 1 FROM acc_journals rv WHERE rv.tenant_id=j.tenant_id AND rv.institution_id=j.institution_id AND rv.journal_id=j.reversal_journal_id AND rv.status='posted' AND rv.journal_date>?))) AND j.journal_date<=? GROUP BY a.account_id,a.account_code,a.account_name,a.account_type HAVING ABS(net_amount)>0.0001 ORDER BY FIELD(a.account_type,'asset','liability','equity'),a.account_code",[$tenant,$institution,$to,$to]);
+        $retained=$this->rows("SELECT COALESCE(SUM(CASE WHEN a.account_type='income' THEN l.credit_amount-l.debit_amount ELSE l.debit_amount-l.credit_amount END),0) AS net_amount FROM acc_accounts a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.account_type IN ('income','expense') AND (j.status='posted' OR (j.status='reversed' AND EXISTS (SELECT 1 FROM acc_journals rv WHERE rv.tenant_id=j.tenant_id AND rv.institution_id=j.institution_id AND rv.journal_id=j.reversal_journal_id AND rv.status='posted' AND rv.journal_date>?))) AND j.journal_date<=?",[$tenant,$institution,$to,$to])[0]['net_amount']??0;
+        $incomeTotal=array_sum(array_map(static fn($r)=>(float)$r['net_amount'],$incomeRows));
+        $expenseTotal=array_sum(array_map(static fn($r)=>(float)$r['net_amount'],$expenseRows));
+        $profit=$incomeTotal-$expenseTotal;
+        $assetTotal=0.0;$liabilityTotal=0.0;$equityTotal=0.0;
+        $html.='<section><h2>Financial statements</h2><form method="get" action="/accounting"><input type="hidden" name="institution_id" value="'.$institution.'"><label>Income statement from <input type="date" name="report_from" value="'.$this->e($from).'" required></label><label>To <input type="date" name="report_to" value="'.$this->e($to).'" required></label><button>Run reports</button></form>';
+        $html.='<h3>Income statement</h3><p>Period: '.$this->e($from).' to '.$this->e($to).'</p><table><tr><th>Code</th><th>Account</th><th>Amount (₹)</th></tr><tr><th colspan="3">Income</th></tr>';
+        foreach($incomeRows as $r){$amount=(float)$r['net_amount'];$html.='<tr><td>'.$this->e($r['account_code']).'</td><td>'.$this->e($r['account_name']).'</td><td>'.number_format($amount,2).'</td></tr>';}
+        $html.='<tr><th colspan="2">Total income</th><th>'.number_format($incomeTotal,2).'</th></tr><tr><th colspan="3">Expenses</th></tr>';
+        foreach($expenseRows as $r)$html.='<tr><td>'.$this->e($r['account_code']).'</td><td>'.$this->e($r['account_name']).'</td><td>'.number_format((float)$r['net_amount'],2).'</td></tr>';
+        $html.='<tr><th colspan="2">Total expenses</th><th>'.number_format($expenseTotal,2).'</th></tr><tr><th colspan="2">Net profit / (loss)</th><th>'.number_format($profit,2).'</th></tr></table>';
+        $html.='<h3>Balance sheet</h3><p>As at '.$this->e($to).'. Current and prior-period earnings are shown as accumulated earnings; no year-end closing entry is assumed.</p><table><tr><th>Code</th><th>Account</th><th>Category</th><th>Balance (₹)</th></tr>';
+        foreach($balanceRows as $r){$amount=(float)$r['net_amount'];if($r['account_type']==='asset')$assetTotal+=$amount;elseif($r['account_type']==='liability')$liabilityTotal+=$amount;else $equityTotal+=$amount;$html.='<tr><td>'.$this->e($r['account_code']).'</td><td>'.$this->e($r['account_name']).'</td><td>'.$this->e(ucfirst($r['account_type'])).'</td><td>'.number_format($amount,2).'</td></tr>';}
+        $equityWithEarnings=$equityTotal+(float)$retained;$balanceDifference=$assetTotal-$liabilityTotal-$equityWithEarnings;
+        $html.='<tr><th colspan="3">Total assets</th><th>'.number_format($assetTotal,2).'</th></tr><tr><th colspan="3">Total liabilities</th><th>'.number_format($liabilityTotal,2).'</th></tr><tr><th colspan="3">Equity accounts</th><th>'.number_format($equityTotal,2).'</th></tr><tr><th colspan="3">Accumulated earnings (not closed)</th><th>'.number_format((float)$retained,2).'</th></tr><tr><th colspan="3">Total liabilities and equity</th><th>'.number_format($liabilityTotal+$equityWithEarnings,2).'</th></tr><tr><th colspan="3">Balance check (assets − liabilities − equity)</th><th>'.number_format($balanceDifference,2).'</th></tr></table></section>';
+        return $this->page($html);
+
     }
 
-    public function complete(Request $request): Response
+    public function createAccount(Request $request): Response
     {
         if(!$this->csrf($request))return Response::html('Invalid session token.',419);
-        $scope=$this->scope($request,'accounting.bank_reconciliation.manage');if($scope instanceof Response)return $scope;[$user,$context]=$scope;
-        $id=$this->id($request,'reconciliation_id');if($id<1)return Response::html('Invalid reconciliation.',422);
+        $scope=$this->scope($request,'accounting.accounts.manage');if($scope instanceof Response)return $scope;[$user,$context]=$scope;
         try{
-            $this->db->beginTransaction();
-            $q=$this->db->prepare('SELECT * FROM acc_bank_reconciliations WHERE tenant_id=? AND institution_id=? AND reconciliation_id=? FOR UPDATE');
-            $q->execute([$user->tenantId,$context->institutionId,$id]);$r=$q->fetch(PDO::FETCH_ASSOC);
-            if(!$r||$r['status']!=='draft')throw new InvalidArgumentException('Only a draft reconciliation can be completed.');
-            $unmatchedStatement=(int)$this->rows("SELECT COUNT(*) total FROM acc_bank_statement_lines WHERE tenant_id=? AND institution_id=? AND reconciliation_id=? AND status='unmatched'",[$user->tenantId,$context->institutionId,$id])[0]['total'];
-            $unmatchedLedger=(int)$this->rows("SELECT COUNT(*) total FROM acc_journal_lines l INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE l.tenant_id=? AND l.institution_id=? AND l.account_id=? AND j.status='posted' AND j.journal_date BETWEEN ? AND ? AND NOT EXISTS(SELECT 1 FROM acc_bank_matches m WHERE m.tenant_id=l.tenant_id AND m.institution_id=l.institution_id AND m.journal_line_id=l.journal_line_id)",[$user->tenantId,$context->institutionId,$r['account_id'],$r['period_start'],$r['period_end']])[0]['total'];
-            $net=(float)$this->rows('SELECT COALESCE(SUM(signed_amount),0) total FROM acc_bank_statement_lines WHERE tenant_id=? AND institution_id=? AND reconciliation_id=?',[$user->tenantId,$context->institutionId,$id])[0]['total'];
-            $opening=(float)$r['opening_balance'];$closing=(float)$r['closing_balance'];
-            if($unmatchedStatement!==0||$unmatchedLedger!==0||abs(($opening+$net)-$closing)>0.001)throw new InvalidArgumentException('Cannot complete: match every statement and ledger entry, and ensure opening balance plus statement transactions equals closing balance.');
-            $q=$this->db->prepare("UPDATE acc_bank_reconciliations SET status='completed',completed_by_user_id=?,completed_at=UTC_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND reconciliation_id=? AND status='draft'");
-            $q->execute([$user->userId,$user->tenantId,$context->institutionId,$id]);if($q->rowCount()!==1)throw new InvalidArgumentException('Reconciliation status changed. Refresh and retry.');
-            $this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.bank_reconciliation.completed','acc_bank_reconciliations',$id);
-            $this->db->commit();
-            return Response::redirect('/accounting/bank-reconciliation?institution_id='.(int)$context->institutionId.'&reconciliation_id='.$id);
-        }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
-        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Bank reconciliation completion failed: '.$e->getMessage());return Response::html('Unable to complete reconciliation.',409);}
+            $account=AccountingPolicy::validateAccount($this->input($request,'account_code'),$this->input($request,'account_name'),$this->input($request,'account_type'));
+            $q=$this->db->prepare('INSERT INTO acc_accounts(tenant_id,institution_id,account_code,account_name,account_type,created_by_user_id) VALUES(?,?,?,?,?,?)');
+            $q->execute([$user->tenantId,$context->institutionId,$account['account_code'],$account['account_name'],$account['account_type'],$user->userId]);
+            $id=(int)$this->db->lastInsertId();$this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.account.created','acc_accounts',$id);
+            return $this->back($context);
+        }catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){error_log('Accounting account create failed: '.$e->getMessage());return Response::html('Unable to create account. Check that the account code is unique.',409);}
     }
 
-    private function scope(Request $request,string $permission):array|Response
+    public function saveMapping(Request $request): Response
+    {
+        if(!$this->csrf($request))return Response::html('Invalid session token.',419);
+        $scope=$this->scope($request,'accounting.mappings.manage');if($scope instanceof Response)return $scope;[$user,$context]=$scope;
+        $source=$this->input($request,'source_key');$debit=$this->id($request,'debit_account_id');$credit=$this->id($request,'credit_account_id');
+        $allowed=['student_fee_collection','transport_fee_collection','payroll_payment','fee_refund'];
+        if(!in_array($source,$allowed,true)||$debit<1||$credit<1||$debit===$credit)return Response::html('Choose a supported source and two different accounts.',422);
+        try{
+            $this->db->beginTransaction();
+            $q=$this->db->prepare("SELECT account_id,account_type FROM acc_accounts WHERE tenant_id=? AND institution_id=? AND status='active' AND account_id IN (?,?)");
+            $q->execute([$user->tenantId,$context->institutionId,$debit,$credit]);$rows=$q->fetchAll(PDO::FETCH_KEY_PAIR);
+            if(count($rows)!==2)throw new InvalidArgumentException('Both accounts must be active and belong to this institution.');
+            $debitType=$rows[$debit]??null;$creditType=$rows[$credit]??null;
+            $valid=match($source){
+                'student_fee_collection','transport_fee_collection'=>$debitType==='asset'&&$creditType==='income',
+                'payroll_payment'=>$debitType==='expense'&&$creditType==='asset',
+                'fee_refund'=>in_array($debitType,['income','expense'],true)&&$creditType==='asset',
+                default=>false,
+            };
+            if(!$valid)throw new InvalidArgumentException('The selected account types do not match this transaction type.');
+            $q=$this->db->prepare("INSERT INTO acc_source_mappings(tenant_id,institution_id,source_key,debit_account_id,credit_account_id,status,created_by_user_id,updated_by_user_id) VALUES(?,?,?,?,?,'active',?,?) ON DUPLICATE KEY UPDATE debit_account_id=VALUES(debit_account_id),credit_account_id=VALUES(credit_account_id),status='active',updated_by_user_id=VALUES(updated_by_user_id)");
+            $q->execute([$user->tenantId,$context->institutionId,$source,$debit,$credit,$user->userId,$user->userId]);
+            $posted=AccountingSourcePoster::postPending($this->db,$user->tenantId,(int)$context->institutionId);
+            $mappingId=(int)$this->rows('SELECT mapping_id FROM acc_source_mappings WHERE tenant_id=? AND institution_id=? AND source_key=?',[$user->tenantId,$context->institutionId,$source])[0]['mapping_id'];
+            $this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.source_mapping.saved','acc_source_mappings',$mappingId);
+            $this->db->commit();
+            return Response::html('<p>Mapping saved. '.$posted.' pending source entries posted.</p><p><a href="/accounting?institution_id='.(int)$context->institutionId.'">Return to accounting</a></p>');
+        }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Accounting source mapping failed: '.$e->getMessage());return Response::html('Unable to save accounting mapping.',409);}
+    }
+
+    public function createJournal(Request $request): Response
+    {
+        if(!$this->csrf($request))return Response::html('Invalid session token.',419);
+        $scope=$this->scope($request,'accounting.journals.create');if($scope instanceof Response)return $scope;[$user,$context]=$scope;
+        try{
+            $date=AccountingPolicy::validateDate($this->input($request,'journal_date'));
+            $narration=$this->input($request,'narration');if($narration===''||mb_strlen($narration)>500)throw new InvalidArgumentException('Enter a journal narration up to 500 characters.');
+            $raw=$request->input('lines',[]);if(!is_array($raw))throw new InvalidArgumentException('Invalid journal lines.');
+            $lines=array_values(array_filter($raw,static fn($line)=>is_array($line)&&((string)($line['account_id']??'')!==''||(string)($line['debit']??'')!==''||(string)($line['credit']??'')!=='')));
+            $validated=AccountingPolicy::validateJournal($lines);
+            $this->db->beginTransaction();
+            $check=$this->db->prepare("SELECT account_id FROM acc_accounts WHERE tenant_id=? AND institution_id=? AND status='active' AND account_id IN (".implode(',',array_fill(0,count($validated['lines']),'?')).")");
+            $check->execute(array_merge([$user->tenantId,$context->institutionId],array_column($validated['lines'],'account_id')));
+            if(count($check->fetchAll(PDO::FETCH_COLUMN))!==count(array_unique(array_column($validated['lines'],'account_id'))))throw new InvalidArgumentException('Every journal line must use an active account from this institution.');
+            $voucher='JV-'.gmdate('YmdHis').'-'.strtoupper(bin2hex(random_bytes(3)));
+            $q=$this->db->prepare("INSERT INTO acc_journals(tenant_id,institution_id,voucher_number,journal_date,narration,created_by_user_id) VALUES(?,?,?,?,?,?)");
+            $q->execute([$user->tenantId,$context->institutionId,$voucher,$date,$narration,$user->userId]);$id=(int)$this->db->lastInsertId();
+            $lineInsert=$this->db->prepare('INSERT INTO acc_journal_lines(tenant_id,institution_id,journal_id,account_id,line_description,debit_amount,credit_amount) VALUES(?,?,?,?,?,?,?)');
+            foreach($validated['lines'] as $line)$lineInsert->execute([$user->tenantId,$context->institutionId,$id,$line['account_id'],$line['description'],$line['debit'],$line['credit']]);
+            $this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.journal.draft_created','acc_journals',$id);
+            $this->db->commit();return $this->back($context);
+        }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Accounting journal create failed: '.$e->getMessage());return Response::html('Unable to save journal voucher.',409);}
+    }
+
+    public function postJournal(Request $request): Response
+    {
+        if(!$this->csrf($request))return Response::html('Invalid session token.',419);
+        $scope=$this->scope($request,'accounting.journals.post');if($scope instanceof Response)return $scope;[$user,$context]=$scope;
+        $id=$this->id($request,'journal_id');if($id<1)return Response::html('Invalid journal voucher.',422);
+        try{
+            $this->db->beginTransaction();
+            $q=$this->db->prepare('SELECT status FROM acc_journals WHERE tenant_id=? AND institution_id=? AND journal_id=? FOR UPDATE');
+            $q->execute([$user->tenantId,$context->institutionId,$id]);$status=$q->fetchColumn();
+            if($status===false)throw new InvalidArgumentException('Journal voucher was not found.');
+            AccountingPolicy::validateTransition((string)$status,'posted');
+            $totals=$this->db->prepare('SELECT COUNT(*) line_count,COALESCE(SUM(debit_amount),0) debits,COALESCE(SUM(credit_amount),0) credits FROM acc_journal_lines WHERE tenant_id=? AND institution_id=? AND journal_id=?');
+            $totals->execute([$user->tenantId,$context->institutionId,$id]);$v=$totals->fetch(PDO::FETCH_ASSOC);
+            if((int)$v['line_count']<2||(float)$v['debits']<=0||abs((float)$v['debits']-(float)$v['credits'])>0.001)throw new InvalidArgumentException('Only a balanced journal voucher can be posted.');
+            $q=$this->db->prepare("UPDATE acc_journals SET status='posted',posted_by_user_id=?,posted_at=UTC_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND journal_id=? AND status='draft'");
+            $q->execute([$user->userId,$user->tenantId,$context->institutionId,$id]);if($q->rowCount()!==1)throw new InvalidArgumentException('Journal voucher status changed. Refresh and try again.');
+            $this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.journal.posted','acc_journals',$id);
+            $this->db->commit();return $this->back($context);
+        }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Accounting journal post failed: '.$e->getMessage());return Response::html('Unable to post journal voucher.',409);}
+    }
+
+    public function reverseJournal(Request $request): Response
+    {
+        if(!$this->csrf($request))return Response::html('Invalid session token.',419);
+        $scope=$this->scope($request,'accounting.journals.reverse');if($scope instanceof Response)return $scope;[$user,$context]=$scope;
+        $id=$this->id($request,'journal_id');if($id<1)return Response::html('Invalid journal voucher.',422);
+        try{
+            $this->db->beginTransaction();
+            $q=$this->db->prepare('SELECT * FROM acc_journals WHERE tenant_id=? AND institution_id=? AND journal_id=? FOR UPDATE');
+            $q->execute([$user->tenantId,$context->institutionId,$id]);$original=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$original)throw new InvalidArgumentException('Journal voucher was not found.');
+            AccountingPolicy::validateTransition((string)$original['status'],'reversed');
+            $lines=$this->rows('SELECT account_id,line_description,debit_amount,credit_amount FROM acc_journal_lines WHERE tenant_id=? AND institution_id=? AND journal_id=? ORDER BY journal_line_id',[$user->tenantId,$context->institutionId,$id]);
+            if(count($lines)<2)throw new InvalidArgumentException('The original journal has no valid lines to reverse.');
+            $voucher='REV-'.gmdate('YmdHis').'-'.strtoupper(bin2hex(random_bytes(3)));
+            $q=$this->db->prepare("INSERT INTO acc_journals(tenant_id,institution_id,voucher_number,journal_date,narration,status,created_by_user_id,posted_by_user_id,posted_at) VALUES(?,?,?,?,?,'posted',?,?,UTC_TIMESTAMP(6))");
+            $q->execute([$user->tenantId,$context->institutionId,$voucher,gmdate('Y-m-d'),'Reversal of '.$original['voucher_number'].': '.$original['narration'],$user->userId,$user->userId]);$reverseId=(int)$this->db->lastInsertId();
+            $insert=$this->db->prepare('INSERT INTO acc_journal_lines(tenant_id,institution_id,journal_id,account_id,line_description,debit_amount,credit_amount) VALUES(?,?,?,?,?,?,?)');
+            foreach($lines as $line)$insert->execute([$user->tenantId,$context->institutionId,$reverseId,$line['account_id'],'Reversal: '.(string)($line['line_description']??''),$line['credit_amount'],$line['debit_amount']]);
+            $q=$this->db->prepare("UPDATE acc_journals SET status='reversed',reversal_journal_id=? WHERE tenant_id=? AND institution_id=? AND journal_id=? AND status='posted'");
+            $q->execute([$reverseId,$user->tenantId,$context->institutionId,$id]);if($q->rowCount()!==1)throw new InvalidArgumentException('Journal voucher was already changed.');
+            $this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.journal.reversed','acc_journals',$id);
+            $this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.journal.reversal_posted','acc_journals',$reverseId);
+            $this->db->commit();return $this->back($context);
+        }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Accounting journal reversal failed: '.$e->getMessage());return Response::html('Unable to reverse journal voucher.',409);}
+    }
+
+    private function scope(Request $r,string $permission):array|Response
     {
         $user=(new AuthenticationGuard($this->db))->user();if(!$user)return Response::redirect('/login');
-        $institution=$this->id($request,'institution_id');if($institution<1)return Response::html('Choose an institution first.',400);
-        try{$context=(new TenantContextResolver($this->db))->forInstitution($user,$institution);if(!(new AuthorizationService($this->db))->allows($user,$permission,$context))return Response::html('You do not have permission to access bank reconciliation.',403);}
+        $institution=$this->id($r,'institution_id');if($institution<1)return Response::html('Choose an institution first.',400);
+        try{$context=(new TenantContextResolver($this->db))->forInstitution($user,$institution);if(!(new AuthorizationService($this->db))->allows($user,$permission,$context))return Response::html('You do not have permission to access accounting.',403);}
         catch(AuthorizationException){return Response::html('You are not authorized for this institution.',403);}
         return [$user,$context];
     }
-    private function allows($user,TenantContext $context,string $permission):bool{return (new AuthorizationService($this->db))->allows($user,$permission,$context);}
-    private function rows(string $sql,array $params=[]):array{$q=$this->db->prepare($sql);$q->execute($params);return $q->fetchAll(PDO::FETCH_ASSOC);}
-    private function audit(int $tenant,int $institution,int $user,string $event,string $entity,int $id):void{$q=$this->db->prepare('INSERT INTO sys_audit_logs(tenant_id,institution_id,actor_user_id,event_key,module_key,entity_type,entity_id) VALUES(?,?,?,?,?,?,?)');$q->execute([$tenant,$institution,$user,$event,'accounting',$entity,(string)$id]);}
-    private function hidden(TenantContext $context):string{return '<input type="hidden" name="institution_id" value="'.(int)$context->institutionId.'"><input type="hidden" name="csrf_token" value="'.$this->e(CsrfTokenManager::token()).'">';}
-    private function input(Request $request,string $key):string{$value=$request->input($key,'');return is_scalar($value)?trim((string)$value):'';}
-    private function id(Request $request,string $key):int{$value=$request->input($key,0);return is_scalar($value)&&ctype_digit((string)$value)?(int)$value:0;}
-    private function csrf(Request $request):bool{return CsrfTokenManager::isValid($this->input($request,'csrf_token'));}
-    private function e(string $value):string{return htmlspecialchars($value,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
-    private function page(string $body):Response{return Response::html('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bank reconciliation - Education ERP</title></head><body><main>'.$body.'</main></body></html>');}
+    private function allows($u,TenantContext $c,string $p):bool{return (new AuthorizationService($this->db))->allows($u,$p,$c);}
+    private function audit(int $t,int $i,int $u,string $event,string $entity,int $id):void{$q=$this->db->prepare('INSERT INTO sys_audit_logs(tenant_id,institution_id,actor_user_id,event_key,module_key,entity_type,entity_id) VALUES(?,?,?,?,?,?,?)');$q->execute([$t,$i,$u,$event,'accounting',$entity,(string)$id]);}
+    private function rows(string $sql,array $p=[]):array{$q=$this->db->prepare($sql);$q->execute($p);return $q->fetchAll(PDO::FETCH_ASSOC);}
+    private function hidden(TenantContext $c):string{return '<input type="hidden" name="institution_id" value="'.(int)$c->institutionId.'"><input type="hidden" name="csrf_token" value="'.$this->e(CsrfTokenManager::token()).'">';}
+    private function input(Request $r,string $k):string{$v=$r->input($k,'');return is_scalar($v)?trim((string)$v):'';}
+    private function id(Request $r,string $k):int{$v=$r->input($k,0);return is_scalar($v)&&ctype_digit((string)$v)?(int)$v:0;}
+    private function csrf(Request $r):bool{return CsrfTokenManager::isValid($this->input($r,'csrf_token'));}
+    private function e(string $v):string{return htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
+    private function back(TenantContext $c):Response{return Response::redirect('/accounting?institution_id='.(int)$c->institutionId);}
+    private function page(string $body):Response{return Response::html('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Accounting - Education ERP</title></head><body><main>'.$body.'</main></body></html>');}
 }
