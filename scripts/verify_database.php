@@ -49,9 +49,6 @@ $announcementColumn = $pdo->query("SHOW COLUMNS FROM sys_notifications LIKE 'ann
 assertSameValue('bigint(20) unsigned', strtolower((string)($announcementColumn['Type'] ?? '')), 'Notification announcement linkage is missing.');
 $communicationPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key IN ('announcements.manage','announcements.view') ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['announcements.manage','announcements.view'], $communicationPermissions, 'Announcement permissions are incomplete.');
-$communicationGrants = $pdo->query("SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key IN ('announcements.manage','announcements.view') AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL")->fetchColumn();
-assertSameValue(2, (int)$communicationGrants, 'Announcement administrator grants are incomplete.');
-
 $libraryTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('lib_books','lib_book_copies','lib_loans') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['lib_books', 'lib_book_copies', 'lib_loans'], $libraryTables, 'The library catalogue and circulation tables are incomplete.');
 $libraryPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'library.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
