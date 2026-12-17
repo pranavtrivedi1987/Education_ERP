@@ -33,7 +33,7 @@ $canteenOperationsTables = $pdo->query("SELECT table_name FROM information_schem
 assertSameValue(['can_meal_attendance','can_meal_subscriptions'], $canteenOperationsTables, 'Canteen subscriptions and attendance tables are incomplete.');
 $mealSlotColumn = $pdo->query("SHOW COLUMNS FROM can_meal_sessions LIKE 'meal_slot'")->fetch(PDO::FETCH_ASSOC);
 assertSameValue("enum('breakfast','lunch','dinner')", strtolower((string)($mealSlotColumn['Type'] ?? '')), 'Canteen meal slot column is incomplete.');
-$attendanceForeignKeys = $pdo->query("SELECT COUNT(*) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='can_meal_attendance' AND referenced_table_name IS NOT NULL")->fetchColumn();
+$attendanceForeignKeys = $pdo->query("SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='can_meal_attendance' AND referenced_table_name IS NOT NULL")->fetchColumn();
 assertSameValue(3, (int)$attendanceForeignKeys, 'Canteen attendance tenant/institution foreign-key relationships are incomplete.');
 $canteenOperationsPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key IN ('canteen.attendance.manage','canteen.attendance.view','canteen.subscriptions.manage') ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['canteen.attendance.manage','canteen.attendance.view','canteen.subscriptions.manage'], $canteenOperationsPermissions, 'Canteen subscriptions and attendance permissions are incomplete.');
