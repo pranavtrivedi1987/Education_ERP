@@ -41,22 +41,18 @@ final class BankReconciliationGuard
         $query = $db->prepare(
             "SELECT r.reconciliation_id
              FROM acc_bank_reconciliations r
+             INNER JOIN acc_bank_matches m
+               ON m.tenant_id=r.tenant_id AND m.institution_id=r.institution_id
+              AND m.reconciliation_id=r.reconciliation_id
+             INNER JOIN acc_bank_match_allocations a
+               ON a.tenant_id=m.tenant_id AND a.institution_id=m.institution_id
+              AND a.match_id=m.match_id
+             INNER JOIN acc_journal_lines l
+               ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id
+              AND l.journal_line_id=a.journal_line_id
              WHERE r.tenant_id=? AND r.institution_id=? AND r.status='completed'
-               AND EXISTS (
-                   SELECT 1
-                   FROM acc_bank_match_allocations a
-                   INNER JOIN acc_journal_lines l
-                     ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id
-                    AND l.journal_line_id=a.journal_line_id
-                   WHERE a.tenant_id=r.tenant_id AND a.institution_id=r.institution_id
-                     AND a.match_id IN (
-                         SELECT m.match_id FROM acc_bank_matches m
-                         WHERE m.tenant_id=r.tenant_id AND m.institution_id=r.institution_id
-                           AND m.reconciliation_id=r.reconciliation_id
-                     )
-                     AND l.journal_id=?
-               )
-             ORDER BY r.reconciliation_id FOR UPDATE"
+               AND l.journal_id=?
+             LIMIT 1 FOR UPDATE"
         );
         $query->execute([$tenant, $institution, $journalId]);
         if ($query->fetchColumn() !== false) {
