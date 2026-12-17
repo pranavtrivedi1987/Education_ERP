@@ -703,7 +703,7 @@ $test('payroll accrual policy separates earned salary expense from base deductio
 
 
 $test('year-end closing policy creates balanced profit, loss, and unusual-balance closing lines', static function () use ($assert): void {
-    $profit = EducationERP\\Core\\Accounting\\YearEndClosingPolicy::closingLines([
+    $profit = EducationERP\Core\Accounting\YearEndClosingPolicy::closingLines([
         ['account_id'=>10,'account_type'=>'income','net_amount'=>'100.25'],
         ['account_id'=>11,'account_type'=>'expense','net_amount'=>'40.10'],
     ], 12);
@@ -711,13 +711,13 @@ $test('year-end closing policy creates balanced profit, loss, and unusual-balanc
     $assert($profit['total_cents']===10025 && count($profit['lines'])===3, 'Profit close must balance income, expenses, and retained earnings.');
     $assert($profit['lines'][2]['credit']==='60.15', 'Net profit must credit retained earnings.');
 
-    $loss = EducationERP\\Core\\Accounting\\YearEndClosingPolicy::closingLines([
+    $loss = EducationERP\Core\Accounting\YearEndClosingPolicy::closingLines([
         ['account_id'=>20,'account_type'=>'income','net_amount'=>'20.00'],
         ['account_id'=>21,'account_type'=>'expense','net_amount'=>'75.00'],
     ], 22);
     $assert($loss['net_cents']===-5500 && $loss['lines'][2]['debit']==='55.00', 'Net loss must debit retained earnings.');
 
-    $unusual = EducationERP\\Core\\Accounting\\YearEndClosingPolicy::closingLines([
+    $unusual = EducationERP\Core\Accounting\YearEndClosingPolicy::closingLines([
         ['account_id'=>30,'account_type'=>'income','net_amount'=>'-10.00'],
         ['account_id'=>31,'account_type'=>'expense','net_amount'=>'-5.00'],
     ], 32);
@@ -725,7 +725,7 @@ $test('year-end closing policy creates balanced profit, loss, and unusual-balanc
 
     foreach ([[], [['account_id'=>0,'account_type'=>'income','net_amount'=>'10.00']], [['account_id'=>1,'account_type'=>'asset','net_amount'=>'10.00']], [['account_id'=>1,'account_type'=>'income','net_amount'=>'1.999']]] as $invalid) {
         $rejected=false;
-        try { EducationERP\\Core\\Accounting\\YearEndClosingPolicy::closingLines($invalid, 2); }
+        try { EducationERP\Core\Accounting\YearEndClosingPolicy::closingLines($invalid, 2); }
         catch (InvalidArgumentException) { $rejected=true; }
         $assert($rejected, 'Empty or invalid closing balances must be rejected.');
     }
