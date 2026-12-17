@@ -23,10 +23,16 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(175, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(176, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(54, $migrationCount, 'All fifty-four numbered migrations must be recorded.');
+assertSameValue(55, $migrationCount, 'All fifty-five numbered migrations must be recorded.');
+
+$allocationTable = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='inv_supplier_payment_allocations'")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['inv_supplier_payment_allocations'], $allocationTable, 'Supplier invoice payment allocation table is missing.');
+$allocationForeignKeys = $pdo->query("SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='inv_supplier_payment_allocations' AND referenced_table_name IS NOT NULL")->fetchColumn();
+assertSameValue(3, (int)$allocationForeignKeys, 'Supplier invoice payment allocations must enforce payment, invoice, and tenant-user foreign keys.');
+
 
 
 $deliveryTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('sys_notification_channel_preferences','sys_notification_deliveries') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
