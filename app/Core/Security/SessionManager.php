@@ -28,15 +28,36 @@ final class SessionManager
             env('SESSION_SECURE_COOKIE', env('APP_ENV', 'production') !== 'local'),
             env('APP_ENV', 'production') !== 'local'
         );
+        $storagePath = storage_path();
         $sessionPath = storage_path('sessions');
+
+        if (is_link($storagePath)) {
+            throw new RuntimeException('The private storage directory must not be a symbolic link.');
+        }
 
         if (!is_dir($sessionPath) && !mkdir($sessionPath, 0770, true) && !is_dir($sessionPath)) {
             throw new RuntimeException('The private session directory could not be created.');
         }
 
-        session_save_path($sessionPath);
+        if (is_link($sessionPath)) {
+            throw new RuntimeException('The private session directory must not be a symbolic link.');
+        }
 
-        if (session_save_path() !== $sessionPath) {
+        $realStoragePath = realpath($storagePath);
+        $realSessionPath = realpath($sessionPath);
+
+        if (
+            $realStoragePath === false
+            || $realSessionPath === false
+            || dirname($realSessionPath) !== $realStoragePath
+            || basename($realSessionPath) !== 'sessions'
+        ) {
+            throw new RuntimeException('The private session directory resolved outside protected storage.');
+        }
+
+        session_save_path($realSessionPath);
+
+        if (session_save_path() !== $realSessionPath) {
             throw new RuntimeException('The private session directory could not be configured.');
         }
         $lifetimeMinutes = max(5, (int) env('SESSION_LIFETIME', 120));
