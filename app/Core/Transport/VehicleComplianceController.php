@@ -159,7 +159,7 @@ final class VehicleComplianceController
     {
         $scope=$this->scope($request,'transport.compliance.download');if($scope instanceof Response)return $scope;
         [$user,$context]=$scope;$t=$user->tenantId;$i=(int)$context->institutionId;$id=$this->id($request,'document_id');
-        $row=$this->one("SELECT d.storage_key,f.original_filename,f.detected_mime_type FROM trn_compliance_documents d INNER JOIN sys_file_registry f ON f.tenant_id=d.tenant_id AND f.institution_id=d.institution_id AND f.storage_key=d.storage_key AND f.owner_module='transport' AND f.owner_record_id=d.document_id AND f.scan_status='clean' WHERE d.tenant_id=? AND d.institution_id=? AND d.document_id=? AND d.status='active'",[$t,$i,$id]);
+        $row=$this->one("SELECT d.storage_key,f.original_filename,f.detected_mime_type,f.checksum_sha256 FROM trn_compliance_documents d INNER JOIN sys_file_registry f ON f.tenant_id=d.tenant_id AND f.institution_id=d.institution_id AND f.storage_key=d.storage_key AND f.owner_module='transport' AND f.owner_record_id=d.document_id AND f.scan_status='clean' WHERE d.tenant_id=? AND d.institution_id=? AND d.document_id=? AND d.status='active'",[$t,$i,$id]);
         if(!$row)return Response::html('Compliance file not found or not security-cleared.',404);
         $path=$this->storage->resolve((string)$row['storage_key']);if($path===null||!is_readable($path))return Response::html('Compliance file not found.',404);
         $content=file_get_contents($path);if(!is_string($content))return Response::html('Compliance file could not be read.',500);
