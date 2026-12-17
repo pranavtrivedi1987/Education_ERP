@@ -116,10 +116,10 @@ final class InstitutionAnalyticsReportController
             ],
             'student_attendance' => [
                 'SELECT s.attendance_date, COUNT(r.attendance_id) AS marked_count, '
-                . 'SUM(CASE WHEN r.attendance_status=\'present\' THEN 1 ELSE 0 END) AS present_count, '
-                . 'SUM(CASE WHEN r.attendance_status=\'absent\' THEN 1 ELSE 0 END) AS absent_count, '
-                . 'SUM(CASE WHEN r.attendance_status=\'late\' THEN 1 ELSE 0 END) AS late_count, '
-                . 'SUM(CASE WHEN r.attendance_status=\'excused\' THEN 1 ELSE 0 END) AS excused_count '
+                . 'COALESCE(SUM(CASE WHEN r.attendance_status=\'present\' THEN 1 ELSE 0 END),0) AS present_count, '
+                . 'COALESCE(SUM(CASE WHEN r.attendance_status=\'absent\' THEN 1 ELSE 0 END),0) AS absent_count, '
+                . 'COALESCE(SUM(CASE WHEN r.attendance_status=\'late\' THEN 1 ELSE 0 END),0) AS late_count, '
+                . 'COALESCE(SUM(CASE WHEN r.attendance_status=\'excused\' THEN 1 ELSE 0 END),0) AS excused_count '
                 . 'FROM att_attendance_sessions s LEFT JOIN att_student_attendance r ON r.tenant_id=s.tenant_id AND r.institution_id=s.institution_id AND r.attendance_session_id=s.attendance_session_id '
                 . 'WHERE s.tenant_id=? AND s.institution_id=? AND s.status=\'finalized\' AND s.attendance_date BETWEEN ? AND ? '
                 . 'GROUP BY s.attendance_date ORDER BY s.attendance_date DESC LIMIT ' . self::ROW_LIMIT,
@@ -133,10 +133,10 @@ final class InstitutionAnalyticsReportController
             ],
             'staff_attendance' => [
                 'SELECT s.attendance_date, COUNT(r.attendance_record_id) AS marked_count, '
-                . 'SUM(CASE WHEN r.attendance_status IN (\'present\',\'late\') THEN 1 ELSE 0 END) AS present_count, '
-                . 'SUM(CASE WHEN r.attendance_status=\'absent\' THEN 1 ELSE 0 END) AS absent_count, '
-                . 'SUM(CASE WHEN r.attendance_status=\'half_day\' THEN 1 ELSE 0 END) AS half_day_count, '
-                . 'SUM(CASE WHEN r.attendance_status=\'excused\' THEN 1 ELSE 0 END) AS excused_count '
+                . 'COALESCE(SUM(CASE WHEN r.attendance_status IN (\'present\',\'late\') THEN 1 ELSE 0 END),0) AS present_count, '
+                . 'COALESCE(SUM(CASE WHEN r.attendance_status=\'absent\' THEN 1 ELSE 0 END),0) AS absent_count, '
+                . 'COALESCE(SUM(CASE WHEN r.attendance_status=\'half_day\' THEN 1 ELSE 0 END),0) AS half_day_count, '
+                . 'COALESCE(SUM(CASE WHEN r.attendance_status=\'excused\' THEN 1 ELSE 0 END),0) AS excused_count '
                 . 'FROM hr_staff_attendance_sessions s LEFT JOIN hr_staff_attendance_records r ON r.tenant_id=s.tenant_id AND r.institution_id=s.institution_id AND r.attendance_session_id=s.attendance_session_id '
                 . 'WHERE s.tenant_id=? AND s.institution_id=? AND s.status=\'finalized\' AND s.attendance_date BETWEEN ? AND ? '
                 . 'GROUP BY s.attendance_date ORDER BY s.attendance_date DESC LIMIT ' . self::ROW_LIMIT,
