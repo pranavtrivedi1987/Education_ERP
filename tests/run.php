@@ -442,6 +442,25 @@ $test('installer setup rejects overlong names, unsafe base URLs, and array input
 });
 
 
+$test('installer remains locked when its environment file exists even if the lock file is missing', static function () use ($assert): void {
+    $root = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'erp-installer-lock-' . bin2hex(random_bytes(4));
+    mkdir($root, 0770, true);
+    $environment = $root . DIRECTORY_SEPARATOR . '.env';
+    $lock = $root . DIRECTORY_SEPARATOR . 'installed.lock';
+    try {
+        $assert(!InstallerController::isInstalled($environment, $lock), 'A fresh installation should remain available.');
+        file_put_contents($environment, "APP_ENV=production\\n");
+        $assert(InstallerController::isInstalled($environment, $lock), 'An existing environment file must keep installer endpoints locked.');
+        file_put_contents($lock, "{}\\n");
+        unlink($environment);
+        $assert(InstallerController::isInstalled($environment, $lock), 'An installation lock must keep installer endpoints locked.');
+    } finally {
+        if (is_file($environment)) unlink($environment);
+        if (is_file($lock)) unlink($lock);
+        rmdir($root);
+    }
+});
+
 $test('successful database connection check does not report installation complete', static function () use ($assert): void {
     $controller = new InstallerController();
     $method = new ReflectionMethod(InstallerController::class, 'render');
