@@ -1059,7 +1059,7 @@ $test('general ledger statement policy validates filters, calculates normal bala
 });
 
 $test('bank reconciliation monetary conversion preserves exact signed cents at DECIMAL(14,2) limits', static function () use ($assert): void {
-    $policy = EducationERP\\Core\\Accounting\\BankReconciliationPolicy::class;
+$policy = 'EducationERP'.chr(92).'Core'.chr(92).'Accounting'.chr(92).'BankReconciliationPolicy';
     $assert($policy::signedAmountToCents('999999999999.99') === 99999999999999, 'Maximum positive DECIMAL amount must retain every cent.');
     $assert($policy::signedAmountToCents('-999999999999.99') === -99999999999999, 'Maximum negative DECIMAL amount must retain every cent.');
     $assert($policy::signedAmountToCents('-0.01') === -1, 'Negative one-cent amounts must remain exact.');
