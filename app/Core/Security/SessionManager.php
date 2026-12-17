@@ -24,7 +24,10 @@ final class SessionManager
         ini_set('session.cookie_httponly', '1');
         ini_set('session.cookie_samesite', (string) env('SESSION_SAME_SITE', 'Lax'));
 
-        $secureCookie = (bool) env('SESSION_SECURE_COOKIE', env('APP_ENV', 'production') !== 'local');
+        $secureCookie = self::secureCookieEnabled(
+            env('SESSION_SECURE_COOKIE', env('APP_ENV', 'production') !== 'local'),
+            env('APP_ENV', 'production') !== 'local
+        );
         $sessionPath = storage_path('sessions');
 
         if (!is_dir($sessionPath) && !mkdir($sessionPath, 0770, true) && !is_dir($sessionPath)) {
@@ -50,6 +53,14 @@ final class SessionManager
         if (!session_start()) {
             throw new RuntimeException('The application session could not be started.');
         }
+    }
+
+
+    public static function secureCookieEnabled(mixed $configuredValue, bool $default): bool
+    {
+        $parsed = filter_var($configuredValue, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+        return $parsed ?? $default;
     }
 
     public static function regenerate(): void
