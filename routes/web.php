@@ -25,6 +25,7 @@ use EducationERP\Core\Hostel\HostelController;
 use EducationERP\Core\Hostel\HostelVisitorController;
 use EducationERP\Core\Canteen\CanteenController;
 use EducationERP\Core\Accounting\AccountingController;
+use EducationERP\Core\Accounting\BankReconciliationController;
 use EducationERP\Core\Transport\TransportController;
 use EducationERP\Core\Transport\StudentTransportAllocationController;
 use EducationERP\Core\Transport\TransportFinanceController;
