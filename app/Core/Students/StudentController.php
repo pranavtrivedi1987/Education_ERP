@@ -101,7 +101,7 @@ final class StudentController
         }
         $body .= '</section>';
         }
-        $body .= '<section><h2>Guardians</h2>';<table><tr><th>Name</th><th>Relationship</th><th>Phone</th><th>Email</th><th>Responsibilities</th></tr>';
+        $body .= '<section><h2>Guardians</h2><table><tr><th>Name</th><th>Relationship</th><th>Phone</th><th>Email</th><th>Responsibilities</th></tr>';
         foreach ($guardians as $g) {
             $flags = []; foreach (['is_primary_contact'=>'Primary contact','is_emergency_contact'=>'Emergency','is_financial_responsible'=>'Financial','can_pick_up'=>'Pickup'] as $key=>$label) if ((int)$g[$key]===1) $flags[]=$label;
             $body .= '<tr><td>' . $this->e(trim($g['first_name'] . ' ' . ($g['last_name'] ?? ''))) . '</td><td>' . $this->e($g['relationship_type']) . '</td><td>' . $this->e((string) ($g['phone'] ?? '—')) . '</td><td>' . $this->e((string) ($g['email'] ?? '—')) . '</td><td>' . $this->e(implode(', ', $flags)) . '</td></tr>';
