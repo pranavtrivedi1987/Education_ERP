@@ -39,7 +39,7 @@ final class CashFlowStatementController
             [$tenant,$institution]
         );
         $canManage = $this->allows($user,$context,'accounting.cash_flow.manage');
-        $html = '<h1>Cash-flow statement</h1><p>Indirect cash movement report built from posted general-ledger journals. Classify cash/bank accounts and counterpart accounts before relying on the statement.</p>';
+        $html = '<h1>Cash-flow statement</h1><p>Classification-based cash-flow report built from posted general-ledger journals. Classify cash/bank accounts and counterpart accounts before relying on the statement.</p>';
         $html .= '<p><a href="/accounting?institution_id='.$institution.'">Accounting &amp; general ledger</a> · <a href="/accounting/bank-reconciliation?institution_id='.$institution.'">Bank reconciliation</a></p>';
         if ($canManage) {
             $html .= '<section><h2>Account classifications</h2><p>Mark every bank, cash-on-hand and cash-equivalent account as Cash / bank. Classify other accounts by the nature of their cash transactions. Unclassified counterpart accounts appear separately and prevent a full reconciliation.</p>';
