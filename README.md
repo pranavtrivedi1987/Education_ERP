@@ -20,7 +20,7 @@ The merged application currently includes the following areas:
 | Human resources | Staff directory and employment records, staff attendance, leave categories and requests, holiday calendar, leave entitlements, salary assignments, payroll snapshots, payslips, payroll payment register, attendance-based payroll deductions, and staff self-service |
 | Library | Catalogue, individually tracked copies, and student issue/return circulation |
 | Transport | Fleet, drivers, routes/stops, student allocations, transport fee plans and collections, maintenance, compliance records, operational reports, and CSV exports |
-| Inventory | Suppliers, categories, stock items and locations, purchase requests/approval, receiving, opening stock, stock adjustments, issues/returns, movement history, and low-stock alerts |
+| Inventory | Suppliers, categories, stock items and locations, purchase requests/approval, receiving, opening stock, stock adjustments, issues/returns, movement history, low-stock alerts, supplier invoice registration matched to received purchase-order value, and partial/full supplier settlement |
 | Hostel | Buildings, rooms and beds, student reservations and stays, check-in/check-out/transfers, occupancy, hostel visitor registration and warden approval, gate check-in/check-out logs, hostel fee plans, demands, collections, and receipts |
 
 Capabilities are permission-gated and scoped to the relevant tenant and institution. The exact available workflows should be confirmed against the current application and its tests; roadmap items are not implied to be implemented.
@@ -50,10 +50,10 @@ Tenant-owned data is scoped by tenant identity. Institution-owned data is scoped
 ## Repository status
 
 - Default branch: `main`
-- Current delivered milestone: **Phase 4K9 — Canteen order payment settlement**
-- Latest merged milestone PR: [#53 — Phase 4K9 canteen order payment settlement](https://github.com/pranavtrivedi1987/Education_ERP/pull/53)
-- Current development branch: `phase-4k10/inventory-supplier-settlement` — inventory supplier payment settlement
-- Recent accounting milestones: [#53 Canteen order payment settlement](https://github.com/pranavtrivedi1987/Education_ERP/pull/53), [#51 Year-end closing](https://github.com/pranavtrivedi1987/Education_ERP/pull/51), and [#50 Payroll accrual accounting](https://github.com/pranavtrivedi1987/Education_ERP/pull/50).
+- Current delivered milestone: **Phase 4K10 — Inventory supplier payment settlement**
+- Latest merged milestone PR: [#54 — Phase 4K10 inventory supplier payment settlement](https://github.com/pranavtrivedi1987/Education_ERP/pull/54)
+- Current development branch: `phase-4k11/supplier-invoice-register` — supplier invoice registration and received-value matching
+- Recent accounting milestones: [#54 Inventory supplier payment settlement](https://github.com/pranavtrivedi1987/Education_ERP/pull/54), [#53 Canteen order payment settlement](https://github.com/pranavtrivedi1987/Education_ERP/pull/53), and [#51 Year-end closing](https://github.com/pranavtrivedi1987/Education_ERP/pull/51).
 
 Development proceeds in small, reviewable feature branches and pull requests. The main branch is the integration branch; do not assume every future roadmap item is already available.
 
