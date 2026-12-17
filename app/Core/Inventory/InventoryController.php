@@ -463,7 +463,7 @@ final class InventoryController
             $invoiceAllocated=$this->one("SELECT COALESCE(SUM(amount),0) AS total FROM inv_supplier_payment_allocations WHERE tenant_id=? AND institution_id=? AND supplier_invoice_id=?",[$tenant,$institution,$invoiceId]);
             $paymentRemaining=(int)round((float)$payment['amount']*100)-(int)round((float)$paymentAllocated['total']*100);
             $invoiceRemaining=(int)round((float)$invoice['invoice_amount']*100)-(int)round((float)$invoiceAllocated['total']*100);
-            $amount=InventorySupplierPaymentPolicy::validateAmount($amountRaw,min($paymentRemaining,$invoiceRemaining));
+            $amount=SupplierPaymentAllocationPolicy::validateAmount($amountRaw,min($paymentRemaining,$invoiceRemaining));
             $insert=$this->db->prepare("INSERT INTO inv_supplier_payment_allocations(tenant_id,institution_id,supplier_payment_id,supplier_invoice_id,amount,allocated_by_user_id) VALUES(?,?,?,?,?,?)");
             $insert->execute([$tenant,$institution,$paymentId,$invoiceId,$amount,$user->userId]);
             $allocationId=(int)$this->db->lastInsertId();
