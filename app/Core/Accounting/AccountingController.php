@@ -34,9 +34,26 @@ final class AccountingController
         $canCreate=$this->allows($user,$context,'accounting.journals.create');
         $canPost=$this->allows($user,$context,'accounting.journals.post');
         $canReverse=$this->allows($user,$context,'accounting.journals.reverse');
+        $canMappings=$this->allows($user,$context,'accounting.mappings.manage');
+        $mappings=$this->rows('SELECT source_key,debit_account_id,credit_account_id,status FROM acc_source_mappings WHERE tenant_id=? AND institution_id=?',[$tenant,$institution]);
+        $mappingByKey=[];foreach($mappings as $mapping)$mappingByKey[$mapping['source_key']]=$mapping;
+        $pending=(int)$this->rows("SELECT COUNT(*) AS total FROM acc_source_events WHERE tenant_id=? AND institution_id=? AND status='pending'",[$tenant,$institution])[0]['total'];
         $html='<h1>Accounting &amp; general ledger</h1><p>Institution-scoped chart of accounts, double-entry vouchers and trial balance.</p><p><a href="/dashboard">Dashboard</a> · <a href="/students/fees?institution_id='.$institution.'">Student fees</a> · <a href="/admissions/finance?institution_id='.$institution.'">Admission finance</a></p>';
         if($canAccounts){
             $html.='<section><h2>Create account</h2><form method="post" action="/accounting/accounts">'.$this->hidden($context).'<label>Account code <input name="account_code" maxlength="30" required></label><label>Account name <input name="account_name" maxlength="160" required></label><label>Type <select name="account_type" required><option value="asset">Asset</option><option value="liability">Liability</option><option value="equity">Equity</option><option value="income">Income</option><option value="expense">Expense</option></select></label><button>Create account</button></form></section>';
+        }
+        if($canMappings){
+            $html.='<section><h2>Automatic posting mappings</h2><p>Map each operational transaction to the debit and credit accounts used by your institution. Collections require an asset debit and income credit; payroll payments require an expense debit and asset credit. Refunds debit an income/expense account and credit an asset account.</p>';
+            $sources=['student_fee_collection'=>'Student / admission fee collection','transport_fee_collection'=>'Transport fee collection','payroll_payment'=>'Payroll payment','fee_refund'=>'Processed fee refund'];
+            foreach($sources as $key=>$label){
+                $current=$mappingByKey[$key]??[];
+                $html.='<form method="post" action="/accounting/mappings">'.$this->hidden($context).'<input type="hidden" name="source_key" value="'.$this->e($key).'"><strong>'.$this->e($label).'</strong><label>Debit account <select name="debit_account_id" required><option value="">Select account</option>';
+                foreach($accounts as $a)if($a['status']==='active')$html.='<option value="'.(int)$a['account_id'].'"'.((int)($current['debit_account_id']??0)===(int)$a['account_id']?' selected':'').'>'.$this->e($a['account_code'].' — '.$a['account_name'].' ('.$a['account_type'].')').'</option>';
+                $html.='</select></label><label>Credit account <select name="credit_account_id" required><option value="">Select account</option>';
+                foreach($accounts as $a)if($a['status']==='active')$html.='<option value="'.(int)$a['account_id'].'"'.((int)($current['credit_account_id']??0)===(int)$a['account_id']?' selected':'').'>'.$this->e($a['account_code'].' — '.$a['account_name'].' ('.$a['account_type'].')').'</option>';
+                $html.='</select></label><button>Save mapping and post pending entries</button></form>';
+            }
+            $html.='<p>Pending source transactions: <strong>'.$pending.'</strong>. Entries in currencies other than INR remain pending until multi-currency accounting is supported.</p></section>';
         }
         if($canCreate && count($accounts)>=2){
             $html.='<section><h2>New journal voucher</h2><form method="post" action="/accounting/journals">'.$this->hidden($context).'<label>Date <input type="date" name="journal_date" value="'.gmdate('Y-m-d').'" required></label><label>Narration <input name="narration" maxlength="500" required></label><p>Enter at least two lines. Use only one amount column on each line.</p><table><tr><th>Account</th><th>Description</th><th>Debit</th><th>Credit</th></tr>';
@@ -79,6 +96,36 @@ final class AccountingController
             return $this->back($context);
         }catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
         catch(Throwable $e){error_log('Accounting account create failed: '.$e->getMessage());return Response::html('Unable to create account. Check that the account code is unique.',409);}
+    }
+
+    public function saveMapping(Request $request): Response
+    {
+        if(!$this->csrf($request))return Response::html('Invalid session token.',419);
+        $scope=$this->scope($request,'accounting.mappings.manage');if($scope instanceof Response)return $scope;[$user,$context]=$scope;
+        $source=$this->input($request,'source_key');$debit=$this->id($request,'debit_account_id');$credit=$this->id($request,'credit_account_id');
+        $allowed=['student_fee_collection','transport_fee_collection','payroll_payment','fee_refund'];
+        if(!in_array($source,$allowed,true)||$debit<1||$credit<1||$debit===$credit)return Response::html('Choose a supported source and two different accounts.',422);
+        try{
+            $this->db->beginTransaction();
+            $q=$this->db->prepare("SELECT account_id,account_type FROM acc_accounts WHERE tenant_id=? AND institution_id=? AND status='active' AND account_id IN (?,?)");
+            $q->execute([$user->tenantId,$context->institutionId,$debit,$credit]);$rows=$q->fetchAll(PDO::FETCH_KEY_PAIR);
+            if(count($rows)!==2)throw new InvalidArgumentException('Both accounts must be active and belong to this institution.');
+            $debitType=$rows[$debit]??null;$creditType=$rows[$credit]??null;
+            $valid=match($source){
+                'student_fee_collection','transport_fee_collection'=>$debitType==='asset'&&$creditType==='income',
+                'payroll_payment'=>$debitType==='expense'&&$creditType==='asset',
+                'fee_refund'=>in_array($debitType,['income','expense'],true)&&$creditType==='asset',
+                default=>false,
+            };
+            if(!$valid)throw new InvalidArgumentException('The selected account types do not match this transaction type.');
+            $q=$this->db->prepare("INSERT INTO acc_source_mappings(tenant_id,institution_id,source_key,debit_account_id,credit_account_id,status,created_by_user_id,updated_by_user_id) VALUES(?,?,?,?,?,'active',?,?) ON DUPLICATE KEY UPDATE debit_account_id=VALUES(debit_account_id),credit_account_id=VALUES(credit_account_id),status='active',updated_by_user_id=VALUES(updated_by_user_id)");
+            $q->execute([$user->tenantId,$context->institutionId,$source,$debit,$credit,$user->userId,$user->userId]);
+            $posted=AccountingSourcePoster::postPending($this->db,$user->tenantId,(int)$context->institutionId);
+            $this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.source_mapping.saved','acc_source_mappings',$debit);
+            $this->db->commit();
+            return Response::html('<p>Mapping saved. '.$posted.' pending source entries posted.</p><p><a href="/accounting?institution_id='.(int)$context->institutionId.'">Return to accounting</a></p>');
+        }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Accounting source mapping failed: '.$e->getMessage());return Response::html('Unable to save accounting mapping.',409);}
     }
 
     public function createJournal(Request $request): Response
