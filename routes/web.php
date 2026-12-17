@@ -298,6 +298,9 @@ return static function (Router $router): void {
 
     $accounting = static fn (): AccountingController => new AccountingController(Connection::connect());
     $router->get('/accounting', static fn (Request $request): Response => $accounting()->index($request));
+    $cashFlow = static fn (): CashFlowStatementController => new CashFlowStatementController(Connection::connect());
+    $router->get('/accounting/cash-flow', static fn (Request $request): Response => $cashFlow()->index($request));
+    $router->post('/accounting/cash-flow/classification', static fn (Request $request): Response => $cashFlow()->saveClassification($request));
     $router->post('/accounting/accounts', static fn (Request $request): Response => $accounting()->createAccount($request));
     $router->post('/accounting/mappings', static fn (Request $request): Response => $accounting()->saveMapping($request));
     $router->post('/accounting/payroll-accrual-mapping', static fn (Request $request): Response => $accounting()->savePayrollAccrualMapping($request));

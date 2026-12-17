@@ -463,3 +463,12 @@ The general ledger presents an institution-scoped income statement for a selecte
 - Allocation requests lock both records and run in one transaction; they require the same purchase order and create an audit event.
 - The payables ageing report now reduces invoice balances only by saved allocations. Historical supplier payments remain unallocated until assigned; no synthetic FIFO allocation is assumed.
 - Existing supplier-payment ledger postings are unchanged. Allocating a payment does not create a second journal voucher.
+
+
+### 055 — Accounting cash-flow statement classifications
+
+- Adds one institution-scoped classification per ledger account: cash/bank, operating, investing, financing, or excluded.
+- Classification changes require the dedicated `accounting.cash_flow.manage` permission, provisioned to tenant and institution administrators, and are audited.
+- The cash-flow statement allocates each posted journal's net cash movement across counterpart account classifications using integer cents; unclassified counterpart movements remain visible rather than being silently assigned.
+- Opening and closing cash/bank balances are derived from posted ledger lines, with reversal timing respected for historical report dates. The statement displays the difference between ledger cash movement and categorized cash flows.
+- Institutions must explicitly classify their cash/bank and counterpart accounts before treating the report as complete. This is a management report, not a statutory cash-flow filing.

@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(176, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(177, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(55, $migrationCount, 'All fifty-five numbered migrations must be recorded.');
+assertSameValue(56, $migrationCount, 'All fifty-six numbered migrations must be recorded.');
 
 $allocationTable = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='inv_supplier_payment_allocations'")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['inv_supplier_payment_allocations'], $allocationTable, 'Supplier invoice payment allocation table is missing.');
@@ -377,10 +377,14 @@ assertSameValue(['canteen.attendance.manage','canteen.attendance.view','canteen.
 $accountingTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('acc_accounts','acc_journal_lines','acc_journals')")->fetchAll(PDO::FETCH_COLUMN);
 sort($accountingTables, SORT_STRING);
 assertSameValue(['acc_accounts','acc_journal_lines','acc_journals'], $accountingTables, 'Accounting ledger tables are incomplete.');
+$cashFlowTable = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='acc_cash_flow_classifications'")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['acc_cash_flow_classifications'], $cashFlowTable, 'Cash-flow classification table is incomplete.');
+$cashFlowForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='acc_cash_flow_classifications' AND referenced_table_name IS NOT NULL")->fetchColumn();
+assertSameValue(2, $cashFlowForeignKeys, 'Cash-flow classifications must enforce account and actor foreign keys.');
 $sourceMappingTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('acc_source_mappings','acc_source_events') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['acc_source_events','acc_source_mappings'], $sourceMappingTables, 'Accounting source integration tables are incomplete.');
 $accountingPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'accounting.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
-assertSameValue(['accounting.accounts.manage','accounting.bank_reconciliation.manage','accounting.bank_reconciliation.view','accounting.journals.create','accounting.journals.post','accounting.journals.reverse','accounting.mappings.manage','accounting.payroll_accrual.manage','accounting.view','accounting.year_end.close'], $accountingPermissions, 'Accounting permissions are incomplete.');
+assertSameValue(['accounting.accounts.manage','accounting.bank_reconciliation.manage','accounting.bank_reconciliation.view','accounting.cash_flow.manage','accounting.journals.create','accounting.journals.post','accounting.journals.reverse','accounting.mappings.manage','accounting.payroll_accrual.manage','accounting.view','accounting.year_end.close'], $accountingPermissions, 'Accounting permissions are incomplete.');
 
 $yearEndTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='acc_year_end_closings'")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['acc_year_end_closings'], $yearEndTables, 'Year-end closing table is incomplete.');
