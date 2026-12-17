@@ -116,7 +116,7 @@ final class InventoryController
                 $html .= '<tr><td>'.$this->e($o['order_number']).'</td><td>'.$this->e($o['supplier_name']).'</td><td>'.$this->e($o['order_date']).'</td><td>'.$this->e((string)($o['expected_date']??'—')).'</td><td>'.(int)$o['line_count'].'</td><td>'.number_format((float)$o['order_total'],2).'</td><td>'.number_format($receivedCents/100,2).'</td><td>'.number_format($invoicedCents/100,2).' ('.(int)$o['invoice_count'].')</td><td>'.number_format($paidCents/100,2).'</td><td>'.number_format($uninvoicedCents/100,2).'</td><td>'.number_format($outstandingCents/100,2).'</td><td>'.$this->e($o['status']);
                 if ($o['status']==='requested' && $canPurchaseApprove) $html .= '<form method="post" action="/inventory/purchase-order/approve">'.$this->hidden($context).'<input type="hidden" name="purchase_order_id" value="'.(int)$o['purchase_order_id'].'"><button>Approve request</button></form>';
                 if ($canPurchaseManage && $uninvoicedCents>0 && $receivedCents>0) {
-                    $html .= '<form method="post" action="/inventory/purchase-order/invoice">'.$this->hidden($context).'<input type="hidden" name="purchase_order_id" value="'.(int)$o['purchase_order_id'].'"><strong>Register supplier invoice</strong><label>Invoice number<input name="supplier_invoice_number" maxlength="100" required></label><label>Invoice date<input type="date" name="invoice_date" value="'.gmdate('Y-m-d').'" required></label><label>Due date<input type="date" name="due_date"></label><label>Invoice amount (INR)<input type="number" name="invoice_amount" min="0.01" max="'.number_format($uninvoicedCents/100,2,'.','').'" step="0.01" required></label><label>Notes<input name="notes" maxlength="500"></label><button>Verify invoice against received value</button></form>';
+                    $html .= '<form method="post" action="/inventory/purchase-order/invoice">'.$this->hidden($context).'<input type="hidden" name="purchase_order_id" value="'.(int)$o['purchase_order_id'].'"><strong>Register supplier invoice</strong><label>Invoice number<input name="supplier_invoice_number" maxlength="100" required></label><label>Supplier GSTIN (optional)<input name="supplier_gstin" maxlength="15" pattern="[0-9A-Za-z]{15}"></label><label>Place-of-supply state code<input name="place_of_supply_state_code" inputmode="numeric" pattern="(0[1-9]|[1-2][0-9]|3[0-8]|97)" maxlength="2" required></label><label>Invoice date<input type="date" name="invoice_date" value="'.gmdate('Y-m-d').'" required></label><label>Due date<input type="date" name="due_date"></label><label>Invoice total (INR)<input type="number" name="invoice_amount" min="0.01" max="'.number_format($uninvoicedCents/100,2,'.','').'" step="0.01" required></label><label>Taxable value (INR)<input type="number" name="taxable_amount" min="0.01" step="0.01" required></label><label>CGST (INR)<input type="number" name="cgst_amount" min="0" step="0.01" value="0.00" required></label><label>SGST/UTGST (INR)<input type="number" name="sgst_amount" min="0" step="0.01" value="0.00" required></label><label>IGST (INR)<input type="number" name="igst_amount" min="0" step="0.01" value="0.00" required></label><label>Notes<input name="notes" maxlength="500"></label><p>Taxable value plus the applicable GST components must equal the invoice total. Enter either IGST or equal CGST and SGST/UTGST amounts.</p><button>Verify invoice against received value</button></form>';
                 }
                 if ($canPurchaseManage && $outstandingCents>0 && $paymentMethods!==[]) {
                     $html .= '<form method="post" action="/inventory/purchase-order/payment">'.$this->hidden($context).'<input type="hidden" name="purchase_order_id" value="'.(int)$o['purchase_order_id'].'"><label>Payment method<select name="payment_method_id" required>';
@@ -130,14 +130,14 @@ final class InventoryController
             $html .= '</table></section>';
 
             $supplierInvoices = $this->rows(
-                "SELECT si.supplier_invoice_number,si.invoice_date,si.due_date,si.invoice_amount,si.status,s.supplier_name,p.order_number
+                "SELECT si.supplier_invoice_number,si.supplier_gstin,si.place_of_supply_state_code,si.invoice_date,si.due_date,si.invoice_amount,si.taxable_amount,si.cgst_amount,si.sgst_amount,si.igst_amount,si.status,s.supplier_name,p.order_number
                  FROM inv_supplier_invoices si
                  INNER JOIN inv_suppliers s ON s.tenant_id=si.tenant_id AND s.institution_id=si.institution_id AND s.supplier_id=si.supplier_id
                  INNER JOIN inv_purchase_orders p ON p.tenant_id=si.tenant_id AND p.institution_id=si.institution_id AND p.purchase_order_id=si.purchase_order_id
                  WHERE si.tenant_id=? AND si.institution_id=? ORDER BY si.invoice_date DESC,si.supplier_invoice_id DESC LIMIT 500",
                 [$tenant,$institution]
             );
-            $html .= '<section><h2>Supplier invoice register</h2>'.$this->table($supplierInvoices,['supplier_name'=>'Supplier','supplier_invoice_number'=>'Invoice number','order_number'=>'Purchase order','invoice_date'=>'Invoice date','due_date'=>'Due date','invoice_amount'=>'Amount (INR)','status'=>'Status']).'</section>';
+            $html .= '<section><h2>Supplier invoice register</h2>'.$this->table($supplierInvoices,['supplier_name'=>'Supplier','supplier_invoice_number'=>'Invoice number','supplier_gstin'=>'GSTIN','place_of_supply_state_code'=>'POS state','order_number'=>'Purchase order','invoice_date'=>'Invoice date','due_date'=>'Due date','taxable_amount'=>'Taxable (INR)','cgst_amount'=>'CGST','sgst_amount'=>'SGST/UTGST','igst_amount'=>'IGST','invoice_amount'=>'Total (INR)','status'=>'Status']).'</section>';
 
             if ($canPurchaseManage) {
                 $receivable = $this->rows(
@@ -338,8 +338,15 @@ final class InventoryController
             $invoiceDate=$this->required($request,'invoice_date',10);
             $dueDate=$this->optional($request,'due_date',10);
             $amountRaw=$this->required($request,'invoice_amount',20);
+            $taxableRaw=$this->required($request,'taxable_amount',20);
+            $cgstRaw=$this->required($request,'cgst_amount',20);
+            $sgstRaw=$this->required($request,'sgst_amount',20);
+            $igstRaw=$this->required($request,'igst_amount',20);
+            $stateCode=$this->required($request,'place_of_supply_state_code',2);
+            $supplierGstin=$this->optional($request,'supplier_gstin',15);
             $notes=$this->optional($request,'notes',500);
             $dates=InventorySupplierInvoicePolicy::validateDates($invoiceDate,$dueDate);
+            $tax=InventorySupplierInvoicePolicy::validateTaxBreakdown($amountRaw,$taxableRaw,$cgstRaw,$sgstRaw,$igstRaw,$stateCode,$supplierGstin);
             $this->db->beginTransaction();
             $order=$this->one("SELECT p.purchase_order_id,p.order_number,p.supplier_id,p.status FROM inv_purchase_orders p WHERE p.tenant_id=? AND p.institution_id=? AND p.purchase_order_id=? FOR UPDATE",[$tenant,$institution,$orderId]);
             if(!$order||in_array($order['status'],['requested','cancelled'],true))throw new InvalidArgumentException('Select an approved supplier order with received stock.');
@@ -348,8 +355,8 @@ final class InventoryController
             $available=(int)round((float)$received['total']*100)-(int)round((float)$invoiced['total']*100);
             $amount=InventorySupplierInvoicePolicy::validateAmount($amountRaw,$available);
             $invoiceNumber=trim($invoiceNumber);
-            $q=$this->db->prepare("INSERT INTO inv_supplier_invoices(tenant_id,institution_id,supplier_id,purchase_order_id,supplier_invoice_number,invoice_date,due_date,invoice_amount,currency_code,status,notes,verified_by_user_id,verified_at) VALUES(?,?,?,?,?,?,?,?,'INR','verified',?,?,UTC_TIMESTAMP(6))");
-            $q->execute([$tenant,$institution,(int)$order['supplier_id'],$orderId,$invoiceNumber,$dates['invoice_date'],$dates['due_date'],$amount,$notes,$user->userId]);
+            $q=$this->db->prepare("INSERT INTO inv_supplier_invoices(tenant_id,institution_id,supplier_id,purchase_order_id,supplier_invoice_number,supplier_gstin,place_of_supply_state_code,invoice_date,due_date,invoice_amount,taxable_amount,cgst_amount,sgst_amount,igst_amount,currency_code,status,notes,verified_by_user_id,verified_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,'INR','verified',?,?,UTC_TIMESTAMP(6))");
+            $q->execute([$tenant,$institution,(int)$order['supplier_id'],$orderId,$invoiceNumber,$tax['supplier_gstin'],$tax['place_of_supply_state_code'],$dates['invoice_date'],$dates['due_date'],$amount,$tax['taxable_amount'],$tax['cgst_amount'],$tax['sgst_amount'],$tax['igst_amount'],$notes,$user->userId]);
             $invoiceId=(int)$this->db->lastInsertId();
             $this->audit($tenant,$institution,$user->userId,'inventory.supplier.invoice.verified','inv_supplier_invoices',$invoiceId);
             $this->db->commit();
