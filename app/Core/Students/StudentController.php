@@ -122,19 +122,19 @@ final class StudentController
         $studentId=$this->id($request,'student_id');$enrollmentId=$this->id($request,'enrollment_id');
         try {
             $validated=StudentCertificatePolicy::validate($this->input($request,'certificate_type'),$this->input($request,'purpose'),$this->input($request,'issue_date'));
-            if($studentId<1||$enrollmentId<1)throw new \\InvalidArgumentException('Select a valid student and enrollment.');
+            if($studentId<1||$enrollmentId<1)throw new \InvalidArgumentException('Select a valid student and enrollment.');
             $this->db->beginTransaction();
             $q=$this->db->prepare("SELECT s.student_id FROM stu_students s INNER JOIN stu_student_enrollments e ON e.tenant_id=s.tenant_id AND e.student_id=s.student_id WHERE s.tenant_id=? AND s.student_id=? AND s.deleted_at IS NULL AND s.status='active' AND e.institution_id=? AND e.enrollment_id=? AND e.status='active' FOR UPDATE");
             $q->execute([$tenant,$studentId,$institution,$enrollmentId]);
-            if(!$q->fetchColumn())throw new \\InvalidArgumentException('An active student and active enrollment in this institution are required.');
+            if(!$q->fetchColumn())throw new \InvalidArgumentException('An active student and active enrollment in this institution are required.');
             $number=StudentCertificatePolicy::certificateNumber($validated['issue_date'],bin2hex(random_bytes(6)));
             $q=$this->db->prepare('INSERT INTO stu_student_certificates (tenant_id,institution_id,student_id,enrollment_id,certificate_number,certificate_type,purpose,issue_date,issued_by_user_id) VALUES (?,?,?,?,?,?,?,?,?)');
             $q->execute([$tenant,$institution,$studentId,$enrollmentId,$number,$validated['certificate_type'],$validated['purpose'],$validated['issue_date'],$user->userId]);
             $this->db->commit();
-        } catch(\\Throwable $e) {
+        } catch(\Throwable $e) {
             if($this->db->inTransaction())$this->db->rollBack();
             error_log('Student certificate issuance failed: '.$e->getMessage());
-            return Response::html($e instanceof \\InvalidArgumentException?$this->e($e->getMessage()):'Unable to issue the student certificate.',422);
+            return Response::html($e instanceof \InvalidArgumentException?$this->e($e->getMessage()):'Unable to issue the student certificate.',422);
         }
         return Response::redirect('/students/view?institution_id='.$institution.'&student_id='.$studentId);
     }
