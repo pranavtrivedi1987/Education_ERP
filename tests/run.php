@@ -39,6 +39,29 @@ $test('canteen order payment settlement requires asset-to-asset accounting', sta
     }
 });
 
+$test('inventory supplier payments enforce exact cents and outstanding received liabilities', static function () use ($assert): void {
+    $assert(EducationERP\\Core\\Inventory\\InventorySupplierPaymentPolicy::validateAmount('25.5',2550)==='25.50','Supplier payment must normalize to exact cents.');
+    $assert(EducationERP\\Core\\Inventory\\InventorySupplierPaymentPolicy::validateAmount('0.01',1)==='0.01','One-cent supplier payment must be accepted.');
+    foreach (['0','0.001','-1','1.999','abc'] as $amount) {
+        $rejected=false;
+        try { EducationERP\\Core\\Inventory\\InventorySupplierPaymentPolicy::validateAmount($amount,1000); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid supplier payment must be rejected: '.$amount);
+    }
+    $rejected=false;
+    try { EducationERP\\Core\\Inventory\\InventorySupplierPaymentPolicy::validateAmount('10.01',1000); }
+    catch (InvalidArgumentException) { $rejected=true; }
+    $assert($rejected,'Supplier payments exceeding received liability must be rejected.');
+});
+
+$test('inventory supplier settlement requires liability-to-asset accounting', static function () use ($assert): void {
+    $assert(EducationERP\\Core\\Accounting\\AccountingSourcePolicy::supports('inventory_supplier_payment'),'Supplier payment source must be supported.');
+    $assert(EducationERP\\Core\\Accounting\\AccountingSourcePolicy::validMapping('inventory_supplier_payment','liability','asset'),'Supplier settlement must debit payable and credit cash/bank.');
+    foreach ([['asset','liability'],['income','asset'],['liability','income'],['expense','asset']] as [$debit,$credit]) {
+        $assert(!EducationERP\\Core\\Accounting\\AccountingSourcePolicy::validMapping('inventory_supplier_payment',$debit,$credit),'Invalid supplier settlement mapping must be rejected.');
+    }
+});
+
 $test('operational accounting mappings enforce correct debit and credit account types', static function () use ($assert): void {
     $valid = [
         ['hostel_fee_collection','asset','income'],
