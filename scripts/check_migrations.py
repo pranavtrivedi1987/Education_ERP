@@ -52,6 +52,7 @@ EXPECTED_TABLES = {
     "037_hostel_visitor_management.sql": 1,
     "038_canteen_mess_management.sql": 5,
     "039_accounting_ledger_foundation.sql": 3,
+    "040_accounting_source_integration.sql": 1,
 }
 
 
