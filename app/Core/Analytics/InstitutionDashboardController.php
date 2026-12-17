@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Analytics;
+namespace EducationERP\Core\Analytics;
 
-use EducationERP\\Core\\Auth\\AuthenticationGuard;
-use EducationERP\\Core\\Auth\\AuthorizationException;
-use EducationERP\\Core\\Auth\\AuthorizationService;
-use EducationERP\\Core\\Http\\Request;
-use EducationERP\\Core\\Http\\Response;
-use EducationERP\\Core\\MultiTenancy\\TenantContextResolver;
+use EducationERP\Core\Auth\AuthenticationGuard;
+use EducationERP\Core\Auth\AuthorizationException;
+use EducationERP\Core\Auth\AuthorizationService;
+use EducationERP\Core\Http\Request;
+use EducationERP\Core\Http\Response;
+use EducationERP\Core\MultiTenancy\TenantContextResolver;
 use PDO;
 
 final class InstitutionDashboardController
@@ -118,7 +118,7 @@ final class InstitutionDashboardController
         $from = is_string($from) && $from !== '' ? $from : gmdate('Y-m-01');
         $to = is_string($to) && $to !== '' ? $to : gmdate('Y-m-d');
         foreach ([$from, $to] as $date) {
-            $parsed = \\DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+            $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
             if (!$parsed || $parsed->format('Y-m-d') !== $date) return [null, null];
         }
         if ($from > $to) return [null, null];
