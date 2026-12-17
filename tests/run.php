@@ -843,7 +843,7 @@ $test('generic reversal synchronizes linked accounting source-event state', stat
     $assert(is_string($controller), 'Accounting controller source must be readable.');
     $assert(str_contains($controller, "UPDATE acc_source_events SET status='reversed'"), 'Reversing a source-linked journal must mark its source event reversed.');
     $assert(str_contains($controller, "AND status='posted' AND journal_id=?"), 'Only the posted source event linked to the original journal may be updated.');
-    $assert(str_contains($controller, "if($eventUpdate->rowCount()!==1)"), 'A missing or changed source event must abort the journal reversal transaction.');
+    $assert(str_contains($controller, 'if($eventUpdate->rowCount()!==1)'), 'A missing or changed source event must abort the journal reversal transaction.');
 });
 
 $test('accounting policy validates chart-of-account definitions', static function () use ($assert): void {
