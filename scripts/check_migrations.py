@@ -67,6 +67,7 @@ EXPECTED_TABLES = {
     "052_announcements_and_in_app_notifications.sql": 1,
     "053_external_notification_delivery.sql": 2,
     "054_inventory_supplier_invoice_payment_allocations.sql": 1,
+    "055_accounting_cash_flow_classifications.sql": 1,
 }
 
 
