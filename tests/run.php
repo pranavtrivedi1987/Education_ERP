@@ -704,6 +704,16 @@ $test('canteen policy validates meal session dates and times', static function (
 });
 
 
+$test('canteen order fulfilment permits only placed-to-fulfilled transitions', static function () use ($assert): void {
+    EducationERP\\Core\\Canteen\\CanteenPolicy::validateOrderTransition('placed','fulfilled');
+    foreach ([['placed','placed'],['fulfilled','fulfilled'],['fulfilled','placed'],['cancelled','fulfilled'],['cancelled','placed'],['draft','fulfilled']] as [$current,$next]) {
+        $rejected=false;
+        try { EducationERP\\Core\\Canteen\\CanteenPolicy::validateOrderTransition($current,$next); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Only an active placed order may be fulfilled once.');
+    }
+});
+
 $test('accounting policy validates chart-of-account definitions', static function () use ($assert): void {
     $account = EducationERP\Core\Accounting\AccountingPolicy::validateAccount(' cash-001 ','Cash at bank','asset');
     $assert($account['account_code'] === 'CASH-001' && $account['account_type'] === 'asset', 'Account code must normalize and retain its type.');
