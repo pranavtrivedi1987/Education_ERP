@@ -1031,5 +1031,20 @@ $test('supplier payables ageing policy validates as-of dates', static function (
     }
 });
 
+$test('supplier invoice payment allocation enforces exact cents and both outstanding limits', static function () use ($assert): void {
+    $assert(EducationERP\Core\Inventory\SupplierPaymentAllocationPolicy::validateAmount('12.5',1250)==='12.50','Allocation amounts must normalize to exact cents.');
+    $assert(EducationERP\Core\Inventory\SupplierPaymentAllocationPolicy::validateAmount('0.01',1)==='0.01','One-cent allocation must be accepted.');
+    foreach (['0','0.001','-1','1.999','abc'] as $amount) {
+        $rejected=false;
+        try { EducationERP\Core\Inventory\SupplierPaymentAllocationPolicy::validateAmount($amount,1000); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid allocation amount must be rejected: '.$amount);
+    }
+    $rejected=false;
+    try { EducationERP\Core\Inventory\SupplierPaymentAllocationPolicy::validateAmount('10.01',1000); }
+    catch (InvalidArgumentException) { $rejected=true; }
+    $assert($rejected,'Allocation exceeding either remaining payment or invoice balance must be rejected.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);

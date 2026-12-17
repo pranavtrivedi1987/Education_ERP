@@ -454,3 +454,12 @@ The general ledger presents an institution-scoped income statement for a selecte
 - Uses existing institution payment methods, payment records, receipt numbering, tenant/institution foreign keys, audit events, and CSRF-protected order-management permission.
 - Creates an accounting source event for each payment. Configure the **Canteen order payment settlement** mapping to debit a cash/bank asset and credit the canteen receivable asset. The sale mapping remains separate and credits canteen income.
 - Payments are recorded in INR. Historical canteen orders are not automatically backfilled or marked paid.
+
+
+### 054 — Supplier invoice payment allocations
+
+- Adds institution-scoped, append-only allocation records linking posted supplier payments to verified supplier invoices.
+- One payment can settle multiple invoices, and one invoice can be settled by multiple payments. Allocation amounts are bounded by both remaining payment value and remaining invoice value.
+- Allocation requests lock both records and run in one transaction; they require the same purchase order and create an audit event.
+- The payables ageing report now reduces invoice balances only by saved allocations. Historical supplier payments remain unallocated until assigned; no synthetic FIFO allocation is assumed.
+- Existing supplier-payment ledger postings are unchanged. Allocating a payment does not create a second journal voucher.

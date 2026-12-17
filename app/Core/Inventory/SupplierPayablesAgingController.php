@@ -39,30 +39,28 @@ final class SupplierPayablesAgingController
 
         $sql="SELECT i.supplier_invoice_id,i.purchase_order_id,i.supplier_invoice_number,i.invoice_date,i.due_date,
                      i.invoice_amount,i.currency_code,s.supplier_code,s.supplier_name,p.order_number,
-                     COALESCE(pay.paid_total,0) AS purchase_order_paid
+                     COALESCE(alloc.allocated_total,0) AS invoice_paid
               FROM inv_supplier_invoices i
               INNER JOIN inv_suppliers s ON s.tenant_id=i.tenant_id AND s.institution_id=i.institution_id AND s.supplier_id=i.supplier_id
               INNER JOIN inv_purchase_orders p ON p.tenant_id=i.tenant_id AND p.institution_id=i.institution_id AND p.purchase_order_id=i.purchase_order_id
               LEFT JOIN (
-                  SELECT tenant_id,institution_id,purchase_order_id,SUM(amount) AS paid_total
-                  FROM inv_supplier_payments WHERE tenant_id=? AND institution_id=? AND status='posted'
-                  GROUP BY tenant_id,institution_id,purchase_order_id
-              ) pay ON pay.tenant_id=i.tenant_id AND pay.institution_id=i.institution_id AND pay.purchase_order_id=i.purchase_order_id
+                  SELECT tenant_id,institution_id,supplier_invoice_id,SUM(amount) AS allocated_total
+                  FROM inv_supplier_payment_allocations
+                  WHERE tenant_id=? AND institution_id=?
+                  GROUP BY tenant_id,institution_id,supplier_invoice_id
+              ) alloc ON alloc.tenant_id=i.tenant_id AND alloc.institution_id=i.institution_id AND alloc.supplier_invoice_id=i.supplier_invoice_id
               WHERE i.tenant_id=? AND i.institution_id=? AND i.status='verified' AND i.invoice_date<=?
               ORDER BY i.purchase_order_id,i.invoice_date,i.supplier_invoice_id LIMIT 1000";
         $query=$this->db->prepare($sql);
         $query->execute([$user->tenantId,(int)$context->institutionId,$user->tenantId,(int)$context->institutionId,$asOf]);
         $sourceRows=$query->fetchAll(PDO::FETCH_ASSOC);
 
-        // Payments belong to purchase orders, not individual invoices. FIFO is a reporting allocation only.
-        $paidRemaining=[];$rows=[];
+        // Only persisted invoice-level allocations reduce an invoice balance. Older unallocated payments remain visible in the purchase-order register for manual allocation.
+        $rows=[];
         $totals=['invoiced'=>0.0,'paid_allocated'=>0.0,'outstanding'=>0.0,'not_due'=>0.0,'days_1_30'=>0.0,'days_31_60'=>0.0,'days_61_90'=>0.0,'days_over_90'=>0.0,'no_due_date'=>0.0,'invoice_count'=>0];
         foreach($sourceRows as $source){
-            $po=(string)$source['purchase_order_id'];
-            if(!array_key_exists($po,$paidRemaining))$paidRemaining[$po]=(float)$source['purchase_order_paid'];
             $amount=(float)$source['invoice_amount'];
-            $allocated=min($amount,max(0.0,$paidRemaining[$po]));
-            $paidRemaining[$po]=max(0.0,$paidRemaining[$po]-$allocated);
+            $allocated=min($amount,max(0.0,(float)$source['invoice_paid']));
             $outstanding=max(0.0,$amount-$allocated);
             $due=$source['due_date'];$bucket='no_due_date';$days=null;
             if($due!==null&&$due!==''){
@@ -80,16 +78,16 @@ final class SupplierPayablesAgingController
             $totals['outstanding']+=$outstanding;$totals[$bucket]+=$outstanding;
         }
         if($this->input($request,'export')==='csv'){
-            $csv="\xEF\xBB\xBF".$this->csvRow(['Supplier code','Supplier','Purchase order','Invoice number','Invoice date','Due date','Days overdue','Invoice amount','FIFO paid allocation','Outstanding','Ageing bucket','Currency']);
+            $csv="\xEF\xBB\xBF".$this->csvRow(['Supplier code','Supplier','Purchase order','Invoice number','Invoice date','Due date','Days overdue','Invoice amount','Allocated payments','Outstanding','Ageing bucket','Currency']);
             foreach($rows as $row)$csv.=$this->csvRow([$row['supplier_code'],$row['supplier_name'],$row['order_number'],$row['supplier_invoice_number'],$row['invoice_date'],$row['due_date']??'',$row['days_overdue']??'',$row['invoice_amount'],$row['allocated_paid'],$row['outstanding'],$row['aging_bucket'],$row['currency_code']]);
             return Response::download($csv,'supplier-payables-aging-'.$asOf.'.csv','text/csv');
         }
         $labels=['not_due'=>'Not due','days_1_30'=>'1–30 days','days_31_60'=>'31–60 days','days_61_90'=>'61–90 days','days_over_90'=>'Over 90 days','no_due_date'=>'No due date'];
-        $html='<h1>Supplier payables ageing</h1><p>Outstanding verified supplier invoices grouped by due-date age. Supplier payments are recorded against purchase orders, not individual invoices; this report allocates order payments FIFO by invoice date for presentation only. It does not create accounting allocations.</p>'
+        $html='<h1>Supplier payables ageing</h1><p>Outstanding verified supplier invoices grouped by due-date age. Only payment amounts explicitly allocated to each verified invoice reduce its outstanding balance. Unallocated supplier payments remain unapplied until assigned in the purchase-order register.</p>'
             .'<p><a href="/inventory?institution_id='.(int)$context->institutionId.'">Inventory</a> · <a href="/inventory/reports/supplier-gst?institution_id='.(int)$context->institutionId.'">Supplier GST register</a> · <a href="/dashboard">Dashboard</a></p>'
             .'<form method="get" action="/inventory/reports/supplier-payables-aging"><input type="hidden" name="institution_id" value="'.(int)$context->institutionId.'"><label>Ageing as of <input type="date" name="as_of" value="'.$this->e($asOf).'" required></label><button>Apply</button></form>'
             .'<p><a href="/inventory/reports/supplier-payables-aging?institution_id='.(int)$context->institutionId.'&as_of='.$this->e($asOf).'&export=csv">Export CSV</a></p>'
-            .'<section><h2>Summary as of '.$this->e($asOf).'</h2><p>Invoices: '.(int)$totals['invoice_count'].' · Invoiced: ₹'.number_format($totals['invoiced'],2).' · FIFO paid allocation: ₹'.number_format($totals['paid_allocated'],2).' · Outstanding: ₹'.number_format($totals['outstanding'],2).'</p><table><tr><th>Ageing bucket</th><th>Outstanding</th></tr>';
+            .'<section><h2>Summary as of '.$this->e($asOf).'</h2><p>Invoices: '.(int)$totals['invoice_count'].' · Invoiced: ₹'.number_format($totals['invoiced'],2).' · Allocated payments: ₹'.number_format($totals['paid_allocated'],2).' · Outstanding: ₹'.number_format($totals['outstanding'],2).'</p><table><tr><th>Ageing bucket</th><th>Outstanding</th></tr>';
         foreach($labels as $key=>$label)$html.='<tr><td>'.$label.'</td><td>₹'.number_format($totals[$key],2).'</td></tr>';
         $html.='</table></section><p>Maximum 1,000 invoice rows are shown. Summary totals reflect the displayed rows.</p><div style="overflow-x:auto"><table><tr><th>Supplier</th><th>PO</th><th>Invoice</th><th>Invoice date</th><th>Due date</th><th>Days overdue</th><th>Invoice amount</th><th>Paid allocation</th><th>Outstanding</th><th>Ageing</th></tr>';
         foreach(array_slice($rows,0,1000) as $row)$html.='<tr><td>'.$this->e($row['supplier_code'].' — '.$row['supplier_name']).'</td><td>'.$this->e($row['order_number']).'</td><td>'.$this->e($row['supplier_invoice_number']).'</td><td>'.$this->e($row['invoice_date']).'</td><td>'.$this->e((string)($row['due_date']??'—')).'</td><td>'.($row['days_overdue']===null?'—':(int)$row['days_overdue']).'</td><td>₹'.number_format((float)$row['invoice_amount'],2).'</td><td>₹'.number_format((float)$row['allocated_paid'],2).'</td><td>₹'.number_format((float)$row['outstanding'],2).'</td><td>'.$labels[$row['aging_bucket']].'</td></tr>';

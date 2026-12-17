@@ -23,10 +23,16 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(175, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(176, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(54, $migrationCount, 'All fifty-four numbered migrations must be recorded.');
+assertSameValue(55, $migrationCount, 'All fifty-five numbered migrations must be recorded.');
+
+$allocationTable = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='inv_supplier_payment_allocations'")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['inv_supplier_payment_allocations'], $allocationTable, 'Supplier invoice payment allocation table is missing.');
+$allocationForeignKeys = $pdo->query("SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='inv_supplier_payment_allocations' AND referenced_table_name IS NOT NULL")->fetchColumn();
+assertSameValue(3, (int)$allocationForeignKeys, 'Supplier invoice payment allocations must enforce payment, invoice, and tenant-user foreign keys.');
+
 
 
 $deliveryTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('sys_notification_channel_preferences','sys_notification_deliveries') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
@@ -86,7 +92,7 @@ $hostelForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) F
 assertSameValue(4, $hostelForeignKeys, 'Hostel allocation foreign keys must enforce institution and student references.');
 $inventoryTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'inv_%' ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
 sort($inventoryTables, SORT_STRING);
-assertSameValue(['inv_categories','inv_items','inv_locations','inv_purchase_order_lines','inv_purchase_orders','inv_stock_transaction_lines','inv_stock_transactions','inv_supplier_invoices','inv_supplier_payments','inv_suppliers'], $inventoryTables, 'Inventory management tables are incomplete.');
+assertSameValue(['inv_categories','inv_items','inv_locations','inv_purchase_order_lines','inv_purchase_orders','inv_stock_transaction_lines','inv_stock_transactions','inv_supplier_invoices','inv_supplier_payment_allocations','inv_supplier_payments','inv_suppliers'], $inventoryTables, 'Inventory management tables are incomplete.');
 $inventoryPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'inventory.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['inventory.catalog.manage','inventory.catalog.view','inventory.purchases.approve','inventory.purchases.manage','inventory.purchases.view','inventory.stock.adjust','inventory.stock.issue','inventory.stock.return','inventory.stock.view'], $inventoryPermissions, 'Inventory permissions are incomplete.');
 $inventoryStockForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='inv_stock_transaction_lines' AND CONSTRAINT_NAME IN ('fk_inv_stock_line_transaction','fk_inv_stock_line_item','fk_inv_stock_line_location') AND REFERENCED_TABLE_NAME IS NOT NULL")->fetchColumn();
