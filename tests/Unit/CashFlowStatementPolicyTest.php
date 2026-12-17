@@ -20,6 +20,11 @@ return static function (callable $assert): void {
         ['flow_category'=>'','debit_amount'=>'0.00','credit_amount'=>'20.00'],
     ]);
     $assert($unknown['unclassified'] === 2000, 'Unclassified counterpart movement must remain visible.');
+    $excluded = CashFlowStatementPolicy::classifyJournal([
+        ['flow_category'=>'cash','debit_amount'=>'0.00','credit_amount'=>'10.00'],
+        ['flow_category'=>'excluded','debit_amount'=>'10.00','credit_amount'=>'0.00'],
+    ]);
+    $assert($excluded['unclassified'] === -1000, 'Excluded counterpart accounts must not hide cash movement from reconciliation.');
     $transfer = CashFlowStatementPolicy::classifyJournal([
         ['flow_category'=>'cash','debit_amount'=>'100.00','credit_amount'=>'100.00'],
     ]);
