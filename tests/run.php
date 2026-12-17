@@ -1088,6 +1088,21 @@ $test('cash-flow allocation uses exact cents and distributes rounding remainders
     $assert(array_sum($largeResult) === 99999999999999, 'Large allocations must sum to the original cash movement exactly.');
 });
 
+$test('cash-flow aggregate balances and report formatting preserve exact large signed cents', static function () use ($assert): void {
+    $policy = 'EducationERP'.chr(92).'Core'.chr(92).'Accounting'.chr(92).'CashFlowStatementPolicy';
+    $amount = '9999999999999999.99';
+    $cents = $policy::signedAmountToCents($amount);
+    $assert($cents === 999999999999999999, 'Aggregated cash balances must support 16 whole digits without float conversion.');
+    $assert($policy::formatCents($cents) === $amount, 'Large cash-flow report values must format without losing paise.');
+    $assert($policy::signedAmountToCents('-9999999999999999.99') === -999999999999999999, 'Large negative cash balances must remain exact.');
+    $assert($policy::formatCents(-1) === '-0.01', 'Negative one-paisa report formatting must remain exact.');
+    foreach (['10000000000000000.00','1.001','1e5','--1.00'] as $invalid) {
+        $rejected = false;
+        try { $policy::signedAmountToCents($invalid); } catch (InvalidArgumentException) { $rejected = true; }
+        $assert($rejected, 'Out-of-range or malformed aggregate must be rejected: '.$invalid);
+    }
+});
+
 $test('bank reconciliation monetary conversion preserves exact signed cents at DECIMAL(14,2) limits', static function () use ($assert): void {
 $policy = 'EducationERP'.chr(92).'Core'.chr(92).'Accounting'.chr(92).'BankReconciliationPolicy';
     $assert($policy::signedAmountToCents('999999999999.99') === 99999999999999, 'Maximum positive DECIMAL amount must retain every cent.');
