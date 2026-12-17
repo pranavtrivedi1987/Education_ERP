@@ -667,7 +667,7 @@ $test('bank reconciliation allocations support partial, split, and negative-dire
     $partial=EducationERP\Core\Accounting\BankReconciliationPolicy::validateAllocation('40.25',10000,6000);
     $assert($partial===['cents'=>4025,'signed_amount'=>'40.25'],'A partial positive allocation must retain exact cents.');
     $split=EducationERP\Core\Accounting\BankReconciliationPolicy::validateAllocation('59.75',5975,6000);
-    $assert($split['signed_amount']==='60.00','A second allocation may complete the remaining statement amount.');
+    $assert($split['signed_amount']==='59.75','A second allocation may complete the remaining statement amount.');
     $negative=EducationERP\Core\Accounting\BankReconciliationPolicy::validateAllocation('25.50',-5000,-3000);
     $assert($negative['signed_amount']==='-25.50','Negative ledger and statement lines must allocate with a negative sign.');
     foreach ([['0',1000,1000],['10.01',1000,2000],['10.01',2000,1000],['10',1000,-1000],['10',0,1000],['10',1000,0],['1.999',1000,1000]] as [$amount,$statement,$ledger]) {
