@@ -400,3 +400,7 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Mapping changes automatically post eligible pending INR events. Non-INR events remain pending because the current general ledger is single-currency.
 - Source references are unique per institution and source type, preventing duplicate journal creation. Manual journals remain unaffected.
 - Financial statements and broader source coverage (hostel, canteen, inventory purchases, and payroll accrual at finalization) remain subsequent work.
+
+### Financial statements (application reporting)
+
+The general ledger presents an institution-scoped income statement for a selected date range and a balance sheet as at the selected end date. Reports include posted journals and account for reversals on their effective journal dates, so a later reversal does not rewrite an earlier as-at report. Current/prior-period income and expenses are displayed as accumulated earnings until an explicit year-end closing workflow is introduced. The balance sheet displays a reconciliation difference for review. These reports require the institution's ledger to be complete and correctly mapped; they are not tax/statutory filings.
