@@ -23,11 +23,16 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(169, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(170, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(50, $migrationCount, 'All fifty numbered migrations must be recorded.');
+assertSameValue(51, $migrationCount, 'All fifty-one numbered migrations must be recorded.');
 
+
+$certificateTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='stu_student_certificates'")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['stu_student_certificates'], $certificateTables, 'Student certificate register table is missing.');
+$certificatePermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key IN ('student.certificates.issue','student.certificates.view') ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['student.certificates.issue','student.certificates.view'], $certificatePermissions, 'Student certificate permissions are incomplete.');
 
 $libraryTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('lib_books','lib_book_copies','lib_loans') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['lib_books', 'lib_book_copies', 'lib_loans'], $libraryTables, 'The library catalogue and circulation tables are incomplete.');
