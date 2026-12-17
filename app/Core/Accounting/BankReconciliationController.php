@@ -199,7 +199,7 @@ final class BankReconciliationController
                     $q=$this->db->prepare('INSERT INTO acc_bank_matches(tenant_id,institution_id,reconciliation_id,statement_line_id,journal_line_id,matched_by_user_id) VALUES(?,?,?,?,NULL,?)');
                     $q->execute([$user->tenantId,$context->institutionId,$id,$lineId,$user->userId]);$matchId=(int)$this->db->lastInsertId();
                 }
-                $q=$this->db->prepare('INSERT INTO acc_bank_match_allocations(tenant_id,institution_id,match_id,statement_line_id,journal_line_id,allocated_amount,created_by_user_id) VALUES(?,?,?,?,?,?,?)');
+                $q=$this->db->prepare('INSERT INTO acc_bank_match_allocations(tenant_id,institution_id,match_id,statement_line_id,journal_line_id,allocated_amount,created_by_user_id) VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE allocated_amount=allocated_amount+VALUES(allocated_amount),created_by_user_id=VALUES(created_by_user_id)');
                 $q->execute([$user->tenantId,$context->institutionId,(int)$matchId,$lineId,$journalLineId,$signedAmount,$user->userId]);
                 $newUsed=(float)$this->rows('SELECT COALESCE(SUM(allocated_amount),0) total FROM acc_bank_match_allocations WHERE tenant_id=? AND institution_id=? AND statement_line_id=?',[$user->tenantId,$context->institutionId,$lineId])[0]['total'];
                 $newStatus=abs((float)$recon['signed_amount']-$newUsed)<0.005?'matched':'partially_matched';
