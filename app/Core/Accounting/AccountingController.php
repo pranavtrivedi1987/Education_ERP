@@ -359,6 +359,11 @@ final class AccountingController
             foreach($lines as $line)$insert->execute([$user->tenantId,$context->institutionId,$reverseId,$line['account_id'],'Reversal: '.(string)($line['line_description']??''),$line['credit_amount'],$line['debit_amount']]);
             $q=$this->db->prepare("UPDATE acc_journals SET status='reversed',reversal_journal_id=? WHERE tenant_id=? AND institution_id=? AND journal_id=? AND status='posted'");
             $q->execute([$reverseId,$user->tenantId,$context->institutionId,$id]);if($q->rowCount()!==1)throw new InvalidArgumentException('Journal voucher was already changed.');
+            if($original['source_key']!==null&&$original['source_id']!==null){
+                $eventUpdate=$this->db->prepare("UPDATE acc_source_events SET status='reversed' WHERE tenant_id=? AND institution_id=? AND source_key=? AND source_id=? AND status='posted' AND journal_id=?");
+                $eventUpdate->execute([$user->tenantId,$context->institutionId,(string)$original['source_key'],(int)$original['source_id'],$id]);
+                if($eventUpdate->rowCount()!==1)throw new InvalidArgumentException('The linked accounting source event changed during journal reversal.');
+            }
             $this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.journal.reversed','acc_journals',$id);
             $this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.journal.reversal_posted','acc_journals',$reverseId);
             $this->db->commit();return $this->back($context);
