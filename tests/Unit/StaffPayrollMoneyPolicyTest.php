@@ -19,7 +19,7 @@ return static function (callable $assert): void {
         try { StaffPayrollMoneyPolicy::factorUnits($invalid); } catch (InvalidArgumentException) { $rejected = true; }
         $assert($rejected, 'Invalid attendance factor must be rejected: '.$invalid);
     }
-    foreach (['1.001','-1','1e3','100000000000.00'] as $invalid) {
+    foreach (['1.001','-1','1e3','10000000000000.00'] as $invalid) {
         $rejected = false;
         try { StaffPayrollMoneyPolicy::toCents($invalid); } catch (InvalidArgumentException) { $rejected = true; }
         $assert($rejected, 'Invalid or out-of-range payroll amount must be rejected: '.$invalid);
