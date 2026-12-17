@@ -37,7 +37,7 @@ CREATE TABLE stu_student_certificates (
     CONSTRAINT fk_stu_certificates_revoker FOREIGN KEY (tenant_id,revoked_by_user_id)
         REFERENCES auth_users (tenant_id,user_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT fk_stu_certificates_institution FOREIGN KEY (tenant_id,institution_id)
-        REFERENCES platform_institutions (tenant_id,institution_id) ON UPDATE RESTRICT ON DELETE RESTRICT
+        REFERENCES org_institutions (tenant_id,institution_id) ON UPDATE RESTRICT ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   COMMENT='Institution-scoped issued student certificates; revocation is retained for audit';
 
