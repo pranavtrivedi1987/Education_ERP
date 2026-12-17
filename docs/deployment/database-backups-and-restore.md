@@ -87,7 +87,7 @@ tar -czf - .env storage/private \
 )
 
 # Directory rename is atomic when source and destination are on one filesystem.
-mv "$stage_dir" "$FINAL_SET"
+mv -T "$stage_dir" "$FINAL_SET"
 trap - EXIT
 printf 'Published complete backup set: %s\n' "$FINAL_SET"
 ```
@@ -153,11 +153,11 @@ Set `BACKUP_SET` to the timestamped backup directory copied to the restore host,
 
 ```sh
 BACKUP_SET="/path/to/backup/REPLACE_WITH_TIMESTAMP"
-age -d $BACKUP_SET/database.sql.age \
+age -d "$BACKUP_SET/database.sql.age" \
   | mysql --defaults-extra-file=/etc/education-erp/restore.cnf education_erp_restore
 
 mkdir -p /srv/education-erp-restore
-age -d $BACKUP_SET/private-files.tar.gz.age \
+age -d "$BACKUP_SET/private-files.tar.gz.age" \
   | tar -xzf - -C /srv/education-erp-restore
 
 chmod 0600 /srv/education-erp-restore/.env
