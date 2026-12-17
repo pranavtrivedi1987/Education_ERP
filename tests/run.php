@@ -39,9 +39,9 @@ $test('transport report controller imports tenant context from the multi-tenancy
     $assert(is_string($source), 'Transport report controller source must be readable.');
     $assert(str_contains($source, 'use EducationERP\\Core\\MultiTenancy\\TenantContext;'), 'Transport reports must import the canonical tenant context.');
     $assert(str_contains($source, 'use EducationERP\\Core\\MultiTenancy\\TenantContextResolver;'), 'Transport reports must import the canonical tenant context resolver.');
-    $assert(class_exists(EducationERP\\Core\\Transport\\TransportReportController::class), 'Transport report controller must autoload.');
-    $assert(class_exists(EducationERP\\Core\\MultiTenancy\\TenantContext::class), 'Tenant context must autoload from MultiTenancy.');
-    $assert(class_exists(EducationERP\\Core\\MultiTenancy\\TenantContextResolver::class), 'Tenant context resolver must autoload from MultiTenancy.');
+    $assert(class_exists('EducationERP\\Core\\Transport\\TransportReportController'), 'Transport report controller must autoload.');
+    $assert(class_exists('EducationERP\\Core\\MultiTenancy\\TenantContext'), 'Tenant context must autoload from MultiTenancy.');
+    $assert(class_exists('EducationERP\\Core\\MultiTenancy\\TenantContextResolver'), 'Tenant context resolver must autoload from MultiTenancy.');
 });
 
 $test('session storage rejects symbolic links and paths outside private storage', static function () use ($assert): void {
