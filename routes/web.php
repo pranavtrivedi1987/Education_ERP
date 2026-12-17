@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use EducationERP\Core\Auth\AuthenticationController;
+use EducationERP\Core\Analytics\InstitutionDashboardController;
 use EducationERP\Core\Admin\AdministrationController;
 use EducationERP\Core\Admin\AcademicStructureController;
 use EducationERP\Core\Admissions\InquiryController;
@@ -54,7 +55,8 @@ return static function (Router $router): void {
     $controller = static fn (): AuthenticationController => new AuthenticationController(Connection::connect());
     $router->get('/login', static fn (Request $request): Response => $controller()->showLogin());
     $router->post('/login', static fn (Request $request): Response => $controller()->login($request));
-    $router->get('/dashboard', static fn (Request $request): Response => $controller()->dashboard());\n    $router->get('/analytics/dashboard', static fn (Request $request): Response => (new InstitutionDashboardController(Connection::connect()))->index($request));
+    $router->get('/dashboard', static fn (Request $request): Response => $controller()->dashboard());
+    $router->get('/analytics/dashboard', static fn (Request $request): Response => (new InstitutionDashboardController(Connection::connect()))->index($request));
     $router->post('/logout', static fn (Request $request): Response => $controller()->logout($request));
 
     $admin = static fn (): AdministrationController => new AdministrationController(Connection::connect());
