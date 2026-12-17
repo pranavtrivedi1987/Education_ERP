@@ -51,12 +51,12 @@ Tenant-owned data is scoped by tenant identity. Institution-owned data is scoped
 ## Repository status
 
 - Default branch: `main`
-- Current delivered milestone: **Phase 4K18 — Announcements and in-app notifications**
-- Latest merged milestone PR: [#62 — Phase 4K18 announcements and in-app notifications](https://github.com/pranavtrivedi1987/Education_ERP/pull/62)
-- Current development milestone: **Phase 4K19 — External email, SMS and WhatsApp delivery**
-- Recent accounting milestones: [#58 Supplier GST reporting](https://github.com/pranavtrivedi1987/Education_ERP/pull/58), [#57 Input GST credit control](https://github.com/pranavtrivedi1987/Education_ERP/pull/57), and [#56 Supplier invoice GST details](https://github.com/pranavtrivedi1987/Education_ERP/pull/56).
+- Current state: active development; the repository has progressed beyond the earlier Phase 4K19 milestone.
+- Latest merged pull request: [#86 — Production database and private-file backup runbook](https://github.com/pranavtrivedi1987/Education_ERP/pull/86).
+- Recent production-hardening changes include [#85 — session secure-cookie boolean parsing](https://github.com/pranavtrivedi1987/Education_ERP/pull/85), [#84 — installer lock protection](https://github.com/pranavtrived3/Education_ERP/pull/84), [#83 — private-file malware-scanner deployment guidance](https://github.com/pranavtrived3/Education_ERP/pull/83), [#82 — private-storage path containment](https://github.com/pranavtrived3/Education_ERP/pull/82), [#81 — soft-deleted tenant authentication protection](https://github.com/pranavtrived3/Education_ERP/pull/81), and [#80 — active-campus authorization](https://github.com/pranavtrived3/Education_ERP/pull/80).
+- Recent finance hardening includes exact-cent accounting, bank reconciliation, cash-flow allocation, and payroll calculations in [#75–#79](https://github.com/pranavtrived3/Education_ERP/pulls?q=is%3Apr+is%3Amerged+75..79).
 
-Development proceeds in small, reviewable feature branches and pull requests. The main branch is the integration branch; do not assume every future roadmap item is already available.
+Development proceeds in small, reviewable feature branches and pull requests. The main branch is the integration branch. Pull-request history is the source of truth for the latest delivered work; roadmap entries below are planned work, not proof of implementation.
 
 ## Getting started
 
