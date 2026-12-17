@@ -61,6 +61,7 @@ EXPECTED_TABLES = {
     "046_inventory_supplier_payment_settlement.sql": 1,
     "047_inventory_supplier_invoice_register.sql": 1,
     "048_inventory_supplier_invoice_gst_details.sql": 0,
+    "049_inventory_supplier_invoice_input_gst_credit.sql": 0,
 }
 
 

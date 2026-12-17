@@ -20,7 +20,7 @@ The merged application currently includes the following areas:
 | Human resources | Staff directory and employment records, staff attendance, leave categories and requests, holiday calendar, leave entitlements, salary assignments, payroll snapshots, payslips, payroll payment register, attendance-based payroll deductions, and staff self-service |
 | Library | Catalogue, individually tracked copies, and student issue/return circulation |
 | Transport | Fleet, drivers, routes/stops, student allocations, transport fee plans and collections, maintenance, compliance records, operational reports, and CSV exports |
-| Inventory | Suppliers, categories, stock items and locations, purchase requests/approval, receiving, opening stock, stock adjustments, issues/returns, movement history, low-stock alerts, supplier invoice registration matched to received purchase-order value, supplier GSTIN and place-of-supply capture, exact GST tax split validation (CGST/SGST/UTGST or IGST), and partial/full supplier settlement |
+| Inventory | Suppliers, categories, stock items and locations, purchase requests/approval, receiving, opening stock, stock adjustments, issues/returns, movement history, low-stock alerts, supplier invoice registration matched to received purchase-order value, supplier GSTIN and place-of-supply capture, exact GST tax split validation (CGST/SGST/UTGST or IGST), input GST credit eligibility classification and asset reclassification, and partial/full supplier settlement |
 | Hostel | Buildings, rooms and beds, student reservations and stays, check-in/check-out/transfers, occupancy, hostel visitor registration and warden approval, gate check-in/check-out logs, hostel fee plans, demands, collections, and receipts |
 
 Capabilities are permission-gated and scoped to the relevant tenant and institution. The exact available workflows should be confirmed against the current application and its tests; roadmap items are not implied to be implemented.
@@ -50,10 +50,10 @@ Tenant-owned data is scoped by tenant identity. Institution-owned data is scoped
 ## Repository status
 
 - Default branch: `main`
-- Current delivered milestone: **Phase 4K11 — Supplier invoice registration and received-value matching**
-- Latest merged milestone PR: [#55 — Phase 4K11 supplier invoice registration](https://github.com/pranavtrivedi1987/Education_ERP/pull/55)
-- Current development branch: `phase-4k12/supplier-invoice-gst-breakdown` — supplier GST details and invoice tax validation
-- Recent accounting milestones: [#55 Supplier invoice registration](https://github.com/pranavtrivedi1987/Education_ERP/pull/55), [#54 Inventory supplier payment settlement](https://github.com/pranavtrivedi1987/Education_ERP/pull/54), and [#53 Canteen order payment settlement](https://github.com/pranavtrivedi1987/Education_ERP/pull/53).
+- Current delivered milestone: **Phase 4K12 — Supplier invoice GST details and tax validation**
+- Latest merged milestone PR: [#56 — Phase 4K12 supplier invoice GST details](https://github.com/pranavtrivedi1987/Education_ERP/pull/56)
+- Current development branch: `phase-4k13/input-gst-credit-control` — input GST credit eligibility and ledger reclassification
+- Recent accounting milestones: [#56 Supplier invoice GST details](https://github.com/pranavtrivedi1987/Education_ERP/pull/56), [#55 Supplier invoice registration](https://github.com/pranavtrivedi1987/Education_ERP/pull/55), and [#54 Inventory supplier payment settlement](https://github.com/pranavtrivedi1987/Education_ERP/pull/54).
 
 Development proceeds in small, reviewable feature branches and pull requests. The main branch is the integration branch; do not assume every future roadmap item is already available.
 

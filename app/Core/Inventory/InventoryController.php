@@ -130,14 +130,23 @@ final class InventoryController
             $html .= '</table></section>';
 
             $supplierInvoices = $this->rows(
-                "SELECT si.supplier_invoice_number,si.supplier_gstin,si.place_of_supply_state_code,si.invoice_date,si.due_date,si.invoice_amount,si.taxable_amount,si.cgst_amount,si.sgst_amount,si.igst_amount,si.status,s.supplier_name,p.order_number
+                "SELECT si.supplier_invoice_id,si.supplier_invoice_number,si.supplier_gstin,si.place_of_supply_state_code,si.invoice_date,si.due_date,si.invoice_amount,si.taxable_amount,si.cgst_amount,si.sgst_amount,si.igst_amount,si.itc_status,si.eligible_itc_amount,si.status,s.supplier_name,p.order_number
                  FROM inv_supplier_invoices si
                  INNER JOIN inv_suppliers s ON s.tenant_id=si.tenant_id AND s.institution_id=si.institution_id AND s.supplier_id=si.supplier_id
                  INNER JOIN inv_purchase_orders p ON p.tenant_id=si.tenant_id AND p.institution_id=si.institution_id AND p.purchase_order_id=si.purchase_order_id
                  WHERE si.tenant_id=? AND si.institution_id=? ORDER BY si.invoice_date DESC,si.supplier_invoice_id DESC LIMIT 500",
                 [$tenant,$institution]
             );
-            $html .= '<section><h2>Supplier invoice register</h2>'.$this->table($supplierInvoices,['supplier_name'=>'Supplier','supplier_invoice_number'=>'Invoice number','supplier_gstin'=>'GSTIN','place_of_supply_state_code'=>'POS state','order_number'=>'Purchase order','invoice_date'=>'Invoice date','due_date'=>'Due date','taxable_amount'=>'Taxable (INR)','cgst_amount'=>'CGST','sgst_amount'=>'SGST/UTGST','igst_amount'=>'IGST','invoice_amount'=>'Total (INR)','status'=>'Status']).'</section>';
+            $html .= '<section><h2>Supplier invoice register</h2><p>Classify input GST credit only after checking the supplier invoice and your institution\'s eligibility. Eligible credit is reclassified from inventory asset to input GST receivable; pending or ineligible tax remains in inventory cost. This assumes the receipt value already includes GST; confirm the institution\'s inventory valuation and credit eligibility before classifying an invoice.</p><div style="overflow-x:auto"><table><tr><th>Supplier</th><th>Invoice</th><th>GSTIN</th><th>POS</th><th>Purchase order</th><th>Invoice date</th><th>Due date</th><th>Taxable</th><th>CGST</th><th>SGST/UTGST</th><th>IGST</th><th>Total</th><th>ITC status</th><th>Eligible ITC</th></tr>';
+            foreach ($supplierInvoices as $invoice) {
+                $html .= '<tr><td>'.$this->e((string)$invoice['supplier_name']).'</td><td>'.$this->e((string)$invoice['supplier_invoice_number']).'</td><td>'.$this->e((string)($invoice['supplier_gstin']??'—')).'</td><td>'.$this->e((string)($invoice['place_of_supply_state_code']??'—')).'</td><td>'.$this->e((string)$invoice['order_number']).'</td><td>'.$this->e((string)$invoice['invoice_date']).'</td><td>'.$this->e((string)($invoice['due_date']??'—')).'</td><td>'.$this->e((string)$invoice['taxable_amount']).'</td><td>'.$this->e((string)$invoice['cgst_amount']).'</td><td>'.$this->e((string)$invoice['sgst_amount']).'</td><td>'.$this->e((string)$invoice['igst_amount']).'</td><td>'.$this->e((string)$invoice['invoice_amount']).'</td><td>'.$this->e((string)$invoice['itc_status']).'</td><td>'.$this->e((string)$invoice['eligible_itc_amount']).'</td></tr>';
+                $gstTotal=(int)round(((float)$invoice['cgst_amount']+(float)$invoice['sgst_amount']+(float)$invoice['igst_amount'])*100);
+                if ($canPurchaseManage && $invoice['itc_status']==='pending' && $gstTotal>0) {
+                    $html .= '<tr><td colspan="14"><form method="post" action="/inventory/supplier-invoice/itc">'.$this->hidden($context).'<input type="hidden" name="supplier_invoice_id" value="'.(int)$invoice['supplier_invoice_id'].'"><strong>Classify input GST credit for invoice '.$this->e((string)$invoice['supplier_invoice_number']).'</strong><label>Eligibility<select name="itc_status" required><option value="eligible">Eligible for input credit</option><option value="ineligible">Not eligible</option></select></label><label>Eligible credit amount (INR; enter 0.00 if ineligible)<input type="number" name="eligible_itc_amount" min="0" max="'.number_format($gstTotal/100,2,'.','').'" step="0.01" value="'.number_format($gstTotal/100,2,'.','').'" required></label><button>Save classification and post eligible credit</button></form></td></tr>';
+                }
+            }
+            if ($supplierInvoices===[]) $html .= '<tr><td colspan="14">No supplier invoices registered.</td></tr>';
+            $html .= '</table></div></section>';
 
             if ($canPurchaseManage) {
                 $receivable = $this->rows(
@@ -362,6 +371,33 @@ final class InventoryController
             $this->db->commit();
         } catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
         catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Inventory supplier invoice failed: '.$e->getMessage());return Response::html('Unable to register supplier invoice. Check that its number is unique for this supplier.',409);}
+        return $this->redirect($context);
+    }
+
+    public function classifySupplierInvoiceItc(Request $request): Response
+    {
+        if (!$this->csrf($request)) return Response::html('Invalid session token.',419);
+        $scope=$this->scope($request,'inventory.purchases.manage');if($scope instanceof Response)return $scope;
+        [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;
+        try {
+            $invoiceId=$this->id($request,'supplier_invoice_id');
+            $status=$this->required($request,'itc_status',20);
+            $eligibleRaw=$this->required($request,'eligible_itc_amount',20);
+            $this->db->beginTransaction();
+            $invoice=$this->one("SELECT supplier_invoice_id,supplier_invoice_number,invoice_date,status,itc_status,cgst_amount,sgst_amount,igst_amount FROM inv_supplier_invoices WHERE tenant_id=? AND institution_id=? AND supplier_invoice_id=? FOR UPDATE",[$tenant,$institution,$invoiceId]);
+            if(!$invoice || $invoice['status']!=='verified') throw new InvalidArgumentException('Select a verified supplier invoice.');
+            if($invoice['itc_status']!=='pending') throw new InvalidArgumentException('Input GST credit has already been classified and cannot be changed.');
+            $classification=InventorySupplierInvoicePolicy::validateItcEligibility($status,$eligibleRaw,(string)$invoice['cgst_amount'],(string)$invoice['sgst_amount'],(string)$invoice['igst_amount']);
+            $update=$this->db->prepare("UPDATE inv_supplier_invoices SET itc_status=?,eligible_itc_amount=? WHERE tenant_id=? AND institution_id=? AND supplier_invoice_id=? AND itc_status='pending'");
+            $update->execute([$classification['itc_status'],$classification['eligible_itc_amount'],$tenant,$institution,$invoiceId]);
+            if($update->rowCount()!==1) throw new InvalidArgumentException('Input GST credit was concurrently classified. Refresh and try again.');
+            if($classification['itc_status']==='eligible') {
+                AccountingSourcePoster::record($this->db,$tenant,$institution,$user->userId,'inventory_input_gst_credit',$invoiceId,(string)$invoice['invoice_date'],'Eligible input GST credit on supplier invoice '.$invoice['supplier_invoice_number'],$classification['eligible_itc_amount'],'INR');
+            }
+            $this->audit($tenant,$institution,$user->userId,'inventory.supplier.invoice.itc_classified','inv_supplier_invoices',$invoiceId);
+            $this->db->commit();
+        } catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Supplier invoice input GST classification failed: '.$e->getMessage());return Response::html('Unable to classify input GST credit.',409);}
         return $this->redirect($context);
     }
 
