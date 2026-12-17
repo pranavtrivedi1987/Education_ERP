@@ -55,6 +55,7 @@ EXPECTED_TABLES = {
     "040_accounting_source_integration.sql": 2,
     "041_bank_reconciliation.sql": 3,
     "042_bank_reconciliation_allocations.sql": 1,
+    "043_payroll_accrual_accounting.sql": 2,
 }
 
 
