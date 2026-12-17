@@ -321,6 +321,8 @@ final class InventoryController
             $receiptTransactionId=$this->postTransaction($tenant,$institution,$user->userId,'receipt',$date,$reference,'Supplier delivery received',$line['purchase_order_id'],[
                 ['item_id'=>(int)$line['item_id'],'location_id'=>$locationId,'quantity'=>$quantity,'unit_cost'=>$line['unit_cost'],'purchase_order_line_id'=>$lineId,'related_transaction_line_id'=>null,'is_opening_balance'=>0,'notes'=>'Purchase receipt']
             ]);
+            $receiptAmount=number_format((float)$quantity*(float)$line['unit_cost'],2,'.','');
+            if((float)$receiptAmount>0)AccountingSourcePoster::record($this->db,$tenant,$institution,$user->userId,'inventory_receipt',$receiptTransactionId,$date,'Inventory supplier receipt '.$receiptTransactionId,$receiptAmount,'INR');
             $newReceived=number_format((float)$line['received_quantity']+(float)$quantity,3,'.','');
             $this->db->prepare('UPDATE inv_purchase_order_lines SET received_quantity=? WHERE tenant_id=? AND institution_id=? AND purchase_order_line_id=?')->execute([$newReceived,$tenant,$institution,$lineId]);
             $counts=$this->one("SELECT COUNT(*) AS total_lines,SUM(received_quantity>=quantity) AS complete_lines FROM inv_purchase_order_lines WHERE tenant_id=? AND institution_id=? AND purchase_order_id=?",[$tenant,$institution,$line['purchase_order_id']]);
