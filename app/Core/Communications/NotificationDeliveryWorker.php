@@ -15,7 +15,9 @@ final class NotificationDeliveryWorker
     public function run(int $limit=25): array
     {
         $limit=max(1,min(100,$limit));
-        $rows=$this->claim($limit);$sent=0;$failed=0;$skipped=0;
+        $channels=[];foreach(['email','sms','whatsapp'] as $channel)if($this->provider($channel)!==null)$channels[]=$channel;
+        if($channels===[])return ['claimed'=>0,'sent'=>0,'failed'=>0,'skipped_unconfigured'=>0];
+        $rows=$this->claim($limit,$channels);$sent=0;$failed=0;$skipped=0;
         foreach($rows as $row){
             $config=$this->provider((string)$row['channel']);
             if($config===null){$this->release((int)$row['delivery_id']);$skipped++;continue;}
@@ -44,19 +46,20 @@ final class NotificationDeliveryWorker
         return ['endpoint'=>$endpoint,'token'=>$token];
     }
 
-    private function claim(int $limit):array
+    private function claim(int $limit,array $channels):array
     {
         $this->db->beginTransaction();
         try{
-            $q=$this->db->query("SELECT d.delivery_id,d.channel,d.recipient_ciphertext,n.subject,n.body
+            $q=$this->db->query("SELECT d.delivery_id,d.channel,d.recipient_ciphertext,d.attempt_count,d.max_attempts,n.subject,n.body
                 FROM sys_notification_deliveries d
                 INNER JOIN sys_notifications n ON n.tenant_id=d.tenant_id AND n.notification_id=d.notification_id
-                WHERE (d.status='queued' AND d.next_attempt_at<=UTC_TIMESTAMP(6))
-                   OR (d.status='processing' AND d.locked_until<UTC_TIMESTAMP(6))
+                WHERE d.attempt_count<d.max_attempts AND d.channel IN (".implode(',',array_fill(0,count($channels),'?')).")
+                  AND ((d.status='queued' AND d.next_attempt_at<=UTC_TIMESTAMP(6))
+                   OR (d.status='processing' AND d.locked_until<UTC_TIMESTAMP(6)))
                 ORDER BY d.next_attempt_at,d.delivery_id LIMIT ".$limit." FOR UPDATE SKIP LOCKED");
-            $rows=$q->fetchAll(PDO::FETCH_ASSOC);
+            $q->execute($channels);$rows=$q->fetchAll(PDO::FETCH_ASSOC);
             $u=$this->db->prepare("UPDATE sys_notification_deliveries SET status='processing',locked_until=DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 5 MINUTE),attempt_count=attempt_count+1 WHERE delivery_id=?");
-            foreach($rows as &$row){$u->execute([(int)$row['delivery_id']]);}
+            foreach($rows as &$row){$u->execute([(int)$row['delivery_id']]);$row['attempt_count']=(int)$row['attempt_count']+1;}
             unset($row);$this->db->commit();return $rows;
         }catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
     }
