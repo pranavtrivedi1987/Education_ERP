@@ -279,6 +279,7 @@ return static function (Router $router): void {
     $router->get('/accounting/bank-reconciliation', static fn (Request $request): Response => $bankReconciliation()->index($request));
     $router->post('/accounting/bank-reconciliation/create', static fn (Request $request): Response => $bankReconciliation()->create($request));
     $router->post('/accounting/bank-reconciliation/line', static fn (Request $request): Response => $bankReconciliation()->addLine($request));
+    $router->post('/accounting/bank-reconciliation/import-csv', static fn (Request $request): Response => $bankReconciliation()->importCsv($request));
     $router->post('/accounting/bank-reconciliation/match', static fn (Request $request): Response => $bankReconciliation()->match($request));
     $router->post('/accounting/bank-reconciliation/unmatch', static fn (Request $request): Response => $bankReconciliation()->unmatch($request));
     $router->post('/accounting/bank-reconciliation/complete', static fn (Request $request): Response => $bankReconciliation()->complete($request));
