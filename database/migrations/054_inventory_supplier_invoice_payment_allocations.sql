@@ -14,7 +14,7 @@ CREATE TABLE inv_supplier_payment_allocations (
     allocated_by_user_id BIGINT UNSIGNED NOT NULL,
     allocated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (supplier_payment_allocation_id),
-    UNIQUE KEY uq_inv_supplier_payment_allocation_pair (tenant_id,institution_id,supplier_payment_id,supplier_invoice_id),
+    KEY idx_inv_supplier_payment_allocation_pair (tenant_id,institution_id,supplier_payment_id,supplier_invoice_id),
     KEY idx_inv_supplier_payment_allocation_invoice (tenant_id,institution_id,supplier_invoice_id),
     CONSTRAINT ck_inv_supplier_payment_allocation_amount CHECK (amount > 0),
     CONSTRAINT fk_inv_supplier_payment_allocation_payment FOREIGN KEY (tenant_id,institution_id,supplier_payment_id)
