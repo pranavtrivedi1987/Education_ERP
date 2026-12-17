@@ -58,6 +58,10 @@ final class SessionManager
 
     public static function secureCookieEnabled(mixed $configuredValue, bool $default): bool
     {
+        if ($configuredValue === null) {
+            return $default;
+        }
+
         $parsed = filter_var($configuredValue, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
 
         return $parsed ?? $default;
