@@ -145,6 +145,7 @@ final class StudentFinanceController
             $q=$this->db->prepare("UPDATE fin_fee_demands SET status=? WHERE tenant_id=? AND institution_id=? AND fee_demand_id=?");
             $q->execute([$status,$tenant,$institution,$demandId]);
             $this->audit($request,$tenant,$institution,$user->userId,'student_fee.payment.posted','fin_payments',$paymentId,['payment_number'=>$paymentNumber,'receipt_number'=>$receiptNumber,'fee_demand_id'=>$demandId,'amount'=>$amount]);
+            \\EducationERP\\Core\\Accounting\\AccountingSourcePoster::record($this->db,$tenant,$institution,$user->userId,'student_fee_collection',$paymentId,gmdate('Y-m-d'), 'Student fee collection '.$paymentNumber, number_format($cents/100,2,'.',''), (string)$d['currency_code']);
             $this->db->commit();
             return Response::redirect('/students/fees/enrollment?institution_id='.$institution.'&enrollment_id='.(int)$d['enrollment_id']);
         } catch(\InvalidArgumentException $e) { if($this->db->inTransaction())$this->db->rollBack(); return Response::html($this->e($e->getMessage()),422); }
