@@ -826,6 +826,18 @@ $test('canteen order fulfilment permits only placed-to-fulfilled transitions', s
     }
 });
 
+$test('generic journal reversal rejects payroll-linked entries', static function () use ($assert): void {
+    foreach (['payroll_payment','payroll_accrual'] as $sourceKey) {
+        $rejected=false;
+        try { EducationERP\\Core\\Accounting\\AccountingPolicy::assertGenericReversalAllowed($sourceKey); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Payroll-linked journals must not use generic reversal: '.$sourceKey);
+    }
+    foreach ([null,'fee_payment','manual_journal'] as $sourceKey) {
+        EducationERP\\Core\\Accounting\\AccountingPolicy::assertGenericReversalAllowed($sourceKey);
+    }
+});
+
 $test('accounting policy validates chart-of-account definitions', static function () use ($assert): void {
     $account = EducationERP\Core\Accounting\AccountingPolicy::validateAccount(' cash-001 ','Cash at bank','asset');
     $assert($account['account_code'] === 'CASH-001' && $account['account_type'] === 'asset', 'Account code must normalize and retain its type.');
