@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(166, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(167, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(45, $migrationCount, 'All forty-five numbered migrations must be recorded.');
+assertSameValue(46, $migrationCount, 'All forty-six numbered migrations must be recorded.');
 
 
 $libraryTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('lib_books','lib_book_copies','lib_loans') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
@@ -326,7 +326,8 @@ printf(
 
 
 $canteenTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'can_%' ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
-assertSameValue(['can_categories','can_items','can_meal_sessions','can_orders','can_order_lines'], $canteenTables, 'Canteen and mess tables are incomplete.');
+sort($canteenTables, SORT_STRING);
+assertSameValue(['can_categories','can_items','can_meal_sessions','can_order_lines','can_order_payment_allocations','can_orders'], $canteenTables, 'Canteen and mess tables are incomplete.');
 $canteenPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'canteen.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['canteen.catalog.manage','canteen.orders.create','canteen.orders.manage','canteen.sessions.manage','canteen.view'], $canteenPermissions, 'Canteen permissions are incomplete.');
 

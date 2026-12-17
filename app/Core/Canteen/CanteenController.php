@@ -44,9 +44,19 @@ final class CanteenController
     foreach($items as $v)if($v['status']==='active')$html.='<option value="'.(int)$v['item_id'].'">'.$this->e($v['item_name'].' — ₹'.$v['unit_price']).'</option>';
     $html.='</select></label><label>Quantity <input type="number" name="quantity" min="1" max="500" value="1" required></label><button>Place order</button></form>';}
   }
-  $orders=$this->rows("SELECT o.order_number,o.customer_label,o.order_status,o.total_amount,o.created_at,s.session_name FROM can_orders o INNER JOIN can_meal_sessions s ON s.tenant_id=o.tenant_id AND s.institution_id=o.institution_id AND s.session_id=o.session_id WHERE o.tenant_id=? AND o.institution_id=? ORDER BY o.order_id DESC LIMIT 200",[$t,$i]);
-  $html.='<h2>Recent orders &amp; sales</h2><table><tr><th>Order</th><th>Session</th><th>Customer</th><th>Status</th><th>Total</th></tr>';
-  foreach($orders as $o)$html.='<tr><td>'.$this->e($o['order_number']).'</td><td>'.$this->e($o['session_name']).'</td><td>'.$this->e($o['customer_label']??'—').'</td><td>'.$this->e($o['order_status']).'</td><td>₹'.number_format((float)$o['total_amount'],2).'</td></tr>';
+  $orders=$this->rows("SELECT o.order_id,o.order_number,o.customer_label,o.order_status,o.total_amount,o.created_at,s.session_name,COALESCE(SUM(CASE WHEN p.status='posted' THEN a.allocated_amount ELSE 0 END),0) AS paid_amount FROM can_orders o INNER JOIN can_meal_sessions s ON s.tenant_id=o.tenant_id AND s.institution_id=o.institution_id AND s.session_id=o.session_id LEFT JOIN can_order_payment_allocations a ON a.tenant_id=o.tenant_id AND a.institution_id=o.institution_id AND a.order_id=o.order_id LEFT JOIN fin_payments p ON p.tenant_id=a.tenant_id AND p.institution_id=a.institution_id AND p.payment_id=a.payment_id WHERE o.tenant_id=? AND o.institution_id=? GROUP BY o.order_id,o.order_number,o.customer_label,o.order_status,o.total_amount,o.created_at,s.session_name ORDER BY o.order_id DESC LIMIT 200",[$t,$i]);
+  $methods=$this->allows($u,$c,'canteen.orders.manage')?$this->rows('SELECT payment_method_id,method_name,requires_reference FROM fin_payment_methods WHERE tenant_id=? AND institution_id=? AND is_active=1 ORDER BY method_name',[$t,$i]):[];
+  $html.='<h2>Recent orders &amp; sales</h2><table><tr><th>Order</th><th>Session</th><th>Customer</th><th>Status</th><th>Total</th><th>Paid</th><th>Balance</th><th>Payment</th></tr>';
+  foreach($orders as $o){
+   $balance=max(0,(int)round((float)$o['total_amount']*100)-(int)round((float)$o['paid_amount']*100));
+   $html.='<tr><td>'.$this->e($o['order_number']).'</td><td>'.$this->e($o['session_name']).'</td><td>'.$this->e($o['customer_label']??'—').'</td><td>'.$this->e($o['order_status']).'</td><td>₹'.number_format((float)$o['total_amount'],2).'</td><td>₹'.number_format((float)$o['paid_amount'],2).'</td><td>₹'.number_format($balance/100,2).'</td><td>';
+   if($this->allows($u,$c,'canteen.orders.manage')&&$balance>0&&$o['order_status']!=='cancelled'&&$methods!==[]){
+    $html.='<form method="post" action="/canteen/order/payment">'.$this->hidden($c).'<input type="hidden" name="order_id" value="'.(int)$o['order_id'].'"><label>Method <select name="payment_method_id" required>';
+    foreach($methods as $m)$html.='<option value="'.(int)$m['payment_method_id'].'">'.$this->e($m['method_name']).'</option>';
+    $html.='</select></label><label>Amount <input name="amount" type="number" min="0.01" max="'.number_format($balance/100,2,'.','').'" step="0.01" value="'.number_format($balance/100,2,'.','').'" required></label><label>Reference <input name="reference" maxlength="190"></label><button>Record payment</button></form>';
+   }elseif($balance===0){$html.='Paid in full';}elseif($this->allows($u,$c,'canteen.orders.manage')){$html.='Configure an active payment method first.';}
+   $html.='</td></tr>';
+  }
   $html.='</table>';
   return $this->page($html,$c);
  }
@@ -83,6 +93,34 @@ final class CanteenController
    $q=$this->db->prepare("INSERT INTO can_order_lines(tenant_id,institution_id,order_id,item_id,item_name_snapshot,quantity,unit_price) VALUES(?,?,?,?,?,?,?)");$q->execute([$u->tenantId,$c->institutionId,$order,$item,$v['item_name'],$qty,$v['unit_price']]);
    $this->audit($u->tenantId,$c->institutionId,$u->userId,'canteen.order.placed','can_orders',$order);if((float)$total>0)AccountingSourcePoster::record($this->db,$u->tenantId,(int)$c->institutionId,$u->userId,'canteen_order_sale',$order,(string)$meal['service_date'],'Canteen order '.$number,$total,'INR');$this->db->commit();return $this->back($c);
   }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Canteen order failed: '.$e->getMessage());return Response::html('Unable to place canteen order.',409);}
+ }
+ public function recordOrderPayment(Request $r):Response {
+  if(!$this->csrf($r))return Response::html('Invalid session token.',419);
+  $s=$this->scope($r,'canteen.orders.manage');if($s instanceof Response)return $s;[$u,$c]=$s;
+  try{
+   $orderId=$this->id($r,'order_id');$methodId=$this->id($r,'payment_method_id');$amountRaw=$this->required($r,'amount',20);$reference=$this->optional($r,'reference',190);
+   $this->db->beginTransaction();
+   $order=$this->one("SELECT order_id,order_number,total_amount,order_status FROM can_orders WHERE tenant_id=? AND institution_id=? AND order_id=? FOR UPDATE",[$u->tenantId,$c->institutionId,$orderId]);
+   if(!$order||$order['order_status']==='cancelled')throw new InvalidArgumentException('Active canteen order not found.');
+   $paid=$this->one("SELECT COALESCE(SUM(a.allocated_amount),0) AS total FROM can_order_payment_allocations a INNER JOIN fin_payments p ON p.tenant_id=a.tenant_id AND p.institution_id=a.institution_id AND p.payment_id=a.payment_id WHERE a.tenant_id=? AND a.institution_id=? AND a.order_id=? AND p.status='posted'",[$u->tenantId,$c->institutionId,$orderId]);
+   $outstanding=(int)round((float)$order['total_amount']*100)-(int)round((float)$paid['total']*100);
+   $amount=CanteenPaymentPolicy::validateAmount($amountRaw,$outstanding);
+   $method=$this->one('SELECT payment_method_id,requires_reference FROM fin_payment_methods WHERE tenant_id=? AND institution_id=? AND payment_method_id=? AND is_active=1',[$u->tenantId,$c->institutionId,$methodId]);
+   if(!$method)throw new InvalidArgumentException('Select an active payment method.');
+   if((int)$method['requires_reference']===1&&$reference===null)throw new InvalidArgumentException('This payment method requires a transaction reference.');
+   $number='CANP-'.gmdate('Ymd').'-'.strtoupper(bin2hex(random_bytes(4)));
+   $q=$this->db->prepare("INSERT INTO fin_payments(tenant_id,institution_id,payment_method_id,payment_number,external_transaction_reference,amount,currency_code,status,paid_at,received_by_user_id,notes) VALUES(?,?,?,?,?,?,'INR','posted',UTC_TIMESTAMP(6),?,'Canteen order settlement')");
+   $q->execute([$u->tenantId,$c->institutionId,$methodId,$number,$reference,$amount,$u->userId]);$paymentId=(int)$this->db->lastInsertId();
+   $q=$this->db->prepare('INSERT INTO can_order_payment_allocations(tenant_id,institution_id,order_id,payment_id,allocated_amount) VALUES(?,?,?,?,?)');
+   $q->execute([$u->tenantId,$c->institutionId,$orderId,$paymentId,$amount]);
+   $receipt='CANR-'.gmdate('Ymd').'-'.strtoupper(bin2hex(random_bytes(4)));
+   $q=$this->db->prepare("INSERT INTO fin_receipts(tenant_id,institution_id,payment_id,receipt_number,issued_by_user_id) VALUES(?,?,?,?,?)");
+   $q->execute([$u->tenantId,$c->institutionId,$paymentId,$receipt,$u->userId]);
+   $this->audit($u->tenantId,$c->institutionId,$u->userId,'canteen.order.payment.posted','fin_payments',$paymentId);
+   AccountingSourcePoster::record($this->db,$u->tenantId,(int)$c->institutionId,$u->userId,'canteen_order_payment',$paymentId,gmdate('Y-m-d'),'Canteen order settlement '.$order['order_number'].' / '.$number,$amount,'INR');
+   $this->db->commit();return $this->back($c);
+  }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+  catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Canteen payment failed: '.$e->getMessage());return Response::html('Unable to record canteen order payment.',409);}
  }
  private function scope(Request $r,string $permission):array|Response{$u=(new AuthenticationGuard($this->db))->user();if(!$u)return Response::redirect('/login');$institution=$this->id($r,'institution_id');if($institution<1)return Response::html('Choose an institution first.',400);try{$c=(new TenantContextResolver($this->db))->forInstitution($u,$institution);if(!(new AuthorizationService($this->db))->allows($u,$permission,$c))return Response::html('You do not have permission to access canteen management.',403);}catch(AuthorizationException){return Response::html('You are not authorized for this institution.',403);}return [$u,$c];}
  private function allows($u,TenantContext $c,string $p):bool{return (new AuthorizationService($this->db))->allows($u,$p,$c);}

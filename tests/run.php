@@ -16,6 +16,29 @@ $assert = static function (bool $condition, string $message = 'Assertion failed'
 };
 
 
+$test('canteen payment amounts enforce exact cents and outstanding balances', static function () use ($assert): void {
+    $assert(EducationERP\Core\Canteen\CanteenPaymentPolicy::validateAmount('12.5',1250)==='12.50','Payment amounts must normalize to exact cents.');
+    $assert(EducationERP\Core\Canteen\CanteenPaymentPolicy::validateAmount('0.01',1)==='0.01','A one-cent payment must be accepted.');
+    foreach (['0','0.001','-1','1.999','abc'] as $amount) {
+        $rejected=false;
+        try { EducationERP\Core\Canteen\CanteenPaymentPolicy::validateAmount($amount,1000); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid payment amount must be rejected: '.$amount);
+    }
+    $rejected=false;
+    try { EducationERP\Core\Canteen\CanteenPaymentPolicy::validateAmount('10.01',1000); }
+    catch (InvalidArgumentException) { $rejected=true; }
+    $assert($rejected,'Payments exceeding the outstanding balance must be rejected.');
+});
+
+$test('canteen order payment settlement requires asset-to-asset accounting', static function () use ($assert): void {
+    $assert(EducationERP\Core\Accounting\AccountingSourcePolicy::supports('canteen_order_payment'), 'Canteen order payment source must be supported.');
+    $assert(EducationERP\Core\Accounting\AccountingSourcePolicy::validMapping('canteen_order_payment','asset','asset'), 'Settlement must debit cash/bank and credit receivables.');
+    foreach ([['income','asset'],['asset','income'],['liability','asset'],['asset','liability']] as [$debit,$credit]) {
+        $assert(!EducationERP\Core\Accounting\AccountingSourcePolicy::validMapping('canteen_order_payment',$debit,$credit), 'Invalid settlement mapping must be rejected.');
+    }
+});
+
 $test('operational accounting mappings enforce correct debit and credit account types', static function () use ($assert): void {
     $valid = [
         ['hostel_fee_collection','asset','income'],
