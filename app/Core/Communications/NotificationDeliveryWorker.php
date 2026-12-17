@@ -21,6 +21,7 @@ final class NotificationDeliveryWorker
         foreach($rows as $row){
             $config=$this->provider((string)$row['channel']);
             if($config===null){$this->release((int)$row['delivery_id']);$skipped++;continue;}
+            if(!$this->consented($row)){$this->cancel((int)$row['delivery_id']);$skipped++;continue;}
             try{
                 $address=NotificationAddressCipher::decrypt($row['recipient_ciphertext']);
                 $payload=['to'=>$address,'subject'=>(string)($row['subject']??''),'text'=>(string)$row['body'],'channel'=>(string)$row['channel']];
@@ -42,7 +43,7 @@ final class NotificationDeliveryWorker
     {
         $prefix='NOTIFY_'.strtoupper($channel).'_';
         $endpoint=trim((string)env($prefix.'ENDPOINT',''));$token=(string)env($prefix.'TOKEN','');
-        if($endpoint===''||$token===''||!filter_var($endpoint,FILTER_VALIDATE_URL)||parse_url($endpoint,PHP_URL_SCHEME)!=='https')return null;
+        if($endpoint===''||$token===''||str_contains($token,\"\\r\")||str_contains($token,\"\\n\")||!filter_var($endpoint,FILTER_VALIDATE_URL)||parse_url($endpoint,PHP_URL_SCHEME)!=='https')return null;
         return ['endpoint'=>$endpoint,'token'=>$token];
     }
 
@@ -50,7 +51,7 @@ final class NotificationDeliveryWorker
     {
         $this->db->beginTransaction();
         try{
-            $q=$this->db->prepare("SELECT d.delivery_id,d.channel,d.recipient_ciphertext,d.attempt_count,d.max_attempts,n.subject,n.body
+            $q=$this->db->prepare("SELECT d.delivery_id,d.tenant_id,d.notification_id,d.channel,d.recipient_ciphertext,d.attempt_count,d.max_attempts,n.institution_id,n.user_id,n.subject,n.body
                 FROM sys_notification_deliveries d
                 INNER JOIN sys_notifications n ON n.tenant_id=d.tenant_id AND n.notification_id=d.notification_id
                 WHERE d.attempt_count<d.max_attempts AND d.channel IN (".implode(',',array_fill(0,count($channels),'?')).")
@@ -67,7 +68,7 @@ final class NotificationDeliveryWorker
     private function post(string $url,string $token,array $payload):array
     {
         $body=json_encode($payload,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
-        $context=stream_context_create(['http'=>['method'=>'POST','timeout'=>20,'ignore_errors'=>true,'header'=>"Content-Type: application/json\r\nAccept: application/json\r\nAuthorization: Bearer ".$token."\r\n",'content'=>$body],'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true]]);
+        $context=stream_context_create(['http'=>['method'=>'POST','timeout'=>20,'ignore_errors'=>true,'follow_location'=>0,'max_redirects'=>0,'header'=>"Content-Type: application/json\r\nAccept: application/json\r\nAuthorization: Bearer ".$token."\r\n",'content'=>$body],'http_response_header'=>true,'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true]]);
         $response=@file_get_contents($url,false,$context);$headers=$http_response_header??[];$status=0;
         foreach($headers as $header){if(preg_match('/^HTTP\/\S+\s+(\d{3})/',$header,$m))$status=(int)$m[1];}
         $decoded=[];if(is_string($response)){$parsed=json_decode($response,true);if(is_array($parsed))$decoded=$parsed;}
@@ -80,6 +81,19 @@ final class NotificationDeliveryWorker
         $delay=min(3600,60*(2**min(6,max(0,$attempt-1))));
         $q=$this->db->prepare("UPDATE sys_notification_deliveries SET status=?,last_http_status=?,last_error=?,locked_until=NULL,next_attempt_at=DATE_ADD(UTC_TIMESTAMP(6),INTERVAL ? SECOND) WHERE delivery_id=? AND status='processing'");
         $q->execute([$terminal?'failed':'queued',$status,$error,$delay,(int)$row['delivery_id']]);
+    }
+
+    private function consented(array $row):bool
+    {
+        $q=$this->db->prepare("SELECT 1 FROM sys_notification_channel_preferences WHERE tenant_id=? AND institution_id=? AND user_id=? AND channel=? AND is_enabled=1");
+        $q->execute([(int)$row['tenant_id'],(int)$row['institution_id'],(int)$row['user_id'],$row['channel']]);
+        return $q->fetchColumn()!==false;
+    }
+
+    private function cancel(int $id):void
+    {
+        $q=$this->db->prepare("UPDATE sys_notification_deliveries SET status='failed',locked_until=NULL,last_error='Recipient withdrew channel consent' WHERE delivery_id=? AND status='processing'");
+        $q->execute([$id]);
     }
 
     private function release(int $id):void
