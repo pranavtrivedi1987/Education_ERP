@@ -49,7 +49,7 @@ use EducationERP\Installer\InstallerController;
 
 return static function (Router $router): void {
     $router->get('/', static function (Request $request): Response {
-        return Response::redirect(is_file(storage_path('installed.lock')) ? '/dashboard' : '/install');
+        return Response::redirect(InstallerController::isInstalled() ? '/dashboard' : '/install');
     });
 
     $router->get('/health', static function (Request $request): Response {
