@@ -376,3 +376,18 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Confirm gate check-in requires approval, check-out requires a prior check-in, and each decision/gate action is transactionally audited.
 - Confirm visitor view, create, approve, and gate permissions are separately provisioned to administrator roles.
 - No identity-document storage, visitor self-service links, notifications, or production data changes are included.
+
+
+### 039 — Accounting ledger foundation
+
+- Confirm the chart of accounts, journal headers, and journal lines are institution-scoped with tenant/institution composite foreign keys.
+- Verify account codes are unique within an institution and account types are limited to asset, liability, equity, income, and expense.
+- Verify each draft journal has at least two lines, each line has exactly one positive debit or credit, and total debits equal total credits to the cent.
+- Confirm only active accounts in the selected institution can be used in a journal.
+- Confirm only draft journals can be posted; posted journals cannot be edited or deleted.
+- Confirm reversals create a new posted voucher with debit/credit sides swapped and retain the original journal as reversed.
+- Verify the trial balance includes posted journals and posted reversal vouchers, and that total debits equal total credits.
+- Confirm separate view, account management, journal creation, posting, and reversal permissions with administrator grants.
+- Test CSRF rejection, institution isolation, duplicate account codes, unbalanced journals, invalid status transitions, and audit events.
+- Bank reconciliation, payment allocation automation, financial statements, tax/statutory reporting, and production data changes are not included in this foundation.
+\n\n### 039 — Accounting ledger foundation\n\n- Three institution-scoped tables: chart of accounts, journal headers, and journal lines.\n- Double-entry validation requires at least two lines, one positive debit or credit per line, and equal totals to the cent.\n- Draft journals can be posted once; posted vouchers are immutable. Reversals create a separate posted voucher with debit and credit sides swapped.\n- Trial balance and recent ledger activity use posted entries; reversal vouchers offset the original posted amounts.\n- Five accounting permissions are separately provisioned to system tenant and institution administrator roles.\n- Bank reconciliation, financial statements, statutory reporting, and live payment automation are not included in this foundation.\n

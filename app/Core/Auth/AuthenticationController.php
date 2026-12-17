@@ -113,7 +113,9 @@ final class AuthenticationController
                 . '<a href="/admin/portal-links?institution_id=' . $institutionId . '">Portal account links</a> · '
                  . '<a href="/transport?institution_id=' . $institutionId . '">Transport</a> · '
                 . '<a href="/inventory?institution_id=' . $institutionId . '">Inventory</a> · '
-                . '<a href="/hostel?institution_id=' . $institutionId . '">Hostel</a></li>';
+                . '<a href="/hostel?institution_id=' . $institutionId . '">Hostel</a> · '
+                . '<a href="/canteen?institution_id=' . $institutionId . '">Canteen &amp; mess</a> · '
+                . '<a href="/accounting?institution_id=' . $institutionId . '">Accounting</a></li>';
         }
         if ($items === '') {
             $items = '<li>No active institution access is assigned. Contact your tenant administrator.</li>';
