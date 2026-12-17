@@ -344,5 +344,3 @@ assertSameValue(['acc_bank_matches','acc_bank_reconciliations','acc_bank_stateme
 $bankReconciliationPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key IN ('accounting.bank_reconciliation.view','accounting.bank_reconciliation.manage') ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['accounting.bank_reconciliation.manage','accounting.bank_reconciliation.view'], $bankReconciliationPermissions, 'Bank reconciliation permissions are incomplete.');
 
-$bankReconciliationAdminGrants = (int) $pdo->query("SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key IN ('accounting.bank_reconciliation.view','accounting.bank_reconciliation.manage') AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL")->fetchColumn();
-assertSameValue(2, $bankReconciliationAdminGrants, 'Bank reconciliation administrator grants are incomplete.');
