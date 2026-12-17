@@ -16,6 +16,25 @@ $assert = static function (bool $condition, string $message = 'Assertion failed'
 };
 
 
+$test('all route controller references have explicit namespace imports', static function () use ($assert): void {
+    $routes = file_get_contents(dirname(__DIR__) . '/routes/web.php');
+    $assert(is_string($routes), 'Route definitions must be readable.');
+    foreach ([
+        'use EducationERP\\Core\\Staff\\StaffAttendanceController;',
+        'use EducationERP\\Core\\Staff\\StaffLeaveController;',
+        'use EducationERP\\Core\\Accounting\\CashFlowStatementController;',
+    ] as $import) {
+        $assert(str_contains($routes, $import), 'Missing route controller import: ' . $import);
+    }
+    foreach ([
+        EducationERP\\Core\\Staff\\StaffAttendanceController::class,
+        EducationERP\\Core\\Staff\\StaffLeaveController::class,
+        EducationERP\\Core\\Accounting\\CashFlowStatementController::class,
+    ] as $class) {
+        $assert(class_exists($class), 'Route controller must autoload: ' . $class);
+    }
+});
+
 $test('session secure-cookie configuration parses textual boolean values correctly', static function () use ($assert): void {
     $policy = EducationERP\Core\Security\SessionManager::class;
     $method = new ReflectionMethod($policy, 'secureCookieEnabled');
