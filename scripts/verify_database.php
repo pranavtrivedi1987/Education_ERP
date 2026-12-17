@@ -65,6 +65,8 @@ $inventoryStockForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT
 assertSameValue(3, $inventoryStockForeignKeys, 'Stock movement lines must enforce institution-scoped transaction, item and location references.');
 $inventoryPurchaseForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='inv_purchase_order_lines' AND CONSTRAINT_NAME IN ('fk_inv_po_line_order','fk_inv_po_line_item') AND REFERENCED_TABLE_NAME IS NOT NULL")->fetchColumn();
 assertSameValue(2, $inventoryPurchaseForeignKeys, 'Purchase order lines must enforce institution-scoped order and item references.');
+$supplierPaymentForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='inv_supplier_payments' AND CONSTRAINT_NAME IN ('fk_inv_supplier_payment_order','fk_inv_supplier_payment_method','fk_inv_supplier_payment_actor') AND REFERENCED_TABLE_NAME IS NOT NULL")->fetchColumn();
+assertSameValue(3, $supplierPaymentForeignKeys, 'Supplier disbursements must enforce institution-scoped order, payment method, and actor references.');
 $openingStockUnique = (int) $pdo->query("SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='inv_stock_transaction_lines' AND index_name='uq_inv_opening_stock_once' AND non_unique=0")->fetchColumn();
 assertSameValue(1, $openingStockUnique, 'An item/location must have at most one opening stock balance.');
 assertSameValue(['transport.reports.export','transport.reports.view'], $transportReportPermissions, 'Transport report permissions are incomplete.');
