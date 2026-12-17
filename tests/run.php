@@ -909,5 +909,32 @@ $test('student certificate policy validates types, purpose, issue dates, and num
     }
 });
 
+$test('canteen meal subscription and attendance policies validate eligibility inputs and state changes', static function () use ($assert): void {
+    $valid=EducationERP\\Core\\Canteen\\CanteenPolicy::validateSubscription('lunch','2026-12-17','2027-03-31');
+    $assert($valid===['meal_slot'=>'lunch','valid_from'=>'2026-12-17','valid_until'=>'2027-03-31'],'Valid meal subscription dates and slot must be normalized.');
+    foreach ([['brunch','2026-12-17','2027-03-31'],['dinner','2026-02-30','2026-03-31'],['breakfast','2026-12-17','2026-12-16']] as [$slot,$from,$until]) {
+        $rejected=false;
+        try { EducationERP\\Core\\Canteen\\CanteenPolicy::validateSubscription($slot,$from,$until); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid meal slot or subscription dates must be rejected.');
+    }
+    foreach ([['active','suspended'],['active','ended'],['suspended','active'],['suspended','ended']] as [$current,$next]) {
+        EducationERP\\Core\\Canteen\\CanteenPolicy::validateSubscriptionStatus($current,$next);
+    }
+    foreach ([['ended','active'],['ended','suspended'],['active','active'],['suspended','suspended'],['unknown','ended']] as [$current,$next]) {
+        $rejected=false;
+        try { EducationERP\\Core\\Canteen\\CanteenPolicy::validateSubscriptionStatus($current,$next); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid subscription status transitions must be rejected.');
+    }
+    foreach (['served','absent','excused'] as $status) $assert(EducationERP\\Core\\Canteen\\CanteenPolicy::validateAttendance($status)===$status,'Supported attendance outcomes must be accepted.');
+    foreach (['present','late','', 'unknown'] as $status) {
+        $rejected=false;
+        try { EducationERP\\Core\\Canteen\\CanteenPolicy::validateAttendance($status); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Unsupported attendance outcomes must be rejected.');
+    }
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
