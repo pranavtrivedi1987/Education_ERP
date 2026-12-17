@@ -26,11 +26,12 @@ final class BankReconciliationPolicy
     public static function signedAmountToCents(string $value): int
     {
         $value = trim($value);
-        if (!preg_match('/^-?(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$/D', $value)) {
+        if (!preg_match('/^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,2})?$/D', $value)) {
             throw new InvalidArgumentException('Enter a signed amount with up to two decimal places.');
         }
         $negative = str_starts_with($value, '-');
-        $cents = AccountingPolicy::moneyToCents($negative ? substr($value, 1) : $value);
+        [$whole, $fraction] = array_pad(explode('.', $negative ? substr($value, 1) : $value, 2), 2, '0');
+        $cents = ((int)$whole * 100) + (int)str_pad($fraction, 2, '0');
         return $negative ? -$cents : $cents;
     }
 
