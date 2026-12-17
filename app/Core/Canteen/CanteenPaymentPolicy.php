@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Canteen;
+namespace EducationERP\Core\Canteen;
 
 use InvalidArgumentException;
 
