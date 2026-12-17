@@ -107,7 +107,7 @@ final class InstitutionDashboardController
         }
         $html .= '</section><h2>Reports and modules</h2><p>';
         foreach ($links as [$label, $url]) $html .= '<a href="' . $this->e($url) . '">' . $this->e($label) . '</a>';
-        $html .= '</p></main></body></html>';
+        $html .= '<a href="/analytics/reports?institution_id=' . $institution . '&from=' . rawurlencode($from) . '&to=' . rawurlencode($to) . '">Analytics reports</a></p></main></body></html>';
         return Response::html($html);
     }
 
