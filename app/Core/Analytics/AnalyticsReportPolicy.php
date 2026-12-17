@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Analytics;
+namespace EducationERP\Core\Analytics;
 
 use InvalidArgumentException;
 
@@ -28,7 +28,7 @@ final class AnalyticsReportPolicy
     {
         $today ??= gmdate('Y-m-d');
         foreach ([$from, $to, $today] as $date) {
-            $parsed = \\DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+            $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
             if (!$parsed || $parsed->format('Y-m-d') !== $date) {
                 throw new InvalidArgumentException('Enter valid report dates.');
             }
