@@ -23,6 +23,14 @@ final class YearEndClosingPoster
         $account->execute([$tenant, $institution, $retainedAccountId]);
         if (!$account->fetchColumn()) throw new InvalidArgumentException('Choose an active retained-earnings equity account from this institution.');
 
+        $pending = $db->prepare("SELECT COUNT(*) FROM acc_source_events WHERE tenant_id=? AND institution_id=? AND status='pending' AND event_date BETWEEN ? AND ?");
+        $pending->execute([$tenant,$institution,$period['from'],$period['to']]);
+        if ((int)$pending->fetchColumn() > 0) throw new InvalidArgumentException('Resolve all pending operational accounting entries in this period before closing it.');
+
+        $unreconciled = $db->prepare("SELECT COUNT(*) FROM acc_bank_reconciliations WHERE tenant_id=? AND institution_id=? AND status='draft' AND period_start<=? AND period_end>=?");
+        $unreconciled->execute([$tenant,$institution,$period['to'],$period['from']]);
+        if ((int)$unreconciled->fetchColumn() > 0) throw new InvalidArgumentException('Complete or remove draft bank reconciliations overlapping this period before closing it.');
+
         $balancesQuery = $db->prepare("SELECT a.account_id,a.account_type,CAST(SUM(CASE WHEN a.account_type='income' THEN l.credit_amount-l.debit_amount ELSE l.debit_amount-l.credit_amount END) AS CHAR) AS net_amount FROM acc_accounts a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.account_type IN ('income','expense') AND (j.status='posted' OR (j.status='reversed' AND EXISTS (SELECT 1 FROM acc_journals rv WHERE rv.tenant_id=j.tenant_id AND rv.institution_id=j.institution_id AND rv.journal_id=j.reversal_journal_id AND rv.status='posted' AND rv.journal_date>?))) AND j.journal_date BETWEEN ? AND ? AND COALESCE(j.source_key,'')<>'year_end_closing' GROUP BY a.account_id,a.account_type HAVING ABS(SUM(CASE WHEN a.account_type='income' THEN l.credit_amount-l.debit_amount ELSE l.debit_amount-l.credit_amount END))>0.0001 ORDER BY a.account_type,a.account_id");
         $balancesQuery->execute([$tenant, $institution, $period['to'], $period['from'], $period['to']]);
         $balances = $balancesQuery->fetchAll(PDO::FETCH_ASSOC);
