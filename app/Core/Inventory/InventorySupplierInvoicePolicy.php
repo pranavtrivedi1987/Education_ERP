@@ -84,4 +84,23 @@ final class InventorySupplierInvoicePolicy
             'igst_amount'=>self::formatted($igst),
         ];
     }
+    public static function validateItcEligibility(string $status, string $eligibleAmount, string $cgstAmount, string $sgstAmount, string $igstAmount): array
+    {
+        if (!in_array($status, ['pending', 'eligible', 'ineligible'], true)) {
+            throw new InvalidArgumentException('Select a valid input GST credit classification.');
+        }
+        $eligible = self::cents($eligibleAmount, 'eligible input GST credit');
+        $available = self::cents($cgstAmount, 'CGST amount')
+            + self::cents($sgstAmount, 'SGST/UTGST amount')
+            + self::cents($igstAmount, 'IGST amount');
+        if ($status === 'eligible') {
+            if ($eligible < 1 || $eligible > $available) {
+                throw new InvalidArgumentException('Eligible input GST credit must be positive and cannot exceed the invoice GST amount.');
+            }
+        } elseif ($eligible !== 0) {
+            throw new InvalidArgumentException('Pending or ineligible invoices cannot carry an eligible input GST credit amount.');
+        }
+        return ['itc_status'=>$status, 'eligible_itc_amount'=>self::formatted($eligible)];
+    }
+
 }
