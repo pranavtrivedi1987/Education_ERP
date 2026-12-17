@@ -20,6 +20,7 @@ The merged application currently includes the following areas:
 | Human resources | Staff directory and employment records, staff attendance, leave categories and requests, holiday calendar, leave entitlements, salary assignments, payroll snapshots, payslips, payroll payment register, attendance-based payroll deductions, and staff self-service |
 | Library | Catalogue, individually tracked copies, and student issue/return circulation |
 | Transport | Fleet, drivers, routes/stops, student allocations, transport fee plans and collections, maintenance, compliance records, operational reports, and CSV exports |
+| Canteen and mess | Menu categories and items, scheduled meal sessions, order capture, partial/full payment settlement, accounting integration, and audited order fulfilment workflow |
 | Inventory | Suppliers, categories, stock items and locations, purchase requests/approval, receiving, opening stock, stock adjustments, issues/returns, movement history, low-stock alerts, supplier invoice registration matched to received purchase-order value, supplier GSTIN and place-of-supply capture, exact GST tax split validation (CGST/SGST/UTGST or IGST), input GST credit eligibility classification and asset reclassification, and partial/full supplier settlement |
 | Hostel | Buildings, rooms and beds, student reservations and stays, check-in/check-out/transfers, occupancy, hostel visitor registration and warden approval, gate check-in/check-out logs, hostel fee plans, demands, collections, and receipts |
 
@@ -50,10 +51,10 @@ Tenant-owned data is scoped by tenant identity. Institution-owned data is scoped
 ## Repository status
 
 - Default branch: `main`
-- Current delivered milestone: **Phase 4K13 — Supplier input GST credit control and ledger reclassification**
-- Latest merged milestone PR: [#57 — Phase 4K13 input GST credit control](https://github.com/pranavtrivedi1987/Education_ERP/pull/57)
-- Current development milestone: **Phase 4K14 — Supplier GST and input-credit reporting**
-- Recent accounting milestones: [#57 Input GST credit control](https://github.com/pranavtrivedi1987/Education_ERP/pull/57), [#56 Supplier invoice GST details](https://github.com/pranavtrivedi1987/Education_ERP/pull/56), and [#55 Supplier invoice registration](https://github.com/pranavtrivedi1987/Education_ERP/pull/55).
+- Current delivered milestone: **Phase 4K14 — Supplier GST and input-credit reporting**
+- Latest merged milestone PR: [#58 — Phase 4K14 supplier GST reporting](https://github.com/pranavtrivedi1987/Education_ERP/pull/58)
+- Current development milestone: **Phase 4K15 — Canteen order fulfilment workflow**
+- Recent accounting milestones: [#58 Supplier GST reporting](https://github.com/pranavtrivedi1987/Education_ERP/pull/58), [#57 Input GST credit control](https://github.com/pranavtrivedi1987/Education_ERP/pull/57), and [#56 Supplier invoice GST details](https://github.com/pranavtrivedi1987/Education_ERP/pull/56).
 
 Development proceeds in small, reviewable feature branches and pull requests. The main branch is the integration branch; do not assume every future roadmap item is already available.
 

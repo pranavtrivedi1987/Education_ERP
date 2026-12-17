@@ -55,6 +55,7 @@ final class CanteenController
     foreach($methods as $m)$html.='<option value="'.(int)$m['payment_method_id'].'">'.$this->e($m['method_name']).'</option>';
     $html.='</select></label><label>Amount <input name="amount" type="number" min="0.01" max="'.number_format($balance/100,2,'.','').'" step="0.01" value="'.number_format($balance/100,2,'.','').'" required></label><label>Reference <input name="reference" maxlength="190"></label><button>Record payment</button></form>';
    }elseif($balance===0){$html.='Paid in full';}elseif($this->allows($u,$c,'canteen.orders.manage')){$html.='Configure an active payment method first.';}
+   if($this->allows($u,$c,'canteen.orders.manage')&&$o['order_status']==='placed')$html.='<form method="post" action="/canteen/order/fulfil">'.$this->hidden($c).'<input type="hidden" name="order_id" value="'.(int)$o['order_id'].'"><button>Mark fulfilled</button></form>';
    $html.='</td></tr>';
   }
   $html.='</table>';
@@ -93,6 +94,23 @@ final class CanteenController
    $q=$this->db->prepare("INSERT INTO can_order_lines(tenant_id,institution_id,order_id,item_id,item_name_snapshot,quantity,unit_price) VALUES(?,?,?,?,?,?,?)");$q->execute([$u->tenantId,$c->institutionId,$order,$item,$v['item_name'],$qty,$v['unit_price']]);
    $this->audit($u->tenantId,$c->institutionId,$u->userId,'canteen.order.placed','can_orders',$order);if((float)$total>0)AccountingSourcePoster::record($this->db,$u->tenantId,(int)$c->institutionId,$u->userId,'canteen_order_sale',$order,(string)$meal['service_date'],'Canteen order '.$number,$total,'INR');$this->db->commit();return $this->back($c);
   }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Canteen order failed: '.$e->getMessage());return Response::html('Unable to place canteen order.',409);}
+ }
+ public function fulfilOrder(Request $r):Response {
+  if(!$this->csrf($r))return Response::html('Invalid session token.',419);
+  $s=$this->scope($r,'canteen.orders.manage');if($s instanceof Response)return $s;[$u,$c]=$s;
+  try{
+   $orderId=$this->id($r,'order_id');if($orderId<1)throw new InvalidArgumentException('Select a valid canteen order.');
+   $this->db->beginTransaction();
+   $order=$this->one('SELECT order_id,order_status FROM can_orders WHERE tenant_id=? AND institution_id=? AND order_id=? FOR UPDATE',[$u->tenantId,$c->institutionId,$orderId]);
+   if(!$order)throw new InvalidArgumentException('Canteen order not found in this institution.');
+   CanteenPolicy::validateOrderTransition((string)$order['order_status'],'fulfilled');
+   $q=$this->db->prepare("UPDATE can_orders SET order_status='fulfilled' WHERE tenant_id=? AND institution_id=? AND order_id=? AND order_status='placed'");
+   $q->execute([$u->tenantId,$c->institutionId,$orderId]);
+   if($q->rowCount()!==1)throw new InvalidArgumentException('Order status changed; refresh and try again.');
+   $this->audit($u->tenantId,$c->institutionId,$u->userId,'canteen.order.fulfilled','can_orders',$orderId);
+   $this->db->commit();return $this->back($c);
+  }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+  catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Canteen order fulfilment failed: '.$e->getMessage());return Response::html('Unable to fulfil canteen order.',409);}
  }
  public function recordOrderPayment(Request $r):Response {
   if(!$this->csrf($r))return Response::html('Invalid session token.',419);
