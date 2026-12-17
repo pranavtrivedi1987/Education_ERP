@@ -23,6 +23,10 @@ final class YearEndClosingPoster
         $account->execute([$tenant, $institution, $retainedAccountId]);
         if (!$account->fetchColumn()) throw new InvalidArgumentException('Choose an active retained-earnings equity account from this institution.');
 
+        $drafts = $db->prepare("SELECT COUNT(*) FROM acc_journals WHERE tenant_id=? AND institution_id=? AND status='draft' AND journal_date BETWEEN ? AND ?");
+        $drafts->execute([$tenant,$institution,$period['from'],$period['to']]);
+        if ((int)$drafts->fetchColumn() > 0) throw new InvalidArgumentException('Post or discard all draft journal vouchers in this period before closing it.');
+
         $pending = $db->prepare("SELECT COUNT(*) FROM acc_source_events WHERE tenant_id=? AND institution_id=? AND status='pending' AND event_date BETWEEN ? AND ?");
         $pending->execute([$tenant,$institution,$period['from'],$period['to']]);
         if ((int)$pending->fetchColumn() > 0) throw new InvalidArgumentException('Resolve all pending operational accounting entries in this period before closing it.');
