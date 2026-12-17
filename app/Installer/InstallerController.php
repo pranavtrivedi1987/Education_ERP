@@ -12,7 +12,7 @@ final class InstallerController
 {
     public function show(): Response
     {
-        if ($this->isInstalled()) {
+        if (self::isInstalled()) {
             return Response::html($this->messagePage('Installation is already locked.', 'The installer is disabled.'), 404);
         }
 
@@ -207,9 +207,10 @@ final class InstallerController
         return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
-    private function isInstalled(): bool
+    public static function isInstalled(?string $environmentPath = null, ?string $lockPath = null): bool
     {
-        return is_file(storage_path('installed.lock'));
+        return is_file($lockPath ?? storage_path('installed.lock'))
+            || is_file($environmentPath ?? base_path('.env'));
     }
 
     private function messagePage(string $title, string $message): string
