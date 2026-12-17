@@ -43,7 +43,7 @@ final class NotificationDeliveryWorker
     {
         $prefix='NOTIFY_'.strtoupper($channel).'_';
         $endpoint=trim((string)env($prefix.'ENDPOINT',''));$token=(string)env($prefix.'TOKEN','');
-        if($endpoint===''||$token===''||str_contains($token,\"\\r\")||str_contains($token,\"\\n\")||!filter_var($endpoint,FILTER_VALIDATE_URL)||parse_url($endpoint,PHP_URL_SCHEME)!=='https')return null;
+        if($endpoint===''||$token===''||str_contains($token,"\r")||str_contains($token,"\n")||!filter_var($endpoint,FILTER_VALIDATE_URL)||parse_url($endpoint,PHP_URL_SCHEME)!=='https')return null;
         return ['endpoint'=>$endpoint,'token'=>$token];
     }
 
@@ -68,7 +68,7 @@ final class NotificationDeliveryWorker
     private function post(string $url,string $token,array $payload):array
     {
         $body=json_encode($payload,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
-        $context=stream_context_create(['http'=>['method'=>'POST','timeout'=>20,'ignore_errors'=>true,'follow_location'=>0,'max_redirects'=>0,'header'=>"Content-Type: application/json\r\nAccept: application/json\r\nAuthorization: Bearer ".$token."\r\n",'content'=>$body],'http_response_header'=>true,'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true]]);
+        $context=stream_context_create(['http'=>['method'=>'POST','timeout'=>20,'ignore_errors'=>true,'follow_location'=>0,'max_redirects'=>0,'header'=>"Content-Type: application/json\r\nAccept: application/json\r\nAuthorization: Bearer ".$token."\r\n",'content'=>$body],'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true]]);
         $response=@file_get_contents($url,false,$context);$headers=$http_response_header??[];$status=0;
         foreach($headers as $header){if(preg_match('/^HTTP\/\S+\s+(\d{3})/',$header,$m))$status=(int)$m[1];}
         $decoded=[];if(is_string($response)){$parsed=json_decode($response,true);if(is_array($parsed))$decoded=$parsed;}
