@@ -14,7 +14,7 @@ final class AccountingSourcePoster
 {
     public static function record(PDO $db, int $tenant, int $institution, int $actor, string $sourceKey, int $sourceId, string $date, string $narration, string $amount, string $currency = 'INR'): void
     {
-        if (!in_array($sourceKey, ['student_fee_collection','transport_fee_collection','payroll_payment','fee_refund'], true)) {
+        if (!in_array($sourceKey, ['student_fee_collection','transport_fee_collection','payroll_payment','fee_refund','hostel_fee_collection','canteen_order_sale','inventory_receipt','inventory_issue'], true)) {
             throw new RuntimeException('Unsupported accounting source type.');
         }
         if ($sourceId < 1 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !preg_match('/^\d{1,12}\.\d{2}$/', $amount) || (float)$amount <= 0) {
@@ -55,7 +55,9 @@ final class AccountingSourcePoster
         if(!$map || $map['debit_status']!=='active' || $map['credit_status']!=='active') return false;
 
         $valid = match($sourceKey) {
-            'student_fee_collection','transport_fee_collection' => $map['debit_type']==='asset' && $map['credit_type']==='income',
+            'student_fee_collection','transport_fee_collection','hostel_fee_collection','canteen_order_sale' => $map['debit_type']==='asset' && $map['credit_type']==='income',
+            'inventory_receipt' => $map['debit_type']==='asset' && $map['credit_type']==='liability',
+            'inventory_issue' => $map['debit_type']==='expense' && $map['credit_type']==='asset',
             'payroll_payment' => $map['debit_type']==='liability' && $map['credit_type']==='asset',
             'fee_refund' => in_array($map['debit_type'],['income','expense'],true) && $map['credit_type']==='asset',
             default => false,
