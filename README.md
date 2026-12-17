@@ -16,7 +16,7 @@ The merged application currently includes the following areas:
 | Admissions | Inquiry pipeline, applications, assessment workflow, private document handling and verification, admission fees, collections, receipts, refunds/concessions workflows, and enrollment |
 | Academics | Academic terms, programs/classes and offerings, sections/divisions, batches, subject assignments, timetables, and examinations/results |
 | Student services | Student attendance, student/parent portal access to permitted published/finalized information |
-| Finance | Student fee demands and collections, shared payment records and receipts, admission finance workflows, institution-scoped chart of accounts, double-entry journals, reversals, trial balance, income statement and balance sheet reports, bank reconciliation with manual or CSV statement entry and partial / split ledger matching, payroll accrual posting, and year-end closing workflow |
+| Finance | Student fee demands and collections, shared payment records and receipts, admission finance workflows, institution-scoped chart of accounts, double-entry journals, reversals, trial balance, income statement and balance sheet reports, supplier GST and input-credit management summaries by reporting period and place of supply, bank reconciliation with manual or CSV statement entry and partial / split ledger matching, payroll accrual posting, and year-end closing workflow |
 | Human resources | Staff directory and employment records, staff attendance, leave categories and requests, holiday calendar, leave entitlements, salary assignments, payroll snapshots, payslips, payroll payment register, attendance-based payroll deductions, and staff self-service |
 | Library | Catalogue, individually tracked copies, and student issue/return circulation |
 | Transport | Fleet, drivers, routes/stops, student allocations, transport fee plans and collections, maintenance, compliance records, operational reports, and CSV exports |
@@ -50,10 +50,10 @@ Tenant-owned data is scoped by tenant identity. Institution-owned data is scoped
 ## Repository status
 
 - Default branch: `main`
-- Current delivered milestone: **Phase 4K12 — Supplier invoice GST details and tax validation**
-- Latest merged milestone PR: [#56 — Phase 4K12 supplier invoice GST details](https://github.com/pranavtrivedi1987/Education_ERP/pull/56)
-- Current development branch: `phase-4k13/input-gst-credit-control` — input GST credit eligibility and ledger reclassification
-- Recent accounting milestones: [#56 Supplier invoice GST details](https://github.com/pranavtrivedi1987/Education_ERP/pull/56), [#55 Supplier invoice registration](https://github.com/pranavtrivedi1987/Education_ERP/pull/55), and [#54 Inventory supplier payment settlement](https://github.com/pranavtrivedi1987/Education_ERP/pull/54).
+- Current delivered milestone: **Phase 4K13 — Supplier input GST credit control and ledger reclassification**
+- Latest merged milestone PR: [#57 — Phase 4K13 input GST credit control](https://github.com/pranavtrivedi1987/Education_ERP/pull/57)
+- Current development milestone: **Phase 4K14 — Supplier GST and input-credit reporting**
+- Recent accounting milestones: [#57 Input GST credit control](https://github.com/pranavtrivedi1987/Education_ERP/pull/57), [#56 Supplier invoice GST details](https://github.com/pranavtrivedi1987/Education_ERP/pull/56), and [#55 Supplier invoice registration](https://github.com/pranavtrivedi1987/Education_ERP/pull/55).
 
 Development proceeds in small, reviewable feature branches and pull requests. The main branch is the integration branch; do not assume every future roadmap item is already available.
 
