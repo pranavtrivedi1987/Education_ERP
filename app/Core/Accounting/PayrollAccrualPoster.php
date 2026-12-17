@@ -96,6 +96,6 @@ final class PayrollAccrualPoster
 
     private static function money(int $cents): string
     {
-        return number_format($cents / 100, 2, '.', '');
+        return AccountingPolicy::formatCents($cents);
     }
 }
