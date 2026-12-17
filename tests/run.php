@@ -1058,6 +1058,20 @@ $test('general ledger statement policy validates filters, calculates normal bala
     (require __DIR__ . '/Unit/AccountingLedgerStatementPolicyTest.php')($assert);
 });
 
+$test('accounting aggregate monetary conversion and formatting preserve exact cents', static function () use ($assert): void {
+    $policy = 'EducationERP'.chr(92).'Core'.chr(92).'Accounting'.chr(92).'AccountingPolicy';
+    $amount = '9999999999999999.99';
+    $cents = $policy::signedAmountToCents($amount);
+    $assert($cents === 999999999999999999, 'Large accounting aggregates must convert to exact integer cents.');
+    $assert($policy::formatCents($cents) === $amount, 'Accounting report formatting must preserve all paise.');
+    $assert($policy::signedAmountToCents('-0.01') === -1, 'Negative one-paisa aggregate must remain exact.');
+    foreach (['10000000000000000.00','1.001','1e5','--1.00'] as $invalid) {
+        $rejected = false;
+        try { $policy::signedAmountToCents($invalid); } catch (InvalidArgumentException) { $rejected = true; }
+        $assert($rejected, 'Malformed or out-of-range accounting aggregate must be rejected: '.$invalid);
+    }
+});
+
 $test('cash-flow allocation uses exact cents and distributes rounding remainders without negative categories', static function () use ($assert): void {
     $policy = 'EducationERP'.chr(92).'Core'.chr(92).'Accounting'.chr(92).'CashFlowStatementPolicy';
     $small = [
