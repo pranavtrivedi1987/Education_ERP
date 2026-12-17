@@ -15,6 +15,19 @@ $assert = static function (bool $condition, string $message = 'Assertion failed'
     if (!$condition) throw new RuntimeException($message);
 };
 
+
+$test('session secure-cookie configuration parses textual boolean values correctly', static function () use ($assert): void {
+    $policy = EducationERP\Core\Security\SessionManager::class;
+    $method = new ReflectionMethod($policy, 'secureCookieEnabled');
+    $assert($method->invoke(null, 'false', true) === false, 'The string false must disable the secure-cookie flag.');
+    $assert($method->invoke(null, '0', true) === false, 'The string zero must disable the secure-cookie flag.');
+    $assert($method->invoke(null, 'off', true) === false, 'The string off must disable the secure-cookie flag.');
+    $assert($method->invoke(null, 'true', false) === true, 'The string true must enable the secure-cookie flag.');
+    $assert($method->invoke(null, '1', false) === true, 'The string one must enable the secure-cookie flag.');
+    $assert($method->invoke(null, null, false) === false, 'An unset value must use the supplied false default.');
+    $assert($method->invoke(null, null, true) === true, 'An unset value must use the supplied true default.');
+});
+
 $test('admission private storage rejects symlinked parent directories outside its root', static function () use ($assert): void {
     $source = file_get_contents(dirname(__DIR__) . '/app/Core/Admissions/AdmissionDocumentStorage.php');
     $assert(is_string($source), 'Admission storage source must be readable.');
