@@ -25,6 +25,7 @@ use EducationERP\Core\Finance\StudentFinanceController;
 use EducationERP\Core\Library\LibraryController;
 use EducationERP\Core\Inventory\InventoryController;
 use EducationERP\Core\Inventory\SupplierGstReportController;
+use EducationERP\Core\Inventory\SupplierPayablesAgingController;
 use EducationERP\Core\Hostel\HostelController;
 use EducationERP\Core\Hostel\HostelVisitorController;
 use EducationERP\Core\Canteen\CanteenController;
@@ -220,6 +221,7 @@ return static function (Router $router): void {
     $inventory = static fn (): InventoryController => new InventoryController(Connection::connect());
     $router->get('/inventory', static fn (Request $request): Response => $inventory()->index($request));
     $router->get('/inventory/reports/supplier-gst', static fn (Request $request): Response => (new SupplierGstReportController(Connection::connect()))->index($request));
+    $router->get('/inventory/reports/supplier-payables-aging', static fn (Request $request): Response => (new SupplierPayablesAgingController(Connection::connect()))->index($request));
     $router->post('/inventory/supplier', static fn (Request $request): Response => $inventory()->createSupplier($request));
     $router->post('/inventory/category', static fn (Request $request): Response => $inventory()->createCategory($request));
     $router->post('/inventory/item', static fn (Request $request): Response => $inventory()->createItem($request));
