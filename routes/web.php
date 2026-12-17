@@ -54,7 +54,7 @@ return static function (Router $router): void {
     $controller = static fn (): AuthenticationController => new AuthenticationController(Connection::connect());
     $router->get('/login', static fn (Request $request): Response => $controller()->showLogin());
     $router->post('/login', static fn (Request $request): Response => $controller()->login($request));
-    $router->get('/dashboard', static fn (Request $request): Response => $controller()->dashboard());
+    $router->get('/dashboard', static fn (Request $request): Response => $controller()->dashboard());\n    $router->get('/analytics/dashboard', static fn (Request $request): Response => (new InstitutionDashboardController(Connection::connect()))->index($request));
     $router->post('/logout', static fn (Request $request): Response => $controller()->logout($request));
 
     $admin = static fn (): AdministrationController => new AdministrationController(Connection::connect());
