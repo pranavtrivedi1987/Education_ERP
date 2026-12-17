@@ -45,9 +45,12 @@ final class TenantContextResolver
 
         if ($campusMode === 'selected') {
             $campuses = $this->connection->prepare(
-                'SELECT campus_id FROM auth_user_campuses '
-                . 'WHERE tenant_id = :tenant_id AND user_institution_id = :membership_id AND institution_id = :institution_id '
-                . 'ORDER BY campus_id'
+                'SELECT uc.campus_id FROM auth_user_campuses uc '
+                . 'INNER JOIN org_campuses c ON c.tenant_id = uc.tenant_id '
+                . 'AND c.institution_id = uc.institution_id AND c.campus_id = uc.campus_id '
+                . 'WHERE uc.tenant_id = :tenant_id AND uc.user_institution_id = :membership_id '
+                . 'AND uc.institution_id = :institution_id AND c.status = \'active\' AND c.deleted_at IS NULL '
+                . 'ORDER BY uc.campus_id'
             );
             $campuses->execute([
                 'tenant_id' => $user->tenantId,
