@@ -42,6 +42,13 @@ final class AccountingSourcePoster
         $row=$event->fetch(PDO::FETCH_ASSOC);
         if(!$row || $row['status']==='posted' || $row['currency_code']!=='INR') return false;
 
+        // Never debit salary payable for a legacy payment unless its payroll run has an accrual.
+        if($sourceKey==='payroll_payment'){
+            $accrual=$db->prepare("SELECT a.accrual_id FROM hr_payroll_payments p INNER JOIN hr_payroll_items i ON i.tenant_id=p.tenant_id AND i.institution_id=p.institution_id AND i.payroll_item_id=p.payroll_item_id INNER JOIN acc_payroll_accruals a ON a.tenant_id=i.tenant_id AND a.institution_id=i.institution_id AND a.payroll_run_id=i.payroll_run_id AND a.status='posted' WHERE p.tenant_id=? AND p.institution_id=? AND p.payroll_payment_id=? LIMIT 1");
+            $accrual->execute([$tenant,$institution,$sourceId]);
+            if(!$accrual->fetchColumn()) return false;
+        }
+
         $mapping=$db->prepare("SELECT m.debit_account_id,m.credit_account_id,da.account_type AS debit_type,da.status AS debit_status,ca.account_type AS credit_type,ca.status AS credit_status FROM acc_source_mappings m INNER JOIN acc_accounts da ON da.tenant_id=m.tenant_id AND da.institution_id=m.institution_id AND da.account_id=m.debit_account_id INNER JOIN acc_accounts ca ON ca.tenant_id=m.tenant_id AND ca.institution_id=m.institution_id AND ca.account_id=m.credit_account_id WHERE m.tenant_id=? AND m.institution_id=? AND m.source_key=? AND m.status='active'");
         $mapping->execute([$tenant,$institution,$sourceKey]);
         $map=$mapping->fetch(PDO::FETCH_ASSOC);
