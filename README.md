@@ -20,7 +20,7 @@ The merged application currently includes the following areas:
 | Human resources | Staff directory and employment records, staff attendance, leave categories and requests, holiday calendar, leave entitlements, salary assignments, payroll snapshots, payslips, payroll payment register, attendance-based payroll deductions, and staff self-service |
 | Library | Catalogue, individually tracked copies, and student issue/return circulation |
 | Transport | Fleet, drivers, routes/stops, student allocations, transport fee plans and collections, maintenance, compliance records, operational reports, and CSV exports |
-| Inventory | Suppliers, categories, stock items and locations, purchase requests/approval, receiving, opening stock, stock adjustments, issues/returns, movement history, and low-stock alerts |
+| Inventory | Suppliers, categories, stock items and locations, purchase requests/approval, receiving, opening stock, stock adjustments, issues/returns, movement history, low-stock alerts, supplier invoice registration matched to received purchase-order value, and partial/full supplier settlement |
 | Hostel | Buildings, rooms and beds, student reservations and stays, check-in/check-out/transfers, occupancy, hostel visitor registration and warden approval, gate check-in/check-out logs, hostel fee plans, demands, collections, and receipts |
 
 Capabilities are permission-gated and scoped to the relevant tenant and institution. The exact available workflows should be confirmed against the current application and its tests; roadmap items are not implied to be implemented.
