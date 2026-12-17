@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Communications;
+namespace EducationERP\Core\Communications;
 
 use RuntimeException;
 
