@@ -137,7 +137,10 @@ final class CashFlowStatementController
         $params = array_merge([$tenant,$institution],$cashIds,[$date,$date]);
         $q=$this->db->prepare($sql);$q->execute($params);
         $balance = (string)$q->fetchColumn();
-        return $balance === '' ? 0 : AccountingPolicy::moneyToCents($balance);
+        if ($balance === '') return 0;
+        return str_starts_with($balance,'-')
+            ? -AccountingPolicy::moneyToCents(substr($balance,1))
+            : AccountingPolicy::moneyToCents($balance);
     }
 
     private function scope(Request $r,string $permission): array|Response
