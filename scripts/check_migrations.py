@@ -72,8 +72,7 @@ def validate_lexical_structure(sql: str, filename: str) -> list[str]:
         next_char = sql[index + 1] if index + 1 < len(sql) else ""
 
         if line_comment:
-            if char == "
-":
+            if char == "\n":
                 line_comment = False
             index += 1
             continue
