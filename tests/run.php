@@ -1022,10 +1022,10 @@ $test('supplier GST report policy validates date ranges and ITC filters', static
 
 
 $test('supplier payables ageing policy validates as-of dates', static function () use ($assert): void {
-    $assert(EducationERP\\Core\\Inventory\\SupplierPayablesAgingPolicy::asOfDate('2026-05-01','2026-05-01') === '2026-05-01', 'Valid as-of date must be retained.');
+    $assert(EducationERP\Core\Inventory\SupplierPayablesAgingPolicy::asOfDate('2026-05-01','2026-05-01') === '2026-05-01', 'Valid as-of date must be retained.');
     foreach (['2026-02-30','not-a-date','1999-12-31','2026-05-02'] as $date) {
         $rejected = false;
-        try { EducationERP\\Core\\Inventory\\SupplierPayablesAgingPolicy::asOfDate($date,'2026-05-01'); }
+        try { EducationERP\Core\Inventory\SupplierPayablesAgingPolicy::asOfDate($date,'2026-05-01'); }
         catch (InvalidArgumentException) { $rejected = true; }
         $assert($rejected, 'Invalid, pre-2000, and future as-of dates must be rejected.');
     }
