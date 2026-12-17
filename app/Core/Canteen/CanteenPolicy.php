@@ -17,4 +17,5 @@ final class CanteenPolicy
   if($end<=$start) throw new InvalidArgumentException('Meal session end time must follow its start time.');
  }
  public static function validateQuantity(int $quantity): void { if($quantity<1||$quantity>500) throw new InvalidArgumentException('Order quantity must be between 1 and 500.'); }
+ public static function validateOrderTransition(string $current,string $next): void { if($current!=='placed'||$next!=='fulfilled') throw new InvalidArgumentException('Only placed orders may be marked fulfilled. Cancelled or fulfilled orders cannot be changed.'); }
 }
