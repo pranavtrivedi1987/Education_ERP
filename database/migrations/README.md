@@ -404,3 +404,11 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 ### Financial statements (application reporting)
 
 The general ledger presents an institution-scoped income statement for a selected date range and a balance sheet as at the selected end date. Reports include posted journals and account for reversals on their effective journal dates, so a later reversal does not rewrite an earlier as-at report. Current/prior-period income and expenses are displayed as accumulated earnings until an explicit year-end closing workflow is introduced. The balance sheet displays a reconciliation difference for review. These reports require the institution's ledger to be complete and correctly mapped; they are not tax/statutory filings.
+
+### 041 — Bank reconciliation
+
+- Adds institution-scoped bank reconciliation periods tied to active asset ledger accounts, statement lines, and unique statement-to-ledger matches.
+- Statement deposits are positive and withdrawals negative; matching requires an exact signed amount against a posted journal line for the same ledger account within the statement period.
+- A posted ledger line and a statement line can each be matched only once. Draft matches can be removed and rematched; completed reconciliations are immutable.
+- Completion requires every statement line and every posted ledger line in the account/period to be matched, and opening balance plus statement activity to equal the closing balance.
+- Separate view/manage permissions are provisioned to system tenant and institution administrators. Statement entry is manual in this milestone; bank API feeds, CSV import, split/partial matches, and automatic bank-feed ingestion are deferred.

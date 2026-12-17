@@ -53,6 +53,7 @@ EXPECTED_TABLES = {
     "038_canteen_mess_management.sql": 5,
     "039_accounting_ledger_foundation.sql": 3,
     "040_accounting_source_integration.sql": 2,
+    "041_bank_reconciliation.sql": 3,
 }
 
 

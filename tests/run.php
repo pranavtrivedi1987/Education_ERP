@@ -620,5 +620,27 @@ $test('accounting financial report date ranges accept valid periods and reject i
     }
 });
 
+
+$test('bank reconciliation policy validates periods, signed statement amounts, and completion rules', static function () use ($assert): void {
+    $period=EducationERP\Core\Accounting\BankReconciliationPolicy::validatePeriod('2026-04-01','2027-03-31');
+    $assert($period===['from'=>'2026-04-01','to'=>'2027-03-31'],'Valid statement periods must be retained.');
+    foreach ([['2026-04-02','2026-04-01'],['2026-02-30','2026-03-01'],['bad','2026-04-01']] as [$from,$to]) {
+        $rejected=false;try{EducationERP\Core\Accounting\BankReconciliationPolicy::validatePeriod($from,$to);}catch(InvalidArgumentException){$rejected=true;}
+        $assert($rejected,'Invalid or reversed statement periods must be rejected.');
+    }
+    $line=EducationERP\Core\Accounting\BankReconciliationPolicy::validateStatementLine('2026-04-10','NEFT credit','125.5','UTR-001');
+    $assert($line['amount']==='125.50'&&$line['reference']==='UTR-001','Positive statement credits must normalize to cents.');
+    $withdrawal=EducationERP\Core\Accounting\BankReconciliationPolicy::validateStatementLine('2026-04-11','Cheque debit','-25.25','');
+    $assert($withdrawal['amount']==='-25.25'&&$withdrawal['reference']===null,'Negative statement debits must be retained.');
+    foreach ([['2026-04-10','','10',''],['2026-04-10','Zero','0',''],['2026-04-10','Bad precision','1.999',''],['2026-02-30','Bad date','1','']] as $values) {
+        $rejected=false;try{EducationERP\Core\Accounting\BankReconciliationPolicy::validateStatementLine(...$values);}catch(InvalidArgumentException){$rejected=true;}
+        $assert($rejected,'Invalid statement lines must be rejected.');
+    }
+    $assert(EducationERP\Core\Accounting\BankReconciliationPolicy::canComplete(0,0,10000,11000,1000),'A fully matched statement whose balances reconcile can be completed.');
+    $assert(!EducationERP\Core\Accounting\BankReconciliationPolicy::canComplete(1,0,10000,11000,1000),'Unmatched statement lines must prevent completion.');
+    $assert(!EducationERP\Core\Accounting\BankReconciliationPolicy::canComplete(0,1,10000,11000,1000),'Unmatched ledger lines must prevent completion.');
+    $assert(!EducationERP\Core\Accounting\BankReconciliationPolicy::canComplete(0,0,10000,12000,1000),'An inconsistent closing balance must prevent completion.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
