@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Accounting;
+namespace EducationERP\Core\Accounting;
 
 use InvalidArgumentException;
 
@@ -39,7 +39,7 @@ final class YearEndClosingPolicy
                 throw new InvalidArgumentException('Closing balances must reference income or expense accounts.');
             }
             $raw = trim((string)($balance['net_amount'] ?? ''));
-            if (!preg_match('/^-?(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$/D', $raw) || $raw === '-0' || $raw === '-0.00') {
+            if (!preg_match('/^-?(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,2})?$/D', $raw) || $raw === '-0' || $raw === '-0.00') {
                 throw new InvalidArgumentException('A closing balance contains an invalid monetary amount.');
             }
             $negative = str_starts_with($raw, '-');
