@@ -110,6 +110,18 @@ final class AccountingPolicy
         return ['lines'=>$normalized,'total'=>self::formatCents($debits)];
     }
 
+    /**
+     * Payroll journals are linked to operational payroll records. Reversing only
+     * the ledger entry would leave payroll payment/accrual state inconsistent.
+     * Until a coordinated payroll correction workflow exists, block generic reversal.
+     */
+    public static function assertGenericReversalAllowed(?string $sourceKey): void
+    {
+        if (in_array($sourceKey, ['payroll_payment', 'payroll_accrual'], true)) {
+            throw new InvalidArgumentException('Payroll journals must be corrected through the payroll workflow; generic journal reversal is not permitted.');
+        }
+    }
+
     public static function validateTransition(string $current, string $next): void
     {
         $allowed = ['draft'=>['posted'], 'posted'=>['reversed']];
