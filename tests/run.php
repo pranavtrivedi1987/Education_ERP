@@ -1065,7 +1065,7 @@ $policy = 'EducationERP'.chr(92).'Core'.chr(92).'Accounting'.chr(92).'BankReconc
     $assert($policy::signedAmountToCents('-0.01') === -1, 'Negative one-cent amounts must remain exact.');
     $assert($policy::signedAmountToCents('4999999999999950.00') === 499999999999995000, 'Aggregated statement turnover must retain cents beyond one row maximum.');
     $assert($policy::formatCents(-99999999999999) === '-999999999999.99', 'Large negative cents must format without precision loss.');
-    foreach (['1.001','--1.00','1e3','1000000000000.00'] as $invalid) {
+    foreach (['1.001','--1.00','1e3','10000000000000000.00'] as $invalid) {
         $rejected = false;
         try { $policy::signedAmountToCents($invalid); } catch (InvalidArgumentException) { $rejected = true; }
         $assert($rejected, 'Invalid signed monetary value must be rejected: '.$invalid);
