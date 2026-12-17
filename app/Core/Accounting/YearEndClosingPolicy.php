@@ -61,8 +61,8 @@ final class YearEndClosingPolicy
         elseif ($net < 0) $lines[] = ['account_id'=>$retainedEarningsAccountId,'description'=>'Transfer period net loss to retained earnings','debit'=>self::money(-$net),'credit'=>'0.00'];
         $debits = 0; $credits = 0;
         foreach ($lines as $line) {
-            $debits += (int)round((float)$line['debit'] * 100);
-            $credits += (int)round((float)$line['credit'] * 100);
+            $debits += AccountingPolicy::moneyToCents($line['debit']);
+            $credits += AccountingPolicy::moneyToCents($line['credit']);
         }
         if ($debits < 1 || $debits !== $credits) throw new InvalidArgumentException('The closing entries do not balance; review the income and expense balances.');
         return ['lines'=>$lines,'income_cents'=>$income,'expense_cents'=>$expense,'net_cents'=>$net,'total_cents'=>$debits];
