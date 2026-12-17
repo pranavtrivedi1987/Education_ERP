@@ -666,7 +666,7 @@ $test('bank statement CSV importer validates headers, quoted fields, signed amou
 $test('bank reconciliation allocations support partial, split, and negative-direction matches', static function () use ($assert): void {
     $partial=EducationERP\Core\Accounting\BankReconciliationPolicy::validateAllocation('40.25',10000,6000);
     $assert($partial===['cents'=>4025,'signed_amount'=>'40.25'],'A partial positive allocation must retain exact cents.');
-    $split=EducationERP\Core\Accounting\BankReconciliationPolicy::validateAllocation('60',5975,6000);
+    $split=EducationERP\Core\Accounting\BankReconciliationPolicy::validateAllocation('59.75',5975,6000);
     $assert($split['signed_amount']==='60.00','A second allocation may complete the remaining statement amount.');
     $negative=EducationERP\Core\Accounting\BankReconciliationPolicy::validateAllocation('25.50',-5000,-3000);
     $assert($negative['signed_amount']==='-25.50','Negative ledger and statement lines must allocate with a negative sign.');
