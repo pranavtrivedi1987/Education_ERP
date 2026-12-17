@@ -260,6 +260,8 @@ final class AccountingController
             $q->execute([$user->tenantId,$context->institutionId,$id]);$journal=$q->fetch(PDO::FETCH_ASSOC);
             if(!$journal)throw new InvalidArgumentException('Journal voucher was not found.');
             AccountingPeriodGuard::assertOpen($this->db,$user->tenantId,(int)$context->institutionId,(string)$journal['journal_date']);
+            $bankAccounts=$this->rows('SELECT DISTINCT account_id FROM acc_journal_lines WHERE tenant_id=? AND institution_id=? AND journal_id=?',[$user->tenantId,$context->institutionId,$id]);
+            BankReconciliationGuard::lockAndAssertPostingAllowed($this->db,$user->tenantId,(int)$context->institutionId,(string)$journal['journal_date'],array_map('intval',array_column($bankAccounts,'account_id')));
             AccountingPolicy::validateTransition((string)$journal['status'],'posted');
             $totals=$this->db->prepare('SELECT COUNT(*) line_count,COALESCE(SUM(debit_amount),0) debits,COALESCE(SUM(credit_amount),0) credits FROM acc_journal_lines WHERE tenant_id=? AND institution_id=? AND journal_id=?');
             $totals->execute([$user->tenantId,$context->institutionId,$id]);$v=$totals->fetch(PDO::FETCH_ASSOC);
@@ -284,6 +286,7 @@ final class AccountingController
             if(!$original)throw new InvalidArgumentException('Journal voucher was not found.');
             AccountingPolicy::validateTransition((string)$original['status'],'reversed');
             AccountingPeriodGuard::assertOpen($this->db,$user->tenantId,(int)$context->institutionId,(string)$original['journal_date']);
+            BankReconciliationGuard::lockAndAssertReversalAllowed($this->db,$user->tenantId,(int)$context->institutionId,$id);
             $lines=$this->rows('SELECT account_id,line_description,debit_amount,credit_amount FROM acc_journal_lines WHERE tenant_id=? AND institution_id=? AND journal_id=? ORDER BY journal_line_id',[$user->tenantId,$context->institutionId,$id]);
             if(count($lines)<2)throw new InvalidArgumentException('The original journal has no valid lines to reverse.');
             $voucher='REV-'.gmdate('YmdHis').'-'.strtoupper(bin2hex(random_bytes(3)));
