@@ -96,7 +96,9 @@ final class BankReconciliationController
             $opening=BankReconciliationPolicy::validateBalance($this->input($request,'opening_balance'));
             $closing=BankReconciliationPolicy::validateBalance($this->input($request,'closing_balance'));
             $account=$this->id($request,'account_id');if($account<1)throw new InvalidArgumentException('Select an asset ledger account.');
-            $q=$this->db->prepare("SELECT account_id FROM acc_accounts WHERE tenant_id=? AND institution_id=? AND account_id=? AND account_type='asset' AND status='active'");
+            $this->db->beginTransaction();
+            // Lock the account row so concurrent period creation for this account is serialized.
+            $q=$this->db->prepare("SELECT account_id FROM acc_accounts WHERE tenant_id=? AND institution_id=? AND account_id=? AND account_type='asset' AND status='active' FOR UPDATE");
             $q->execute([$user->tenantId,$context->institutionId,$account]);if(!$q->fetchColumn())throw new InvalidArgumentException('Select an active asset account from this institution.');
             $overlap=$this->db->prepare('SELECT COUNT(*) FROM acc_bank_reconciliations WHERE tenant_id=? AND institution_id=? AND account_id=? AND period_start<=? AND period_end>=?');
             $overlap->execute([$user->tenantId,$context->institutionId,$account,$period['to'],$period['from']]);
@@ -104,9 +106,10 @@ final class BankReconciliationController
             $q=$this->db->prepare('INSERT INTO acc_bank_reconciliations(tenant_id,institution_id,account_id,period_start,period_end,opening_balance,closing_balance,created_by_user_id) VALUES(?,?,?,?,?,?,?,?)');
             $q->execute([$user->tenantId,$context->institutionId,$account,$period['from'],$period['to'],$opening,$closing,$user->userId]);
             $id=(int)$this->db->lastInsertId();$this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.bank_reconciliation.created','acc_bank_reconciliations',$id);
+            $this->db->commit();
             return Response::redirect('/accounting/bank-reconciliation?institution_id='.(int)$context->institutionId.'&reconciliation_id='.$id);
-        }catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
-        catch(Throwable $e){error_log('Bank reconciliation create failed: '.$e->getMessage());return Response::html('Unable to create reconciliation. Check for an existing period for this account.',409);}
+        }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Bank reconciliation create failed: '.$e->getMessage());return Response::html('Unable to create reconciliation. Check for an existing period for this account.',409);}
     }
 
     public function addLine(Request $request): Response
@@ -116,16 +119,20 @@ final class BankReconciliationController
         try{
             $line=BankReconciliationPolicy::validateStatementLine($this->input($request,'transaction_date'),$this->input($request,'description'),$this->input($request,'signed_amount'),$this->input($request,'bank_reference'));
             $id=$this->id($request,'reconciliation_id');
-            $q=$this->db->prepare("SELECT period_start,period_end,status FROM acc_bank_reconciliations WHERE tenant_id=? AND institution_id=? AND reconciliation_id=?");
+            if($id<1)throw new InvalidArgumentException('Select a valid draft reconciliation.');
+            $this->db->beginTransaction();
+            // Serialize line insertion with completion, matching, unmatching, and CSV import.
+            $q=$this->db->prepare("SELECT period_start,period_end,status FROM acc_bank_reconciliations WHERE tenant_id=? AND institution_id=? AND reconciliation_id=? FOR UPDATE");
             $q->execute([$user->tenantId,$context->institutionId,$id]);$recon=$q->fetch(PDO::FETCH_ASSOC);
             if(!$recon||$recon['status']!=='draft')throw new InvalidArgumentException('The draft reconciliation was not found.');
             if($line['date']<$recon['period_start']||$line['date']>$recon['period_end'])throw new InvalidArgumentException('Statement transaction date must be within the reconciliation period.');
             $q=$this->db->prepare("INSERT INTO acc_bank_statement_lines(tenant_id,institution_id,reconciliation_id,transaction_date,description,bank_reference,signed_amount) VALUES(?,?,?,?,?,?,?)");
             $q->execute([$user->tenantId,$context->institutionId,$id,$line['date'],$line['description'],$line['reference'],$line['amount']]);
             $lineId=(int)$this->db->lastInsertId();$this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.bank_statement_line.created','acc_bank_statement_lines',$lineId);
+            $this->db->commit();
             return Response::redirect('/accounting/bank-reconciliation?institution_id='.(int)$context->institutionId.'&reconciliation_id='.$id);
-        }catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
-        catch(Throwable $e){error_log('Bank statement line create failed: '.$e->getMessage());return Response::html('Unable to add statement line. Check the bank reference is unique.',409);}
+        }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Bank statement line create failed: '.$e->getMessage());return Response::html('Unable to add statement line. Check the bank reference is unique.',409);}
     }
 
     public function importCsv(Request $request): Response
