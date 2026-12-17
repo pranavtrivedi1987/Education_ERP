@@ -112,9 +112,11 @@ final class CashFlowStatementController
         try {
             $category = CashFlowStatementPolicy::validateClassification($this->input($request,'flow_category'));
             if ($accountId < 1) throw new InvalidArgumentException('Choose a valid account.');
-            $check = $this->db->prepare('SELECT account_id FROM acc_accounts WHERE tenant_id=? AND institution_id=? AND account_id=? AND status=\'active\'');
+            $check = $this->db->prepare('SELECT account_type FROM acc_accounts WHERE tenant_id=? AND institution_id=? AND account_id=? AND status=\'active\'');
             $check->execute([$user->tenantId,$context->institutionId,$accountId]);
-            if (!$check->fetchColumn()) throw new InvalidArgumentException('Choose an active account belonging to this institution.');
+            $accountType = $check->fetchColumn();
+            if (!$accountType) throw new InvalidArgumentException('Choose an active account belonging to this institution.');
+            if ($category === 'cash' && $accountType !== 'asset') throw new InvalidArgumentException('Only an asset account can be classified as cash or bank.');
             $q = $this->db->prepare('INSERT INTO acc_cash_flow_classifications(tenant_id,institution_id,account_id,flow_category,updated_by_user_id) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE flow_category=VALUES(flow_category),updated_by_user_id=VALUES(updated_by_user_id)');
             $q->execute([$user->tenantId,$context->institutionId,$accountId,$category,$user->userId]);
             $this->audit($user->tenantId,(int)$context->institutionId,$user->userId,$accountId);
