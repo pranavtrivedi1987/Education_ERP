@@ -52,7 +52,14 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `034_transport_registers_and_reports.sql` | 0 | Institution-scoped transport register/report view and CSV export permissions | CI-verified; not production-deployed |
 | `035_inventory_management.sql` | 8 | Institution-scoped suppliers, categories, items, locations, purchase requests/orders, and immutable stock transaction registers with permissions | CI-verified; not production-deployed |
 | `036_hostel_management.sql` | 7 | Institution-scoped hostel buildings, rooms, beds, student stays/transfers, fee plans, demands, and shared-payment allocations | CI-verified; not production-deployed |
-| **Total** | **148** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, transport management, inventory, hostel facilities, student stays, and hostel billing | **CI-verified; not production-deployed** |
+| `037_hostel_visitor_management.sql` | 1 | Institution-scoped hostel visitor registration, warden approval, gate check-in/check-out, and visitor permissions | CI-verified; not production-deployed |
+| `038_canteen_mess_management.sql` | 5 | Canteen and mess catalogue, service sessions, student orders, collection records, and permissions | CI-verified; not production-deployed |
+| `039_accounting_ledger_foundation.sql` | 3 | Institution chart of accounts, double-entry journals, and journal lines | CI-verified; not production-deployed |
+| `040_accounting_source_integration.sql` | 2 | Institution source-to-account mappings and idempotent operational accounting events | CI-verified; not production-deployed |
+| `041_bank_reconciliation.sql` | 3 | Institution bank reconciliation periods, statement lines, and ledger match groups | CI-verified; not production-deployed |
+| `042_bank_reconciliation_allocations.sql` | 1 | Partial and split bank reconciliation allocations with exact-cent matching | CI-verified; not production-deployed |
+| `043_payroll_accrual_accounting.sql` | 2 | Institution payroll accrual account mappings, immutable accrual records, and deactivation of legacy payroll-payment mappings that would expense salary twice; historical runs and already-posted payment journals are not backfilled or rewritten | CI-verified; not production-deployed |
+| **Total** | **165** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, transport management, inventory, hostel facilities, student stays, hostel billing, and payroll accrual accounting | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -399,7 +406,7 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Mapping validation enforces asset/income accounts for collections, expense/asset accounts for payroll payments, and income-or-expense/asset accounts for refunds.
 - Mapping changes automatically post eligible pending INR events. Non-INR events remain pending because the current general ledger is single-currency.
 - Source references are unique per institution and source type, preventing duplicate journal creation. Manual journals remain unaffected.
-- Financial statements and broader source coverage (hostel, canteen, inventory purchases, and payroll accrual at finalization) remain subsequent work.
+- Broader source coverage (hostel, canteen, inventory purchases), payroll statutory deduction categories, and year-end closing workflows remain subsequent work.
 
 ### Financial statements (application reporting)
 

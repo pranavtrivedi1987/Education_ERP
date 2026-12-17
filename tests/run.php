@@ -678,5 +678,28 @@ $test('bank reconciliation allocations support partial, split, and negative-dire
     }
 });
 
+
+$test('payroll accrual policy separates earned salary expense from base deductions and attendance reductions', static function () use ($assert): void {
+    $totals=EducationERP\Core\Accounting\PayrollAccrualPolicy::totals([
+        ['gross_amount'=>'1000.00','base_deduction_amount'=>'100.00','attendance_deduction_amount'=>'50.00','net_amount'=>'850.00'],
+        ['gross_amount'=>'500.00','base_deduction_amount'=>'25.00','attendance_deduction_amount'=>'0.00','net_amount'=>'475.00'],
+    ]);
+    $assert($totals['gross_earnings_cents']===150000,'Gross earnings must be accumulated in integer cents.');
+    $assert($totals['attendance_reduction_cents']===5000,'Attendance reductions must reduce earned salary expense.');
+    $assert($totals['salary_expense_cents']===145000,'Salary expense must exclude attendance-based reductions.');
+    $assert($totals['deductions_payable_cents']===12500,'Only base deductions are credited to deductions payable.');
+    $assert($totals['net_payable_cents']===132500,'Net salary payable must match the immutable payroll item snapshots.');
+    foreach([
+        [['gross_amount'=>'100.00','base_deduction_amount'=>'20.00','attendance_deduction_amount'=>'10.00','net_amount'=>'69.99']],
+        [['gross_amount'=>'100.00','base_deduction_amount'=>'80.00','attendance_deduction_amount'=>'30.00','net_amount'=>'0.00']],
+        [['gross_amount'=>'100.001','base_deduction_amount'=>'0.00','attendance_deduction_amount'=>'0.00','net_amount'=>'100.00']],
+        [],
+    ] as $invalidItems){
+        $rejected=false;
+        try{EducationERP\Core\Accounting\PayrollAccrualPolicy::totals($invalidItems);}catch(InvalidArgumentException){$rejected=true;}
+        $assert($rejected,'Unbalanced, invalid-precision, or empty payroll snapshots must be rejected.');
+    }
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
