@@ -131,6 +131,7 @@ final class CommunicationController
         $allowed=['email','sms','whatsapp'];
         foreach($channels as $channel)if(!is_string($channel)||!in_array($channel,$allowed,true))return Response::html('Invalid notification channel preference.',422);
         $channels=array_values(array_unique($channels));
+        if($channels!==[]&&!NotificationAddressCipher::isConfigured())return Response::html('External notification preferences require a configured application encryption key. Contact your system administrator.',503);
         try{
             $this->db->beginTransaction();
             $q=$this->db->prepare("INSERT INTO sys_notification_channel_preferences(tenant_id,institution_id,user_id,channel,is_enabled,consented_at)
