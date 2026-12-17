@@ -428,3 +428,12 @@ The general ledger presents an institution-scoped income statement for a selecte
 - Existing exact matches are backfilled as full-value allocations. Legacy match headers remain as the statement-line grouping record.
 - Statement status distinguishes unmatched, partially matched, and fully matched amounts. The application enforces same-direction allocations and prevents either side from being over-allocated.
 - Completing a reconciliation checks the remaining allocated amount on every statement line and every posted ledger line.
+
+
+### 045 — Canteen order payment settlement
+
+- Adds institution-scoped allocations connecting posted financial payments and numbered receipts to canteen orders.
+- Supports partial and full settlement. The canteen order page calculates the remaining balance from posted allocations, and each payment is locked against the order before the outstanding amount is checked.
+- Uses existing institution payment methods, payment records, receipt numbering, tenant/institution foreign keys, audit events, and CSRF-protected order-management permission.
+- Creates an accounting source event for each payment. Configure the **Canteen order payment settlement** mapping to debit a cash/bank asset and credit the canteen receivable asset. The sale mapping remains separate and credits canteen income.
+- Payments are recorded in INR. Historical canteen orders are not automatically backfilled or marked paid.
