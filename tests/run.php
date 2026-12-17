@@ -20,16 +20,16 @@ $test('all route controller references have explicit namespace imports', static 
     $routes = file_get_contents(dirname(__DIR__) . '/routes/web.php');
     $assert(is_string($routes), 'Route definitions must be readable.');
     foreach ([
-        'use EducationERP\Core\Staff\StaffAttendanceController;',
-        'use EducationERP\Core\Staff\StaffLeaveController;',
-        'use EducationERP\Core\Accounting\CashFlowStatementController;',
+        'use EducationERP\\Core\\Staff\\StaffAttendanceController;',
+        'use EducationERP\\Core\\Staff\\StaffLeaveController;',
+        'use EducationERP\\Core\\Accounting\\CashFlowStatementController;',
     ] as $import) {
         $assert(str_contains($routes, $import), 'Missing route controller import: ' . $import);
     }
     foreach ([
-        'EducationERP\Core\Staff\StaffAttendanceController',
-        'EducationERP\Core\Staff\StaffLeaveController',
-        'EducationERP\Core\Accounting\CashFlowStatementController',
+        'EducationERP\\Core\\Staff\\StaffAttendanceController',
+        'EducationERP\\Core\\Staff\\StaffLeaveController',
+        'EducationERP\\Core\\Accounting\\CashFlowStatementController',
     ] as $class) {
         $assert(class_exists($class), 'Route controller must autoload: ' . $class);
     }
@@ -37,11 +37,11 @@ $test('all route controller references have explicit namespace imports', static 
 $test('transport report controller imports tenant context from the multi-tenancy namespace', static function () use ($assert): void {
     $source = file_get_contents(dirname(__DIR__) . '/app/Core/Transport/TransportReportController.php');
     $assert(is_string($source), 'Transport report controller source must be readable.');
-    $assert(str_contains($source, 'use EducationERP\Core\MultiTenancy\TenantContext;'), 'Transport reports must import the canonical tenant context.');
-    $assert(str_contains($source, 'use EducationERP\Core\MultiTenancy\TenantContextResolver;'), 'Transport reports must import the canonical tenant context resolver.');
-    $assert(class_exists('EducationERP\Core\Transport\TransportReportController'), 'Transport report controller must autoload.');
-    $assert(class_exists('EducationERP\Core\MultiTenancy\TenantContext'), 'Tenant context must autoload from MultiTenancy.');
-    $assert(class_exists('EducationERP\Core\MultiTenancy\TenantContextResolver'), 'Tenant context resolver must autoload from MultiTenancy.');
+    $assert(str_contains($source, 'use EducationERP\\Core\\MultiTenancy\\TenantContext;'), 'Transport reports must import the canonical tenant context.');
+    $assert(str_contains($source, 'use EducationERP\\Core\\MultiTenancy\\TenantContextResolver;'), 'Transport reports must import the canonical tenant context resolver.');
+    $assert(class_exists('EducationERP\\Core\\Transport\\TransportReportController'), 'Transport report controller must autoload.');
+    $assert(class_exists('EducationERP\\Core\\MultiTenancy\\TenantContext'), 'Tenant context must autoload from MultiTenancy.');
+    $assert(class_exists('EducationERP\\Core\\MultiTenancy\\TenantContextResolver'), 'Tenant context resolver must autoload from MultiTenancy.');
 });
 
 $test('session storage rejects symbolic links and paths outside private storage', static function () use ($assert): void {
@@ -521,9 +521,9 @@ $test('installer remains locked when its environment file exists even if the loc
     $lock = $root . DIRECTORY_SEPARATOR . 'installed.lock';
     try {
         $assert(!InstallerController::isInstalled($environment, $lock), 'A fresh installation should remain available.');
-        file_put_contents($environment, "APP_ENV=production\n");
+        file_put_contents($environment, "APP_ENV=production\\n");
         $assert(InstallerController::isInstalled($environment, $lock), 'An existing environment file must keep installer endpoints locked.');
-        file_put_contents($lock, "{}\n");
+        file_put_contents($lock, "{}\\n");
         unlink($environment);
         $assert(InstallerController::isInstalled($environment, $lock), 'An installation lock must keep installer endpoints locked.');
     } finally {
