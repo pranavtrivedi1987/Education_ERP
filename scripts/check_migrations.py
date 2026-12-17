@@ -65,6 +65,7 @@ EXPECTED_TABLES = {
     "050_student_certificate_register.sql": 1,
     "051_canteen_meal_subscriptions_attendance.sql": 2,
     "052_announcements_and_in_app_notifications.sql": 1,
+    "053_external_notification_delivery.sql": 2,
 }
 
 
@@ -160,7 +161,7 @@ def main() -> int:
             flags=re.IGNORECASE,
         )
         references = re.findall(
-            r"REFERENCES\s+([A-Za-z0-9_]+)",
+            r"\bREFERENCES\s+([A-Za-z0-9_]+)\b",
             sql,
             flags=re.IGNORECASE,
         )

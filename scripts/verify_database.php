@@ -23,11 +23,18 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(173, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(175, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(53, $migrationCount, 'All fifty-three numbered migrations must be recorded.');
+assertSameValue(54, $migrationCount, 'All fifty-four numbered migrations must be recorded.');
 
+
+$deliveryTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('sys_notification_channel_preferences','sys_notification_deliveries') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['sys_notification_channel_preferences','sys_notification_deliveries'], $deliveryTables, 'External notification preference and delivery tables are incomplete.');
+$deliveryColumns = $pdo->query("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='sys_notification_deliveries' AND column_name IN ('recipient_ciphertext','recipient_hash','attempt_count','next_attempt_at','provider_message_id') ORDER BY column_name")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['attempt_count','next_attempt_at','provider_message_id','recipient_ciphertext','recipient_hash'], $deliveryColumns, 'External notification outbox fields are incomplete.');
+$preferenceDefault = $pdo->query("SHOW COLUMNS FROM sys_notification_channel_preferences LIKE 'is_enabled'")->fetch(PDO::FETCH_ASSOC);
+assertSameValue('0', (string)($preferenceDefault['Default'] ?? ''), 'External notification channels must default to disabled.');
 
 $canteenOperationsTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('can_meal_subscriptions','can_meal_attendance') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['can_meal_attendance','can_meal_subscriptions'], $canteenOperationsTables, 'Canteen subscriptions and attendance tables are incomplete.');

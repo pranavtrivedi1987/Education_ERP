@@ -147,6 +147,7 @@ return static function (Router $router): void {
     $router->post('/announcements/archive', static fn (Request $request): Response => $communications()->archive($request));
     $router->get('/notifications', static fn (Request $request): Response => $communications()->inbox($request));
     $router->post('/notifications/read', static fn (Request $request): Response => $communications()->markRead($request));
+    $router->post('/notifications/preferences', static fn (Request $request): Response => $communications()->updatePreferences($request));
 
     $portal = static fn (): PortalController => new PortalController(Connection::connect());
     $router->get('/portal', static fn (Request $request): Response => $portal()->home($request));

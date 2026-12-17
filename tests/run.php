@@ -958,5 +958,25 @@ $test('communication policy validates announcement content, priority, and expiry
     $assert($rejected,'Announcement body length must be limited.');
 });
 
+
+$test('external notification recipient encryption authenticates ciphertext and fingerprints addresses', static function () use ($assert): void {
+    $previous=$_ENV['APP_KEY']??null;
+    $_ENV['APP_KEY']=str_repeat('k',48);
+    try {
+        $address='person@example.edu';
+        $encrypted=EducationERP\Core\Communications\NotificationAddressCipher::encrypt($address);
+        $assert($encrypted!==$address,'Recipient addresses must not be stored as plaintext.');
+        $assert(EducationERP\Core\Communications\NotificationAddressCipher::decrypt($encrypted)===$address,'Encrypted recipient address must round-trip.');
+        $assert(EducationERP\Core\Communications\NotificationAddressCipher::fingerprint($address)===EducationERP\Core\Communications\NotificationAddressCipher::fingerprint($address),'Recipient fingerprint must be deterministic.');
+        $tampered=$encrypted; $tampered[strlen($tampered)-1]=chr(ord($tampered[strlen($tampered)-1])^1);
+        $rejected=false;
+        try { EducationERP\Core\Communications\NotificationAddressCipher::decrypt($tampered); }
+        catch (RuntimeException) { $rejected=true; }
+        $assert($rejected,'Modified recipient ciphertext must fail authentication.');
+    } finally {
+        if($previous===null)unset($_ENV['APP_KEY']);else $_ENV['APP_KEY']=$previous;
+    }
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
