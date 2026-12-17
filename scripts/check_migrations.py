@@ -66,6 +66,7 @@ EXPECTED_TABLES = {
     "051_canteen_meal_subscriptions_attendance.sql": 2,
     "052_announcements_and_in_app_notifications.sql": 1,
     "053_external_notification_delivery.sql": 2,
+    "054_inventory_supplier_invoice_payment_allocations.sql": 1,
 }
 
 
