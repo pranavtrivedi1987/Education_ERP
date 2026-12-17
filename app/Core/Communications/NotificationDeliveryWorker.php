@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Communications;
+namespace EducationERP\Core\Communications;
 
 use PDO;
 use RuntimeException;
@@ -50,7 +50,7 @@ final class NotificationDeliveryWorker
     {
         $this->db->beginTransaction();
         try{
-            $q=$this->db->query("SELECT d.delivery_id,d.channel,d.recipient_ciphertext,d.attempt_count,d.max_attempts,n.subject,n.body
+            $q=$this->db->prepare("SELECT d.delivery_id,d.channel,d.recipient_ciphertext,d.attempt_count,d.max_attempts,n.subject,n.body
                 FROM sys_notification_deliveries d
                 INNER JOIN sys_notifications n ON n.tenant_id=d.tenant_id AND n.notification_id=d.notification_id
                 WHERE d.attempt_count<d.max_attempts AND d.channel IN (".implode(',',array_fill(0,count($channels),'?')).")
@@ -67,9 +67,9 @@ final class NotificationDeliveryWorker
     private function post(string $url,string $token,array $payload):array
     {
         $body=json_encode($payload,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
-        $context=stream_context_create(['http'=>['method'=>'POST','timeout'=>20,'ignore_errors'=>true,'header'=>"Content-Type: application/json\\r\\nAccept: application/json\\r\\nAuthorization: Bearer ".$token."\\r\\n",'content'=>$body],'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true]]);
+        $context=stream_context_create(['http'=>['method'=>'POST','timeout'=>20,'ignore_errors'=>true,'header'=>"Content-Type: application/json\r\nAccept: application/json\r\nAuthorization: Bearer ".$token."\r\n",'content'=>$body],'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true]]);
         $response=@file_get_contents($url,false,$context);$headers=$http_response_header??[];$status=0;
-        foreach($headers as $header){if(preg_match('/^HTTP\\/\\S+\\s+(\\d{3})/',$header,$m))$status=(int)$m[1];}
+        foreach($headers as $header){if(preg_match('/^HTTP\/\S+\s+(\d{3})/',$header,$m))$status=(int)$m[1];}
         $decoded=[];if(is_string($response)){$parsed=json_decode($response,true);if(is_array($parsed))$decoded=$parsed;}
         return [$status,$decoded];
     }
