@@ -18,6 +18,7 @@ use EducationERP\Core\Attendance\AttendanceController;
 use EducationERP\Core\Examinations\ExaminationController;
 use EducationERP\Core\Timetable\TimetableController;
 use EducationERP\Core\Portal\PortalController;
+use EducationERP\Core\Communications\CommunicationController;
 use EducationERP\Core\Finance\StudentFinanceController;
 use EducationERP\Core\Library\LibraryController;
 use EducationERP\Core\Inventory\InventoryController;
@@ -138,6 +139,14 @@ return static function (Router $router): void {
     $router->get('/timetable', static fn (Request $request): Response => $timetable()->index($request));
     $router->post('/timetable/create', static fn (Request $request): Response => $timetable()->create($request));
     $router->post('/timetable/cancel', static fn (Request $request): Response => $timetable()->cancel($request));
+
+    $communications = static fn (): CommunicationController => new CommunicationController(Connection::connect());
+    $router->get('/announcements', static fn (Request $request): Response => $communications()->announcements($request));
+    $router->post('/announcements/create', static fn (Request $request): Response => $communications()->createDraft($request));
+    $router->post('/announcements/publish', static fn (Request $request): Response => $communications()->publish($request));
+    $router->post('/announcements/archive', static fn (Request $request): Response => $communications()->archive($request));
+    $router->get('/notifications', static fn (Request $request): Response => $communications()->inbox($request));
+    $router->post('/notifications/read', static fn (Request $request): Response => $communications()->markRead($request));
 
     $portal = static fn (): PortalController => new PortalController(Connection::connect());
     $router->get('/portal', static fn (Request $request): Response => $portal()->home($request));

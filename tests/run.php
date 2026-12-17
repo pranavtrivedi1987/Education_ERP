@@ -936,5 +936,27 @@ $test('canteen meal subscription and attendance policies validate eligibility in
     }
 });
 
+
+$test('communication policy validates announcement content, priority, and expiry', static function () use ($assert): void {
+    $valid=EducationERP\Core\Communications\CommunicationPolicy::validateAnnouncement('Holiday notice','The institution will remain closed tomorrow.','important','2027-01-15');
+    $assert($valid===['title'=>'Holiday notice','body'=>'The institution will remain closed tomorrow.','priority'=>'important','expires_at'=>'2027-01-15 23:59:59'],'Valid announcement input must be normalized.');
+    $noExpiry=EducationERP\Core\Communications\CommunicationPolicy::validateAnnouncement('General notice','Please read the circular.','normal',null);
+    $assert($noExpiry['expires_at']===null,'Announcements may have no expiry date.');
+    foreach ([['','Body','normal',null],['Title','','normal',null],['Title','Body','critical',null],['Title','Body','urgent','2027-02-30'],['Title','Body','normal','2020-01-01']] as [$title,$body,$priority,$expiry]) {
+        $rejected=false;
+        try { EducationERP\Core\Communications\CommunicationPolicy::validateAnnouncement($title,$body,$priority,$expiry); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid announcement content, priority, or expiry must be rejected.');
+    }
+    $rejected=false;
+    try { EducationERP\Core\Communications\CommunicationPolicy::validateAnnouncement(str_repeat('x',201),'Body','normal',null); }
+    catch (InvalidArgumentException) { $rejected=true; }
+    $assert($rejected,'Announcement title length must be limited.');
+    $rejected=false;
+    try { EducationERP\Core\Communications\CommunicationPolicy::validateAnnouncement('Title',str_repeat('x',10001),'normal',null); }
+    catch (InvalidArgumentException) { $rejected=true; }
+    $assert($rejected,'Announcement body length must be limited.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
