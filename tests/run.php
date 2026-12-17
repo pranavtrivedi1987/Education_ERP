@@ -1050,6 +1050,14 @@ $test('supplier invoice payment allocation enforces exact cents and both outstan
     $assert($rejected,'Allocation exceeding either remaining payment or invoice balance must be rejected.');
 });
 
+$test('staff payroll money policy preserves exact cents, proration, and attendance factors', static function () use ($assert): void {
+    (require __DIR__ . '/Unit/StaffPayrollMoneyPolicyTest.php')($assert);
+});
+
+$test('staff attendance payroll calculator uses exact fixed-point deduction factors', static function () use ($assert): void {
+    (require __DIR__ . '/Unit/StaffAttendancePayrollCalculatorTest.php')($assert);
+});
+
 $test('accounting report exports validate report types and neutralize spreadsheet formulas', static function () use ($assert): void {
     (require __DIR__ . '/Unit/AccountingReportExportPolicyTest.php')($assert);
 });

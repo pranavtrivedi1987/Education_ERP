@@ -63,7 +63,7 @@ final class StaffPayrollController
             $currency=strtoupper($this->input($request,'currency_code'));$basic=$this->amount($request,'monthly_basic');$allowance=$this->amount($request,'monthly_allowances');$deduction=$this->amount($request,'monthly_deductions');$notes=mb_substr($this->input($request,'notes'),0,500);
             if($staffId<1||$from===null||($this->input($request,'effective_to')!==''&&$to===null)||($to!==null&&$to<$from))throw new \InvalidArgumentException('Enter a valid staff member and effective date range.');
             if(!preg_match('/^[A-Z]{3}$/',$currency))throw new \InvalidArgumentException('Currency must be a three-letter ISO code.');
-            if($basic+$allowance<$deduction)throw new \InvalidArgumentException('Monthly deductions cannot exceed basic plus allowances.');
+            if(StaffPayrollMoneyPolicy::toCents($basic)+StaffPayrollMoneyPolicy::toCents($allowance)<StaffPayrollMoneyPolicy::toCents($deduction))throw new \InvalidArgumentException('Monthly deductions cannot exceed basic plus allowances.');
             $this->db->beginTransaction();
             $staff=$this->one('SELECT staff_id FROM hr_staff_members WHERE tenant_id=? AND institution_id=? AND staff_id=? FOR UPDATE',[$tenant,$institution,$staffId]);
             if(!$staff)throw new \InvalidArgumentException('Staff member not found in this institution.');
@@ -82,7 +82,7 @@ final class StaffPayrollController
         if(!$this->csrf($request))return Response::html('Invalid session token.',419);
         $scope=$this->scope($request,'staff.payroll.attendance_policy.manage',true);if($scope instanceof Response)return $scope;
         [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;$factors=[];
-        foreach(['absent','half_day','late','excused'] as $key){$raw=$this->input($request,$key.'_factor');if($raw===''||!is_numeric($raw)||(float)$raw<0||(float)$raw>1||strlen($raw)>12)return Response::html('All attendance factors must be numeric values between 0 and 1.',422);$factors[$key]=number_format((float)$raw,4,'.','');}
+        foreach(['absent','half_day','late','excused'] as $key){$raw=$this->input($request,$key.'_factor');try{$factors[$key]=StaffPayrollMoneyPolicy::formatFactor(StaffPayrollMoneyPolicy::factorUnits($raw));}catch(\InvalidArgumentException){return Response::html('All attendance factors must be numeric values between 0 and 1 with up to four decimal places.',422);}}
         $enabled=$request->input('is_enabled')==='1'?1:0;
         try{
             $this->db->beginTransaction();
@@ -108,8 +108,8 @@ final class StaffPayrollController
             if($eligible===[])throw new \InvalidArgumentException('No staff have a salary assignment covering this month.');
             $currencies=array_values(array_unique(array_column($eligible,'currency_code')));if(count($currencies)!==1)throw new \InvalidArgumentException('A payroll run must use one currency. Prepare separate runs after assigning a consistent currency.');
             $policy=$this->one('SELECT * FROM hr_institution_payroll_attendance_policies WHERE tenant_id=? AND institution_id=? FOR UPDATE',[$tenant,$institution])??['is_enabled'=>1,'absent_factor'=>'1.0000','half_day_factor'=>'0.5000','late_factor'=>'0.0000','excused_factor'=>'0.0000'];
-            $factors=['absent'=>(float)$policy['absent_factor'],'half_day'=>(float)$policy['half_day_factor'],'late'=>(float)$policy['late_factor'],'excused'=>(float)$policy['excused_factor']];
-            if((int)$policy['is_enabled']!==1)$factors=['absent'=>0.0,'half_day'=>0.0,'late'=>0.0,'excused'=>0.0];
+            $factors=['absent'=>(string)$policy['absent_factor'],'half_day'=>(string)$policy['half_day_factor'],'late'=>(string)$policy['late_factor'],'excused'=>(string)$policy['excused_factor']];
+            if((int)$policy['is_enabled']!==1)$factors=['absent'=>'0.0000','half_day'=>'0.0000','late'=>'0.0000','excused'=>'0.0000'];
             $attendanceRows=$this->rows("SELECT r.staff_id,s.attendance_date,r.attendance_status FROM hr_staff_attendance_records r INNER JOIN hr_staff_attendance_sessions s ON s.tenant_id=r.tenant_id AND s.institution_id=r.institution_id AND s.attendance_session_id=r.attendance_session_id WHERE r.tenant_id=? AND r.institution_id=? AND s.status='finalized' AND s.attendance_date BETWEEN ? AND ? ORDER BY r.staff_id,s.attendance_date",[$tenant,$institution,$start,$end]);
             $attendanceByStaff=[];foreach($attendanceRows as $ar)$attendanceByStaff[(int)$ar['staff_id']][$ar['attendance_date']]=$ar['attendance_status'];
             $number='PAY-'.$month.'-'.strtoupper(bin2hex(random_bytes(3)));
@@ -123,20 +123,19 @@ final class StaffPayrollController
                 if($eligibleFrom>$eligibleTo)continue;
                 $paidDays=(int)(new \DateTimeImmutable($eligibleFrom))->diff(new \DateTimeImmutable($eligibleTo))->days+1;
                 if($paidDays<1)continue;
-                $factor=$paidDays/$calendarDays;
-                $basic=$this->cents($s['monthly_basic'],$factor);$allowance=$this->cents($s['monthly_allowances'],$factor);$baseDeduction=$this->cents($s['monthly_deductions'],$factor);$gross=$basic+$allowance;$baseDeduction=min($baseDeduction,$gross);
+                $basic=StaffPayrollMoneyPolicy::prorateCents((string)$s['monthly_basic'],$paidDays,$calendarDays);$allowance=StaffPayrollMoneyPolicy::prorateCents((string)$s['monthly_allowances'],$paidDays,$calendarDays);$baseDeduction=StaffPayrollMoneyPolicy::prorateCents((string)$s['monthly_deductions'],$paidDays,$calendarDays);$gross=$basic+$allowance;$baseDeduction=min($baseDeduction,$gross);
                 $attendanceCounts=['absent'=>0,'half_day'=>0,'late'=>0,'excused'=>0];
                 foreach(($attendanceByStaff[(int)$s['staff_id']]??[]) as $attendanceDate=>$attendanceStatus){if($attendanceDate<$eligibleFrom||$attendanceDate>$eligibleTo)continue;if(array_key_exists($attendanceStatus,$attendanceCounts))$attendanceCounts[$attendanceStatus]++;}
-                $dailyGross=$this->cents($s['monthly_basic'],1.0)+$this->cents($s['monthly_allowances'],1.0);$calc=StaffAttendancePayrollCalculator::calculate($gross,$dailyGross,$calendarDays,$attendanceCounts,$factors,$baseDeduction);
+                $dailyGross=StaffPayrollMoneyPolicy::toCents((string)$s['monthly_basic'])+StaffPayrollMoneyPolicy::toCents((string)$s['monthly_allowances']);$calc=StaffAttendancePayrollCalculator::calculate($gross,$dailyGross,$calendarDays,$attendanceCounts,$factors,$baseDeduction);
                 $deduction=$calc['total_deduction_cents'];$attendanceDeduction=$calc['attendance_deduction_cents'];$net=$calc['net_cents'];
                 $name=trim($s['first_name'].' '.($s['middle_name']??'').' '.($s['last_name']??''));
-                $insert->execute([$tenant,$institution,$runId,(int)$s['staff_id'],(int)$s['salary_assignment_id'],$s['employee_number'],$name,$s['designation'],$calendarDays,$paidDays,number_format($basic/100,2,'.',''),number_format($allowance/100,2,'.',''),number_format($deduction/100,2,'.',''),number_format($baseDeduction/100,2,'.',''),$attendanceCounts['absent'],$attendanceCounts['half_day'],$attendanceCounts['late'],$attendanceCounts['excused'],number_format($factors['absent'],4,'.',''),number_format($factors['half_day'],4,'.',''),number_format($factors['late'],4,'.',''),number_format($factors['excused'],4,'.',''),number_format($attendanceDeduction/100,2,'.',''),number_format($gross/100,2,'.',''),number_format($net/100,2,'.','')]);
+                $insert->execute([$tenant,$institution,$runId,(int)$s['staff_id'],(int)$s['salary_assignment_id'],$s['employee_number'],$name,$s['designation'],$calendarDays,$paidDays,StaffPayrollMoneyPolicy::formatCents($basic),StaffPayrollMoneyPolicy::formatCents($allowance),StaffPayrollMoneyPolicy::formatCents($deduction),StaffPayrollMoneyPolicy::formatCents($baseDeduction),$attendanceCounts['absent'],$attendanceCounts['half_day'],$attendanceCounts['late'],$attendanceCounts['excused'],$factors['absent'],$factors['half_day'],$factors['late'],$factors['excused'],StaffPayrollMoneyPolicy::formatCents($attendanceDeduction),StaffPayrollMoneyPolicy::formatCents($gross),StaffPayrollMoneyPolicy::formatCents($net)]);
                 $grossTotal+=$gross;$deductionTotal+=$deduction;$netTotal+=$net;$itemCount++;
             }
             if($itemCount===0)throw new \InvalidArgumentException('No eligible paid days were found for this payroll month.');
             $update=$this->db->prepare('UPDATE hr_payroll_runs SET staff_count=?,gross_total=?,deduction_total=?,net_total=? WHERE tenant_id=? AND institution_id=? AND payroll_run_id=?');
-            $update->execute([$itemCount,number_format($grossTotal/100,2,'.',''),number_format($deductionTotal/100,2,'.',''),number_format($netTotal/100,2,'.',''),$tenant,$institution,$runId]);
-            $this->audit($request,$tenant,$institution,$user->userId,'staff.payroll_run.created',$runId,['period_start'=>$start,'period_end'=>$end,'staff_count'=>$itemCount,'net_total'=>number_format($netTotal/100,2,'.','')]);
+            $update->execute([$itemCount,StaffPayrollMoneyPolicy::formatCents($grossTotal),StaffPayrollMoneyPolicy::formatCents($deductionTotal),StaffPayrollMoneyPolicy::formatCents($netTotal),$tenant,$institution,$runId]);
+            $this->audit($request,$tenant,$institution,$user->userId,'staff.payroll_run.created',$runId,['period_start'=>$start,'period_end'=>$end,'staff_count'=>$itemCount,'net_total'=>StaffPayrollMoneyPolicy::formatCents($netTotal)]);
             $this->db->commit();return Response::redirect('/staff/payroll/run?institution_id='.$institution.'&payroll_run_id='.$runId);
         }catch(\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
         catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Payroll run creation failed: '.$e->getMessage());return Response::html('Unable to prepare payroll run.',500);}
@@ -187,11 +186,11 @@ final class StaffPayrollController
         $item=$this->one("SELECT i.*,r.period_start,r.period_end,r.run_number,r.status AS run_status,r.currency_code FROM hr_payroll_items i INNER JOIN hr_payroll_runs r ON r.tenant_id=i.tenant_id AND r.institution_id=i.institution_id AND r.payroll_run_id=i.payroll_run_id WHERE i.tenant_id=? AND i.institution_id=? AND i.payroll_item_id=?",[$tenant,$institution,$id]);
         if(!$item)return Response::html('Payroll item not found.',404);
         $payments=$this->rows('SELECT p.*,u.username FROM hr_payroll_payments p INNER JOIN auth_users u ON u.tenant_id=p.tenant_id AND u.user_id=p.recorded_by_user_id WHERE p.tenant_id=? AND p.institution_id=? AND p.payroll_item_id=? ORDER BY p.paid_on DESC,p.payroll_payment_id DESC',[$tenant,$institution,$id]);
-        $paid=0;foreach($payments as $payment)$paid+=$this->cents($payment['amount'],1);
-        $net=$this->cents($item['net_amount'],1);$outstanding=max(0,$net-$paid);
-        $html='<h1>Payroll payment record</h1><p>'.$this->e($item['staff_name']).' · '.$this->e($item['employee_number']).' · '.$this->e($item['period_start']).'</p><p>Net payable: '.$this->money($item['net_amount']).' '.$this->e($item['currency_code']).' · Paid: '.$this->money(number_format($paid/100,2,'.','')).' · Outstanding: '.$this->money(number_format($outstanding/100,2,'.','')).'</p><p>These entries record payments completed outside this application. No bank, UPI, or payment transfer is initiated.</p>';
+        $paid=0;foreach($payments as $payment)$paid+=StaffPayrollMoneyPolicy::toCents((string)$payment['amount']);
+        $net=StaffPayrollMoneyPolicy::toCents((string)$item['net_amount']);$outstanding=max(0,$net-$paid);
+        $html='<h1>Payroll payment record</h1><p>'.$this->e($item['staff_name']).' · '.$this->e($item['employee_number']).' · '.$this->e($item['period_start']).'</p><p>Net payable: '.$this->money($item['net_amount']).' '.$this->e($item['currency_code']).' · Paid: '.$this->money(StaffPayrollMoneyPolicy::formatCents($paid)).' · Outstanding: '.$this->money(StaffPayrollMoneyPolicy::formatCents($outstanding)).'</p><p>These entries record payments completed outside this application. No bank, UPI, or payment transfer is initiated.</p>';
         if($item['run_status']==='finalized'&&$outstanding>0&&$this->allows($user,$context,'staff.payroll.pay')){
-            $html.='<form method="post" action="/staff/payroll/payment">'.$this->hidden($context).'<input type="hidden" name="payroll_item_id" value="'.$id.'"><h2>Record a completed payment</h2><div class="grid"><label>Amount ('.$this->e($item['currency_code']).')<input type="number" name="amount" min="0.01" max="'.number_format($outstanding/100,2,'.','').'" step="0.01" required></label><label>Payment date<input type="date" name="paid_on" required></label><label>Method<select name="payment_method" required><option value="bank_transfer">Bank transfer</option><option value="upi">UPI</option><option value="cheque">Cheque</option><option value="cash">Cash</option><option value="other">Other</option></select></label><label>Unique payment reference<input name="payment_reference" minlength="3" maxlength="100" required></label></div><label>Notes<input name="notes" maxlength="500"></label><button>Save payment record</button></form>';
+            $html.='<form method="post" action="/staff/payroll/payment">'.$this->hidden($context).'<input type="hidden" name="payroll_item_id" value="'.$id.'"><h2>Record a completed payment</h2><div class="grid"><label>Amount ('.$this->e($item['currency_code']).')<input type="number" name="amount" min="0.01" max="'.StaffPayrollMoneyPolicy::formatCents($outstanding).'" step="0.01" required></label><label>Payment date<input type="date" name="paid_on" required></label><label>Method<select name="payment_method" required><option value="bank_transfer">Bank transfer</option><option value="upi">UPI</option><option value="cheque">Cheque</option><option value="cash">Cash</option><option value="other">Other</option></select></label><label>Unique payment reference<input name="payment_reference" minlength="3" maxlength="100" required></label></div><label>Notes<input name="notes" maxlength="500"></label><button>Save payment record</button></form>';
         }
         $html.='<h2>Payment history</h2><table><tr><th>Date</th><th>Method</th><th>Reference</th><th>Amount</th><th>Recorded by</th></tr>';
         foreach($payments as $payment)$html.='<tr><td>'.$this->e($payment['paid_on']).'</td><td>'.$this->e(str_replace('_',' ',$payment['payment_method'])).'</td><td>'.$this->e($payment['payment_reference']).'</td><td>'.$this->money($payment['amount']).' '.$this->e($item['currency_code']).'</td><td>'.$this->e($payment['username']).'</td></tr>';
@@ -207,19 +206,19 @@ final class StaffPayrollController
         [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;$id=$this->id($request,'payroll_item_id');
         $amount=$this->input($request,'amount');$date=$this->date($request,'paid_on');$method=$this->input($request,'payment_method');$reference=$this->input($request,'payment_reference');$notes=mb_substr($this->input($request,'notes'),0,500);
         if(!preg_match('/^\d{1,11}(?:\.\d{1,2})?$/',$amount)||$date===null||!in_array($method,['bank_transfer','upi','cheque','cash','other'],true)||strlen($reference)<3||strlen($reference)>100)return Response::html('Enter a valid amount, date, method, and unique payment reference.',422);
-        $amountCents=(int)round((float)$amount*100,0,PHP_ROUND_HALF_UP);if($amountCents<1)return Response::html('Payment amount must be greater than zero.',422);
+        try{$amountCents=StaffPayrollMoneyPolicy::toCents($amount);}catch(\InvalidArgumentException){return Response::html('Enter a valid amount with up to two decimal places.',422);}if($amountCents<1)return Response::html('Payment amount must be greater than zero.',422);
         try{
             $this->db->beginTransaction();
             $item=$this->one("SELECT i.payroll_item_id,i.net_amount,i.payroll_run_id,r.status AS run_status,r.currency_code FROM hr_payroll_items i INNER JOIN hr_payroll_runs r ON r.tenant_id=i.tenant_id AND r.institution_id=i.institution_id AND r.payroll_run_id=i.payroll_run_id WHERE i.tenant_id=? AND i.institution_id=? AND i.payroll_item_id=? FOR UPDATE",[$tenant,$institution,$id]);
             if(!$item||$item['run_status']!=='finalized')throw new \InvalidArgumentException('Payments can only be recorded against an item in a finalized payroll run.');
             $paidRow=$this->one('SELECT COALESCE(SUM(amount),0) AS paid_total FROM hr_payroll_payments WHERE tenant_id=? AND institution_id=? AND payroll_item_id=?',[$tenant,$institution,$id]);
-            $paidCents=(int)round((float)$paidRow['paid_total']*100,0,PHP_ROUND_HALF_UP);$netCents=(int)round((float)$item['net_amount']*100,0,PHP_ROUND_HALF_UP);
+            $paidCents=StaffPayrollMoneyPolicy::toCents((string)$paidRow['paid_total']);$netCents=StaffPayrollMoneyPolicy::toCents((string)$item['net_amount']);
             if($amountCents>$netCents-$paidCents)throw new \InvalidArgumentException('Payment exceeds the outstanding net payable amount.');
             $q=$this->db->prepare('INSERT INTO hr_payroll_payments (tenant_id,institution_id,payroll_item_id,payment_reference,payment_method,amount,paid_on,notes,recorded_by_user_id) VALUES (?,?,?,?,?,?,?,?,?)');
-            $q->execute([$tenant,$institution,$id,$reference,$method,number_format($amountCents/100,2,'.',''),$date,$notes?:null,$user->userId]);
+            $q->execute([$tenant,$institution,$id,$reference,$method,StaffPayrollMoneyPolicy::formatCents($amountCents),$date,$notes?:null,$user->userId]);
             $paymentId=(int)$this->db->lastInsertId();
-            $this->audit($request,$tenant,$institution,$user->userId,'staff.payroll_payment.recorded',$paymentId,['payroll_item_id'=>$id,'amount'=>number_format($amountCents/100,2,'.',''),'payment_reference'=>$reference,'payment_method'=>$method],'hr_payroll_payments');
-            \EducationERP\Core\Accounting\AccountingSourcePoster::record($this->db,$tenant,$institution,$user->userId,'payroll_payment',$paymentId,$date,'Payroll payment '.$reference,number_format($amountCents/100,2,'.',''),(string)$item['currency_code']);
+            $this->audit($request,$tenant,$institution,$user->userId,'staff.payroll_payment.recorded',$paymentId,['payroll_item_id'=>$id,'amount'=>StaffPayrollMoneyPolicy::formatCents($amountCents),'payment_reference'=>$reference,'payment_method'=>$method],'hr_payroll_payments');
+            \EducationERP\Core\Accounting\AccountingSourcePoster::record($this->db,$tenant,$institution,$user->userId,'payroll_payment',$paymentId,$date,'Payroll payment '.$reference,StaffPayrollMoneyPolicy::formatCents($amountCents),(string)$item['currency_code']);
             $this->db->commit();return Response::redirect('/staff/payroll/payments?institution_id='.$institution.'&payroll_item_id='.$id);
         }catch(\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
         catch(\PDOException $e){if($this->db->inTransaction())$this->db->rollBack();if($e->getCode()==='23000')return Response::html('That payment reference is already used in this institution.',422);error_log('Payroll payment failed: '.$e->getMessage());return Response::html('Unable to record payroll payment.',500);}
@@ -260,9 +259,10 @@ final class StaffPayrollController
     private function input(Request $r,string $k):string{$v=$r->input($k,'');return is_scalar($v)?trim((string)$v):'';}
     private function id(Request $r,string $k):int{$v=$r->input($k,0);return is_scalar($v)&&ctype_digit((string)$v)?(int)$v:0;}
     private function date(Request $r,string $k):?string{$v=$this->input($r,$k);if($v==='')return null;$d=\DateTimeImmutable::createFromFormat('!Y-m-d',$v);return $d&&$d->format('Y-m-d')===$v?$v:null;}
-    private function amount(Request $r,string $k):string{$v=$this->input($r,$k);if(!preg_match('/^\d{1,11}(?:\.\d{1,2})?$/',$v))throw new \InvalidArgumentException('Enter valid non-negative amounts with up to two decimal places.');return number_format((float)$v,2,'.','');}
-    private function cents(string|int|float $v,float $factor):int{return (int)round((float)$v*100*$factor,0,PHP_ROUND_HALF_UP);}
-    private function money(string|int|float $v):string{return number_format((float)$v,2,'.',',');}
+    private function amount(Request $r,string $k):string{return StaffPayrollMoneyPolicy::normalizeAmount($this->input($r,$k));}
+
+    private function money(string|int|float $v):string{return StaffPayrollMoneyPolicy::formatCents(StaffPayrollMoneyPolicy::toCents((string)$v),true);}
+    private function moneyCents(int $cents):string{return StaffPayrollMoneyPolicy::formatCents($cents,true);}
     private function csrf(Request $r):bool{$t=$r->input('csrf_token');return is_string($t)&&CsrfTokenManager::isValid($t);}
     private function e(string $v):string{return htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
 }
