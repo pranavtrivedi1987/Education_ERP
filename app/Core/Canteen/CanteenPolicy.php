@@ -22,8 +22,8 @@ final class CanteenPolicy
  }
  public static function validateSubscription(string $slot,string $from,string $until): array {
   self::validateMealSlot($slot);
-  $start=\\DateTimeImmutable::createFromFormat('!Y-m-d',$from);
-  $end=\\DateTimeImmutable::createFromFormat('!Y-m-d',$until);
+  $start=\DateTimeImmutable::createFromFormat('!Y-m-d',$from);
+  $end=\DateTimeImmutable::createFromFormat('!Y-m-d',$until);
   if(!$start||$start->format('Y-m-d')!==$from||!$end||$end->format('Y-m-d')!==$until) throw new InvalidArgumentException('Enter valid subscription dates.');
   if($until<$from) throw new InvalidArgumentException('Subscription end date must be on or after its start date.');
   return ['meal_slot'=>$slot,'valid_from'=>$from,'valid_until'=>$until];
