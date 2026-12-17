@@ -8,12 +8,9 @@ ALTER TABLE acc_bank_statement_lines
  MODIFY status ENUM('unmatched','partially_matched','matched') NOT NULL DEFAULT 'unmatched';
 
 ALTER TABLE acc_bank_matches
- DROP FOREIGN KEY fk_acc_bank_match_journal_line,
- DROP INDEX uq_acc_bank_match_journal_line,
  ADD KEY idx_acc_bank_match_journal_line(tenant_id,institution_id,journal_line_id),
- MODIFY journal_line_id BIGINT UNSIGNED NULL,
- ADD CONSTRAINT fk_acc_bank_match_journal_line FOREIGN KEY(tenant_id,institution_id,journal_line_id)
-  REFERENCES acc_journal_lines(tenant_id,institution_id,journal_line_id) ON DELETE RESTRICT ON UPDATE RESTRICT;
+ DROP INDEX uq_acc_bank_match_journal_line,
+ MODIFY journal_line_id BIGINT UNSIGNED NULL;
 
 CREATE TABLE acc_bank_match_allocations (
  allocation_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
