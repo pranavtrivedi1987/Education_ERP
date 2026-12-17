@@ -51,9 +51,9 @@ Tenant-owned data is scoped by tenant identity. Institution-owned data is scoped
 ## Repository status
 
 - Default branch: `main`
-- Current delivered milestone: **Phase 4K14 — Supplier GST and input-credit reporting**
-- Latest merged milestone PR: [#58 — Phase 4K14 supplier GST reporting](https://github.com/pranavtrivedi1987/Education_ERP/pull/58)
-- Current development milestone: **Phase 4K15 — Canteen order fulfilment workflow**
+- Current delivered milestone: **Phase 4K15 — Canteen order fulfilment workflow**
+- Latest merged milestone PR: [#59 — Phase 4K15 canteen order fulfilment](https://github.com/pranavtrivedi1987/Education_ERP/pull/59)
+- Current development milestone: **Phase 4K16 — Student certificate issuance and register**
 - Recent accounting milestones: [#58 Supplier GST reporting](https://github.com/pranavtrivedi1987/Education_ERP/pull/58), [#57 Input GST credit control](https://github.com/pranavtrivedi1987/Education_ERP/pull/57), and [#56 Supplier invoice GST details](https://github.com/pranavtrivedi1987/Education_ERP/pull/56).
 
 Development proceeds in small, reviewable feature branches and pull requests. The main branch is the integration branch; do not assume every future roadmap item is already available.
