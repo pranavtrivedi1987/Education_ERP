@@ -23,7 +23,7 @@ $db = Connection::connect();
 $admissionStorage = new AdmissionDocumentStorage();
 $transportStorage = new TransportComplianceStorage();
 $pending = $db->query(
-    "SELECT file_id,tenant_id,owner_module,storage_key FROM sys_file_registry WHERE owner_module IN ('admissions','transport') AND scan_status='pending' ORDER BY created_at LIMIT 100"
+    "SELECT file_id,tenant_id,owner_module,storage_key,checksum_sha256 FROM sys_file_registry WHERE owner_module IN ('admissions','transport') AND scan_status='pending' ORDER BY created_at LIMIT 100"
 )->fetchAll(PDO::FETCH_ASSOC);
 
 $clean = 0;
@@ -42,27 +42,38 @@ foreach ($pending as $file) {
         $status = 'error';
         $output = 'Private file is missing or its storage key is invalid.';
     } else {
-        $process = proc_open(
-            [$scanner, '--fdpass', '--no-summary', $path],
-            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $pipes
-        );
-        if (!is_resource($process)) {
+        $expectedChecksum = (string) ($file['checksum_sha256'] ?? '');
+        $actualChecksum = hash_file('sha256', $path);
+        if (
+            !preg_match('/^[a-f0-9]{64}$/D', $expectedChecksum)
+            || !is_string($actualChecksum)
+            || !hash_equals($expectedChecksum, $actualChecksum)
+        ) {
             $status = 'error';
-            $output = 'Unable to start ClamAV scanner process.';
+            $output = 'Private file checksum does not match its upload registry record.';
         } else {
-            fclose($pipes[0]);
-            $stdout = stream_get_contents($pipes[1]);
-            $stderr = stream_get_contents($pipes[2]);
-            fclose($pipes[1]);
-            fclose($pipes[2]);
-            $exitCode = proc_close($process);
-            $output = trim((string) $stdout . "\n" . (string) $stderr);
-            $status = match ($exitCode) {
-                0 => 'clean',
-                1 => 'rejected',
-                default => 'error',
-            };
+            $process = proc_open(
+                [$scanner, '--fdpass', '--no-summary', $path],
+                [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+                $pipes
+            );
+            if (!is_resource($process)) {
+                $status = 'error';
+                $output = 'Unable to start ClamAV scanner process.';
+            } else {
+                fclose($pipes[0]);
+                $stdout = stream_get_contents($pipes[1]);
+                $stderr = stream_get_contents($pipes[2]);
+                fclose($pipes[1]);
+                fclose($pipes[2]);
+                $exitCode = proc_close($process);
+                $output = trim((string) $stdout . "\n" . (string) $stderr);
+                $status = match ($exitCode) {
+                    0 => 'clean',
+                    1 => 'rejected',
+                    default => 'error',
+                };
+            }
         }
     }
 

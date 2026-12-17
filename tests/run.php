@@ -55,6 +55,15 @@ $test('admission private storage rejects symlinked parent directories outside it
     $assert(str_contains($source, 'str_starts_with('), 'Resolved upload directory must be contained within the private root.');
 });
 
+$test('private-file scanner verifies upload checksum before marking files clean', static function () use ($assert): void {
+    $source = file_get_contents(dirname(__DIR__) . '/scripts/scan_admission_documents.php');
+    $assert(is_string($source), 'Private-file scanner source must be readable.');
+    $assert(str_contains($source, 'checksum_sha256 FROM sys_file_registry'), 'Scanner must load the upload-time checksum.');
+    $assert(str_contains($source, 'hash_file(\'sha256\', $path)'), 'Scanner must hash the stored file before scanning.');
+    $assert(str_contains($source, 'hash_equals($expectedChecksum, $actualChecksum)'), 'Scanner must compare the stored checksum safely.');
+    $assert(str_contains($source, 'Private file checksum does not match its upload registry record.'), 'Checksum mismatch must be recorded as an error.');
+});
+
 $test('authentication rejects soft-deleted tenants at login and session validation', static function () use ($assert): void {
     $loginSource = file_get_contents(dirname(__DIR__) . '/app/Core/Auth/AuthenticationService.php');
     $guardSource = file_get_contents(dirname(__DIR__) . '/app/Core/Auth/AuthenticationGuard.php');
