@@ -331,7 +331,8 @@ $canteenPermissions = $pdo->query("SELECT permission_key FROM auth_permissions W
 assertSameValue(['canteen.catalog.manage','canteen.orders.create','canteen.orders.manage','canteen.sessions.manage','canteen.view'], $canteenPermissions, 'Canteen permissions are incomplete.');
 
 
-$accountingTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('acc_accounts','acc_journal_lines','acc_journals') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
+$accountingTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('acc_accounts','acc_journal_lines','acc_journals')")->fetchAll(PDO::FETCH_COLUMN);
+sort($accountingTables, SORT_STRING);
 assertSameValue(['acc_accounts','acc_journal_lines','acc_journals'], $accountingTables, 'Accounting ledger tables are incomplete.');
 $accountingPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'accounting.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['accounting.accounts.manage','accounting.journals.create','accounting.journals.post','accounting.journals.reverse','accounting.view'], $accountingPermissions, 'Accounting permissions are incomplete.');
