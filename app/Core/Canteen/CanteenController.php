@@ -31,7 +31,7 @@ final class CanteenController
   $html.='<h2>Menu</h2><table><tr><th>Item</th><th>Category</th><th>Price</th><th>Status</th></tr>';
   foreach($items as $v)$html.='<tr><td>'.$this->e($v['item_name']).'</td><td>'.$this->e($v['category_name']??'—').'</td><td>₹'.number_format((float)$v['unit_price'],2).'</td><td>'.$this->e($v['status']).'</td></tr>';
   $html.='</table><h2>Meal sessions</h2><table><tr><th>Session</th><th>Date</th><th>Time</th><th>Status</th><th>Action</th></tr>';
-  foreach($sessions as $v){$html.='<tr><td>'.$this->e($v['session_name']).'</td><td>'.$this->e($v['service_date']).'</td><td>'.$this->e(substr($v['starts_at'],0,5).'–'.substr($v['ends_at'],0,5)).'</td><td>'.$this->e($v['status']).'</td><td>';
+  foreach($sessions as $v){$html.='<tr><td>'.$this->e($v['session_name']).'</td><td>'.$this->e(ucfirst($v['meal_slot'])).'</td><td>'.$this->e($v['service_date']).'</td><td>'.$this->e(substr($v['starts_at'],0,5).'–'.substr($v['ends_at'],0,5)).'</td><td>'.$this->e($v['status']).'</td><td>';
    if($this->allows($u,$c,'canteen.sessions.manage')&&in_array($v['status'],['scheduled','open'],true)) foreach(($v['status']==='scheduled'?['open'=>'Open','cancelled'=>'Cancel']:['closed'=>'Close']) as $next=>$label) $html.='<form method="post" action="/canteen/session/status" style="display:inline">'.$this->hidden($c).'<input type="hidden" name="session_id" value="'.(int)$v['session_id'].'"><input type="hidden" name="status" value="'.$next.'"><button>'.$label.'</button></form>';
    $html.='</td></tr>';
   }
