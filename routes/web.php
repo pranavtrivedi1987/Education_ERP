@@ -30,6 +30,7 @@ use EducationERP\Core\Hostel\HostelController;
 use EducationERP\Core\Hostel\HostelVisitorController;
 use EducationERP\Core\Canteen\CanteenController;
 use EducationERP\Core\Accounting\AccountingController;
+use EducationERP\Core\Accounting\AccountingLedgerStatementController;
 use EducationERP\Core\Accounting\BankReconciliationController;
 use EducationERP\Core\Transport\TransportController;
 use EducationERP\Core\Transport\StudentTransportAllocationController;
@@ -298,6 +299,9 @@ return static function (Router $router): void {
 
     $accounting = static fn (): AccountingController => new AccountingController(Connection::connect());
     $router->get('/accounting', static fn (Request $request): Response => $accounting()->index($request));
+    $ledgerStatement = static fn (): AccountingLedgerStatementController => new AccountingLedgerStatementController(Connection::connect());
+    $router->get('/accounting/ledger', static fn (Request $request): Response => $ledgerStatement()->index($request));
+    $router->get('/accounting/ledger/export', static fn (Request $request): Response => $ledgerStatement()->export($request));
     $router->get('/accounting/reports/export', static fn (Request $request): Response => $accounting()->exportFinancialReport($request));
     $cashFlow = static fn (): CashFlowStatementController => new CashFlowStatementController(Connection::connect());
     $router->get('/accounting/cash-flow', static fn (Request $request): Response => $cashFlow()->index($request));

@@ -1054,5 +1054,9 @@ $test('accounting report exports validate report types and neutralize spreadshee
     (require __DIR__ . '/Unit/AccountingReportExportPolicyTest.php')($assert);
 });
 
+$test('general ledger statement policy validates filters, calculates normal balances, and protects CSV text', static function () use ($assert): void {
+    (require __DIR__ . '/Unit/AccountingLedgerStatementPolicyTest.php')($assert);
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
