@@ -1058,6 +1058,36 @@ $test('general ledger statement policy validates filters, calculates normal bala
     (require __DIR__ . '/Unit/AccountingLedgerStatementPolicyTest.php')($assert);
 });
 
+$test('cash-flow allocation uses exact cents and distributes rounding remainders without negative categories', static function () use ($assert): void {
+    $policy = 'EducationERP'.chr(92).'Core'.chr(92).'Accounting'.chr(92).'CashFlowStatementPolicy';
+    $small = [
+        ['debit_amount'=>'0.02','credit_amount'=>'0.00','flow_category'=>'cash'],
+        ['debit_amount'=>'0.00','credit_amount'=>'0.01','flow_category'=>'operating'],
+        ['debit_amount'=>'0.00','credit_amount'=>'0.01','flow_category'=>'investing'],
+        ['debit_amount'=>'0.00','credit_amount'=>'0.01','flow_category'=>'financing'],
+        ['debit_amount'=>'0.00','credit_amount'=>'0.01','flow_category'=>'unclassified'],
+    ];
+    $allocated = $policy::classifyJournal($small);
+    $assert($allocated === ['operating'=>1,'investing'=>1,'financing'=>0,'unclassified'=>0], 'Equal fractional shares must use deterministic largest-remainder allocation.');
+    $assert(array_sum($allocated) === 2 && min($allocated) >= 0, 'Allocated positive cash movement must conserve every cent without negative categories.');
+
+    $small[0] = ['debit_amount'=>'0.00','credit_amount'=>'0.02','flow_category'=>'cash'];
+    foreach ([1,2,3,4] as $index) $small[$index]['debit_amount'] = '0.01';
+    foreach ([1,2,3,4] as $index) $small[$index]['credit_amount'] = '0.00';
+    $negative = $policy::classifyJournal($small);
+    $assert($negative === ['operating'=>-1,'investing'=>-1,'financing'=>0,'unclassified'=>0], 'Negative cash movements must preserve exact signed cents.');
+
+    $large = [
+        ['debit_amount'=>'999999999999.99','credit_amount'=>'0.00','flow_category'=>'cash'],
+        ['debit_amount'=>'0.00','credit_amount'=>'999999999999.99','flow_category'=>'operating'],
+        ['debit_amount'=>'0.00','credit_amount'=>'999999999999.99','flow_category'=>'investing'],
+        ['debit_amount'=>'0.00','credit_amount'=>'999999999999.99','flow_category'=>'financing'],
+    ];
+    $largeResult = $policy::classifyJournal($large);
+    $assert($largeResult === ['operating'=>33333333333333,'investing'=>33333333333333,'financing'=>33333333333333,'unclassified'=>0], 'Large proportional cash-flow allocations must remain exact beyond floating-point precision.');
+    $assert(array_sum($largeResult) === 99999999999999, 'Large allocations must sum to the original cash movement exactly.');
+});
+
 $test('bank reconciliation monetary conversion preserves exact signed cents at DECIMAL(14,2) limits', static function () use ($assert): void {
 $policy = 'EducationERP'.chr(92).'Core'.chr(92).'Accounting'.chr(92).'BankReconciliationPolicy';
     $assert($policy::signedAmountToCents('999999999999.99') === 99999999999999, 'Maximum positive DECIMAL amount must retain every cent.');
