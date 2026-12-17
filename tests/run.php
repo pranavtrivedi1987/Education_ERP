@@ -1058,5 +1058,19 @@ $test('general ledger statement policy validates filters, calculates normal bala
     (require __DIR__ . '/Unit/AccountingLedgerStatementPolicyTest.php')($assert);
 });
 
+$test('bank reconciliation monetary conversion preserves exact signed cents at DECIMAL(14,2) limits', static function () use ($assert): void {
+    $policy = EducationERP\\Core\\Accounting\\BankReconciliationPolicy::class;
+    $assert($policy::signedAmountToCents('999999999999.99') === 99999999999999, 'Maximum positive DECIMAL amount must retain every cent.');
+    $assert($policy::signedAmountToCents('-999999999999.99') === -99999999999999, 'Maximum negative DECIMAL amount must retain every cent.');
+    $assert($policy::signedAmountToCents('-0.01') === -1, 'Negative one-cent amounts must remain exact.');
+    $assert($policy::formatCents(-99999999999999) === '-999999999999.99', 'Large negative cents must format without precision loss.');
+    foreach (['1.001','--1.00','1e3','1000000000000.00'] as $invalid) {
+        $rejected = false;
+        try { $policy::signedAmountToCents($invalid); } catch (InvalidArgumentException) { $rejected = true; }
+        $assert($rejected, 'Invalid signed monetary value must be rejected: '.$invalid);
+    }
+    $assert($policy::signedAmountToCents('1000000000000.00') === 100000000000000, 'DECIMAL(14,2) maximum whole amount is 12 digits.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
