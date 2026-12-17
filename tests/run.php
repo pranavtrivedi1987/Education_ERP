@@ -680,7 +680,7 @@ $test('bank reconciliation allocations support partial, split, and negative-dire
 
 
 $test('payroll accrual policy separates earned salary expense from base deductions and attendance reductions', static function () use ($assert): void {
-    $totals=EducationERP\\Core\\Accounting\\PayrollAccrualPolicy::totals([
+    $totals=EducationERP\Core\Accounting\PayrollAccrualPolicy::totals([
         ['gross_amount'=>'1000.00','base_deduction_amount'=>'100.00','attendance_deduction_amount'=>'50.00','net_amount'=>'850.00'],
         ['gross_amount'=>'500.00','base_deduction_amount'=>'25.00','attendance_deduction_amount'=>'0.00','net_amount'=>'475.00'],
     ]);
@@ -696,7 +696,7 @@ $test('payroll accrual policy separates earned salary expense from base deductio
         [],
     ] as $invalidItems){
         $rejected=false;
-        try{EducationERP\\Core\\Accounting\\PayrollAccrualPolicy::totals($invalidItems);}catch(InvalidArgumentException){$rejected=true;}
+        try{EducationERP\Core\Accounting\PayrollAccrualPolicy::totals($invalidItems);}catch(InvalidArgumentException){$rejected=true;}
         $assert($rejected,'Unbalanced, invalid-precision, or empty payroll snapshots must be rejected.');
     }
 });
