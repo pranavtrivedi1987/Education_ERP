@@ -117,7 +117,7 @@ final class AccountingPolicy
      */
     public static function assertGenericReversalAllowed(?string $sourceKey): void
     {
-        if (in_array($sourceKey, ['payroll_payment', 'payroll_accrual'], true)) {
+        if (in_array($sourceKey, ['payroll_payment', 'payroll_accrual', 'payroll_payment_reversal'], true)) {
             throw new InvalidArgumentException('Payroll journals must be corrected through the payroll workflow; generic journal reversal is not permitted.');
         }
     }

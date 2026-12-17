@@ -185,18 +185,78 @@ final class StaffPayrollController
         [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;$id=$this->id($request,'payroll_item_id');
         $item=$this->one("SELECT i.*,r.period_start,r.period_end,r.run_number,r.status AS run_status,r.currency_code FROM hr_payroll_items i INNER JOIN hr_payroll_runs r ON r.tenant_id=i.tenant_id AND r.institution_id=i.institution_id AND r.payroll_run_id=i.payroll_run_id WHERE i.tenant_id=? AND i.institution_id=? AND i.payroll_item_id=?",[$tenant,$institution,$id]);
         if(!$item)return Response::html('Payroll item not found.',404);
-        $payments=$this->rows('SELECT p.*,u.username FROM hr_payroll_payments p INNER JOIN auth_users u ON u.tenant_id=p.tenant_id AND u.user_id=p.recorded_by_user_id WHERE p.tenant_id=? AND p.institution_id=? AND p.payroll_item_id=? ORDER BY p.paid_on DESC,p.payroll_payment_id DESC',[$tenant,$institution,$id]);
-        $paid=0;foreach($payments as $payment)$paid+=StaffPayrollMoneyPolicy::toCents((string)$payment['amount']);
+        $payments=$this->rows('SELECT p.*,u.username,pr.reversal_reference,pr.reversed_on FROM hr_payroll_payments p INNER JOIN auth_users u ON u.tenant_id=p.tenant_id AND u.user_id=p.recorded_by_user_id LEFT JOIN hr_payroll_payment_reversals pr ON pr.tenant_id=p.tenant_id AND pr.institution_id=p.institution_id AND pr.payroll_payment_id=p.payroll_payment_id WHERE p.tenant_id=? AND p.institution_id=? AND p.payroll_item_id=? ORDER BY p.paid_on DESC,p.payroll_payment_id DESC',[$tenant,$institution,$id]);
+        $paid=0;foreach($payments as $payment){if($payment['reversal_reference']===null)$paid+=StaffPayrollMoneyPolicy::toCents((string)$payment['amount']);}
         $net=StaffPayrollMoneyPolicy::toCents((string)$item['net_amount']);$outstanding=max(0,$net-$paid);
-        $html='<h1>Payroll payment record</h1><p>'.$this->e($item['staff_name']).' · '.$this->e($item['employee_number']).' · '.$this->e($item['period_start']).'</p><p>Net payable: '.$this->money($item['net_amount']).' '.$this->e($item['currency_code']).' · Paid: '.$this->money(StaffPayrollMoneyPolicy::formatCents($paid)).' · Outstanding: '.$this->money(StaffPayrollMoneyPolicy::formatCents($outstanding)).'</p><p>These entries record payments completed outside this application. No bank, UPI, or payment transfer is initiated.</p>';
+        $html='<h1>Payroll payment record</h1><p>'.$this->e($item['staff_name']).' · '.$this->e($item['employee_number']).' · '.$this->e($item['period_start']).'</p><p>Net payable: '.$this->money($item['net_amount']).' '.$this->e($item['currency_code']).' · Paid: '.$this->money(StaffPayrollMoneyPolicy::formatCents($paid)).' · Outstanding: '.$this->money(StaffPayrollMoneyPolicy::formatCents($outstanding)).'</p><p>These entries record payments completed outside this application. No bank, UPI, or payment transfer is initiated. Reversals are audited and do not delete the original payment history.</p>';
         if($item['run_status']==='finalized'&&$outstanding>0&&$this->allows($user,$context,'staff.payroll.pay')){
             $html.='<form method="post" action="/staff/payroll/payment">'.$this->hidden($context).'<input type="hidden" name="payroll_item_id" value="'.$id.'"><h2>Record a completed payment</h2><div class="grid"><label>Amount ('.$this->e($item['currency_code']).')<input type="number" name="amount" min="0.01" max="'.StaffPayrollMoneyPolicy::formatCents($outstanding).'" step="0.01" required></label><label>Payment date<input type="date" name="paid_on" required></label><label>Method<select name="payment_method" required><option value="bank_transfer">Bank transfer</option><option value="upi">UPI</option><option value="cheque">Cheque</option><option value="cash">Cash</option><option value="other">Other</option></select></label><label>Unique payment reference<input name="payment_reference" minlength="3" maxlength="100" required></label></div><label>Notes<input name="notes" maxlength="500"></label><button>Save payment record</button></form>';
         }
-        $html.='<h2>Payment history</h2><table><tr><th>Date</th><th>Method</th><th>Reference</th><th>Amount</th><th>Recorded by</th></tr>';
-        foreach($payments as $payment)$html.='<tr><td>'.$this->e($payment['paid_on']).'</td><td>'.$this->e(str_replace('_',' ',$payment['payment_method'])).'</td><td>'.$this->e($payment['payment_reference']).'</td><td>'.$this->money($payment['amount']).' '.$this->e($item['currency_code']).'</td><td>'.$this->e($payment['username']).'</td></tr>';
-        if($payments===[])$html.='<tr><td colspan="5">No payments recorded.</td></tr>';
+        $html.='<h2>Payment history</h2><table><tr><th>Date</th><th>Method</th><th>Reference</th><th>Amount</th><th>Status</th><th>Recorded by</th><th>Correction</th></tr>';
+        foreach($payments as $payment){
+            $reversed=$payment['reversal_reference']!==null;
+            $html.='<tr><td>'.$this->e($payment['paid_on']).'</td><td>'.$this->e(str_replace('_',' ',$payment['payment_method'])).'</td><td>'.$this->e($payment['payment_reference']).'</td><td>'.$this->money($payment['amount']).' '.$this->e($item['currency_code']).'</td><td>'.($reversed?'Reversed on '.$this->e((string)$payment['reversed_on']):'Active').'</td><td>'.$this->e($payment['username']).'</td><td>';
+            if(!$reversed&&$this->allows($user,$context,'staff.payroll.pay')){
+                $html.='<form method="post" action="/staff/payroll/payment/reverse">'.$this->hidden($context).'<input type="hidden" name="payroll_payment_id" value="'.(int)$payment['payroll_payment_id'].'"><label>Reversal reference<input name="reversal_reference" minlength="3" maxlength="100" required></label><label>Reason<input name="reason" minlength="10" maxlength="500" required></label><button>Reverse payment</button></form>';
+            }elseif($reversed){$html.='Reversal: '.$this->e((string)$payment['reversal_reference']);}
+            $html.='</td></tr>';
+        }
+        if($payments===[])$html.='<tr><td colspan="7">No payments recorded.</td></tr>';
         $html.='</table><p><a href="/staff/payroll/run?institution_id='.$institution.'&payroll_run_id='.(int)$item['payroll_run_id'].'">Back to payroll run</a></p>';
         return $this->page($html,$context);
+    }
+
+    public function reversePayment(Request $request): Response
+    {
+        if(!$this->csrf($request))return Response::html('Invalid session token.',419);
+        $scope=$this->scope($request,'staff.payroll.pay',true);if($scope instanceof Response)return $scope;
+        [$user,$context]=$scope;$tenant=$user->tenantId;$institution=(int)$context->institutionId;
+        $paymentId=$this->id($request,'payroll_payment_id');$reference=$this->input($request,'reversal_reference');$reason=mb_substr($this->input($request,'reason'),0,500);
+        if($paymentId<1||strlen($reference)<3||strlen($reference)>100||mb_strlen($reason)<10)return Response::html('Enter a valid payment, reversal reference, and reason of at least 10 characters.',422);
+        try{
+            $this->db->beginTransaction();
+            $payment=$this->one("SELECT p.*,i.payroll_run_id,i.net_amount,r.status AS run_status,r.currency_code FROM hr_payroll_payments p INNER JOIN hr_payroll_items i ON i.tenant_id=p.tenant_id AND i.institution_id=p.institution_id AND i.payroll_item_id=p.payroll_item_id INNER JOIN hr_payroll_runs r ON r.tenant_id=i.tenant_id AND r.institution_id=i.institution_id AND r.payroll_run_id=i.payroll_run_id WHERE p.tenant_id=? AND p.institution_id=? AND p.payroll_payment_id=? FOR UPDATE",[$tenant,$institution,$paymentId]);
+            if(!$payment||$payment['run_status']!=='finalized')throw new \InvalidArgumentException('Only payments belonging to finalized payroll runs can be reversed.');
+            if($this->one('SELECT payroll_payment_reversal_id FROM hr_payroll_payment_reversals WHERE tenant_id=? AND institution_id=? AND payroll_payment_id=? FOR UPDATE',[$tenant,$institution,$paymentId]))throw new \InvalidArgumentException('This payroll payment has already been reversed.');
+            $event=$this->one('SELECT * FROM acc_source_events WHERE tenant_id=? AND institution_id=? AND source_key=\'payroll_payment\' AND source_id=? FOR UPDATE',[$tenant,$institution,$paymentId]);
+            if(!$event)throw new \InvalidArgumentException('The accounting source event is missing; this payment cannot be safely reversed.');
+            if(!in_array($event['status'],['pending','posted'],true))throw new \InvalidArgumentException('This accounting source event is not eligible for reversal.');
+            $insert=$this->db->prepare('INSERT INTO hr_payroll_payment_reversals (tenant_id,institution_id,payroll_payment_id,reversal_reference,reason,reversed_on,created_by_user_id) VALUES (?,?,?,?,?,?,?)');
+            $reversedOn=gmdate('Y-m-d');
+            $insert->execute([$tenant,$institution,$paymentId,$reference,$reason,$reversedOn,$user->userId]);
+            $reversalId=(int)$this->db->lastInsertId();
+            $reversalJournalId=null;
+            if($event['status']==='pending'){
+                $cancel=$this->db->prepare("UPDATE acc_source_events SET status='cancelled' WHERE tenant_id=? AND institution_id=? AND event_id=? AND status='pending'");
+                $cancel->execute([$tenant,$institution,(int)$event['event_id']]);
+                if($cancel->rowCount()!==1)throw new \InvalidArgumentException('The pending accounting event changed; retry the reversal.');
+            }else{
+                $originalJournalId=(int)($event['journal_id']??0);
+                if($originalJournalId<1)throw new \InvalidArgumentException('The posted accounting event has no journal voucher.');
+                $original=$this->one('SELECT * FROM acc_journals WHERE tenant_id=? AND institution_id=? AND journal_id=? FOR UPDATE',[$tenant,$institution,$originalJournalId]);
+                if(!$original||$original['status']!=='posted'||$original['source_key']!=='payroll_payment'||(int)$original['source_id']!==$paymentId)throw new \InvalidArgumentException('The original payroll payment journal is not in a reversible state.');
+                \EducationERP\Core\Accounting\AccountingPeriodGuard::assertOpen($this->db,$tenant,$institution,$reversedOn);
+                \EducationERP\Core\Accounting\BankReconciliationGuard::lockAndAssertReversalAllowed($this->db,$tenant,$institution,$originalJournalId);
+                $lines=$this->rows('SELECT account_id,line_description,debit_amount,credit_amount FROM acc_journal_lines WHERE tenant_id=? AND institution_id=? AND journal_id=? ORDER BY journal_line_id',[$tenant,$institution,$originalJournalId]);
+                if(count($lines)<2)throw new \InvalidArgumentException('The original payment journal has no valid lines to reverse.');
+                $voucher='PAYREV-'.$reversalId;
+                $q=$this->db->prepare("INSERT INTO acc_journals(tenant_id,institution_id,voucher_number,journal_date,narration,source_key,source_id,status,created_by_user_id,posted_by_user_id,posted_at) VALUES(?,?,?,?,?,'payroll_payment_reversal',?,'posted',?,?,UTC_TIMESTAMP(6))");
+                $q->execute([$tenant,$institution,$voucher,$reversedOn,'Payroll payment reversal '.$reference.': '.mb_substr($reason,0,350),$reversalId,$user->userId,$user->userId]);
+                $reversalJournalId=(int)$this->db->lastInsertId();
+                $line=$this->db->prepare('INSERT INTO acc_journal_lines(tenant_id,institution_id,journal_id,account_id,line_description,debit_amount,credit_amount) VALUES(?,?,?,?,?,?,?)');
+                foreach($lines as $row)$line->execute([$tenant,$institution,$reversalJournalId,(int)$row['account_id'],'Payroll payment reversal: '.(string)($row['line_description']??''),$row['credit_amount'],$row['debit_amount']]);
+                $update=$this->db->prepare("UPDATE acc_journals SET status='reversed',reversal_journal_id=? WHERE tenant_id=? AND institution_id=? AND journal_id=? AND status='posted' AND reversal_journal_id IS NULL");
+                $update->execute([$reversalJournalId,$tenant,$institution,$originalJournalId]);
+                if($update->rowCount()!==1)throw new \InvalidArgumentException('The original payment journal was concurrently changed.');
+                $save=$this->db->prepare('UPDATE hr_payroll_payment_reversals SET reversal_journal_id=? WHERE tenant_id=? AND institution_id=? AND payroll_payment_reversal_id=?');
+                $save->execute([$reversalJournalId,$tenant,$institution,$reversalId]);
+            }
+            $this->audit($request,$tenant,$institution,$user->userId,'staff.payroll_payment.reversed',$paymentId,['reversal_id'=>$reversalId,'reversal_reference'=>$reference,'reason'=>$reason,'reversal_journal_id'=>$reversalJournalId],'hr_payroll_payments');
+            $this->db->commit();
+            return Response::redirect('/staff/payroll/payments?institution_id='.$institution.'&payroll_item_id='.(int)$payment['payroll_item_id']);
+        }catch(\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(\PDOException $e){if($this->db->inTransaction())$this->db->rollBack();if($e->getCode()==='23000')return Response::html('That reversal reference is already used or the payment was already reversed.',422);error_log('Payroll payment reversal failed: '.$e->getMessage());return Response::html('Unable to reverse payroll payment.',500);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Payroll payment reversal failed: '.$e->getMessage());return Response::html('Unable to reverse payroll payment.',500);}
     }
 
     public function recordPayment(Request $request): Response
@@ -211,7 +271,7 @@ final class StaffPayrollController
             $this->db->beginTransaction();
             $item=$this->one("SELECT i.payroll_item_id,i.net_amount,i.payroll_run_id,r.status AS run_status,r.currency_code FROM hr_payroll_items i INNER JOIN hr_payroll_runs r ON r.tenant_id=i.tenant_id AND r.institution_id=i.institution_id AND r.payroll_run_id=i.payroll_run_id WHERE i.tenant_id=? AND i.institution_id=? AND i.payroll_item_id=? FOR UPDATE",[$tenant,$institution,$id]);
             if(!$item||$item['run_status']!=='finalized')throw new \InvalidArgumentException('Payments can only be recorded against an item in a finalized payroll run.');
-            $paidRow=$this->one('SELECT COALESCE(SUM(amount),0) AS paid_total FROM hr_payroll_payments WHERE tenant_id=? AND institution_id=? AND payroll_item_id=?',[$tenant,$institution,$id]);
+            $paidRow=$this->one('SELECT COALESCE(SUM(CASE WHEN pr.payroll_payment_reversal_id IS NULL THEN p.amount ELSE 0 END),0) AS paid_total FROM hr_payroll_payments p LEFT JOIN hr_payroll_payment_reversals pr ON pr.tenant_id=p.tenant_id AND pr.institution_id=p.institution_id AND pr.payroll_payment_id=p.payroll_payment_id WHERE p.tenant_id=? AND p.institution_id=? AND p.payroll_item_id=?',[$tenant,$institution,$id]);
             $paidCents=StaffPayrollMoneyPolicy::toCents((string)$paidRow['paid_total']);$netCents=StaffPayrollMoneyPolicy::toCents((string)$item['net_amount']);
             if($amountCents>$netCents-$paidCents)throw new \InvalidArgumentException('Payment exceeds the outstanding net payable amount.');
             $q=$this->db->prepare('INSERT INTO hr_payroll_payments (tenant_id,institution_id,payroll_item_id,payment_reference,payment_method,amount,paid_on,notes,recorded_by_user_id) VALUES (?,?,?,?,?,?,?,?,?)');
