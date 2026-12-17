@@ -49,7 +49,7 @@ final class InstitutionDashboardController
 
         if ($auth->allows($user, 'attendance.view', $context)) {
             $attendance = $this->row(
-                "SELECT COUNT(*) AS marked, SUM(CASE WHEN r.attendance_status='present' THEN 1 ELSE 0 END) AS present FROM att_attendance_sessions s LEFT JOIN att_student_attendance r ON r.tenant_id=s.tenant_id AND r.institution_id=s.institution_id AND r.attendance_session_id=s.attendance_session_id WHERE s.tenant_id=? AND s.institution_id=? AND s.status='finalized' AND s.attendance_date BETWEEN ? AND ?",
+                "SELECT COUNT(r.attendance_record_id) AS marked, SUM(CASE WHEN r.attendance_status='present' THEN 1 ELSE 0 END) AS present FROM att_attendance_sessions s LEFT JOIN att_student_attendance r ON r.tenant_id=s.tenant_id AND r.institution_id=s.institution_id AND r.attendance_session_id=s.attendance_session_id WHERE s.tenant_id=? AND s.institution_id=? AND s.status='finalized' AND s.attendance_date BETWEEN ? AND ?",
                 [$tenant, $institution, $from, $to]
             );
             $rate = (int) $attendance['marked'] > 0 ? round(((int) $attendance['present'] / (int) $attendance['marked']) * 100, 1) . '%' : '—';
@@ -77,7 +77,7 @@ final class InstitutionDashboardController
 
         if ($auth->allows($user, 'staff.attendance.view', $context)) {
             $staff = $this->row(
-                "SELECT COUNT(*) AS marked, SUM(CASE WHEN r.attendance_status IN ('present','late') THEN 1 ELSE 0 END) AS present FROM hr_staff_attendance_sessions s LEFT JOIN hr_staff_attendance_records r ON r.tenant_id=s.tenant_id AND r.institution_id=s.institution_id AND r.attendance_session_id=s.attendance_session_id WHERE s.tenant_id=? AND s.institution_id=? AND s.status='finalized' AND s.attendance_date BETWEEN ? AND ?",
+                "SELECT COUNT(r.attendance_record_id) AS marked, SUM(CASE WHEN r.attendance_status IN ('present','late') THEN 1 ELSE 0 END) AS present FROM hr_staff_attendance_sessions s LEFT JOIN hr_staff_attendance_records r ON r.tenant_id=s.tenant_id AND r.institution_id=s.institution_id AND r.attendance_session_id=s.attendance_session_id WHERE s.tenant_id=? AND s.institution_id=? AND s.status='finalized' AND s.attendance_date BETWEEN ? AND ?",
                 [$tenant, $institution, $from, $to]
             );
             $rate = (int) $staff['marked'] > 0 ? round(((int) $staff['present'] / (int) $staff['marked']) * 100, 1) . '%' : '—';
