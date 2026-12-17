@@ -65,6 +65,7 @@ EXPECTED_TABLES = {
     "050_student_certificate_register.sql": 1,
     "051_canteen_meal_subscriptions_attendance.sql": 2,
     "052_announcements_and_in_app_notifications.sql": 1,
+    "053_external_notification_delivery.sql": 2,
 }
 
 
