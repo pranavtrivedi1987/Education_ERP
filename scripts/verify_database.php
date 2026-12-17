@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(172, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(173, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(52, $migrationCount, 'All fifty-two numbered migrations must be recorded.');
+assertSameValue(53, $migrationCount, 'All fifty-three numbered migrations must be recorded.');
 
 
 $canteenOperationsTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('can_meal_subscriptions','can_meal_attendance') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
@@ -42,6 +42,15 @@ $certificateTables = $pdo->query("SELECT table_name FROM information_schema.tabl
 assertSameValue(['stu_student_certificates'], $certificateTables, 'Student certificate register table is missing.');
 $certificatePermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key IN ('student.certificates.issue','student.certificates.view') ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['student.certificates.issue','student.certificates.view'], $certificatePermissions, 'Student certificate permissions are incomplete.');
+
+$announcementTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='sys_announcements'")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['sys_announcements'], $announcementTables, 'Institution announcement table is missing.');
+$announcementColumn = $pdo->query("SHOW COLUMNS FROM sys_notifications LIKE 'announcement_id'")->fetch(PDO::FETCH_ASSOC);
+assertSameValue('bigint(20) unsigned', strtolower((string)($announcementColumn['Type'] ?? '')), 'Notification announcement linkage is missing.');
+$communicationPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key IN ('announcements.manage','announcements.view') ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['announcements.manage','announcements.view'], $communicationPermissions, 'Announcement permissions are incomplete.');
+$communicationGrants = $pdo->query("SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key IN ('announcements.manage','announcements.view') AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL")->fetchColumn();
+assertSameValue(2, (int)$communicationGrants, 'Announcement administrator grants are incomplete.');
 
 $libraryTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('lib_books','lib_book_copies','lib_loans') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['lib_books', 'lib_book_copies', 'lib_loans'], $libraryTables, 'The library catalogue and circulation tables are incomplete.');
