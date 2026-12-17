@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Analytics;
+namespace EducationERP\Core\Analytics;
 
-use EducationERP\\Core\\Auth\\AuthenticationGuard;
-use EducationERP\\Core\\Auth\\AuthorizationException;
-use EducationERP\\Core\\Auth\\AuthorizationService;
-use EducationERP\\Core\\Http\\Request;
-use EducationERP\\Core\\Http\\Response;
-use EducationERP\\Core\\MultiTenancy\\TenantContext;
-use EducationERP\\Core\\MultiTenancy\\TenantContextResolver;
+use EducationERP\Core\Auth\AuthenticationGuard;
+use EducationERP\Core\Auth\AuthorizationException;
+use EducationERP\Core\Auth\AuthorizationService;
+use EducationERP\Core\Http\Request;
+use EducationERP\Core\Http\Response;
+use EducationERP\Core\MultiTenancy\TenantContext;
+use EducationERP\Core\MultiTenancy\TenantContextResolver;
 use PDO;
 
 final class InstitutionAnalyticsReportController
@@ -27,7 +27,7 @@ final class InstitutionAnalyticsReportController
 
         try {
             [$report, $from, $to] = $this->filters($request);
-        } catch (\\InvalidArgumentException $exception) {
+        } catch (\InvalidArgumentException $exception) {
             return Response::html($this->e($exception->getMessage()), 422);
         }
 
@@ -163,7 +163,7 @@ final class InstitutionAnalyticsReportController
             'fee_collections' => ['collection_date'=>'Date','currency_code'=>'Currency','payment_count'=>'Payments','collected'=>'Collected'],
             'staff_attendance' => ['attendance_date'=>'Date','marked_count'=>'Marked','present_count'=>'Present / late','absent_count'=>'Absent','half_day_count'=>'Half day','excused_count'=>'Excused'],
             'payroll' => ['run_number'=>'Payroll run','period_start'=>'Period start','period_end'=>'Period end','currency_code'=>'Currency','staff_count'=>'Staff count','gross_total'=>'Gross','deduction_total'=>'Deductions','net_total'=>'Net','finalized_at'=>'Finalized at'],
-            default => throw new \\LogicException('Unsupported analytics report.'),
+            default => throw new \LogicException('Unsupported analytics report.'),
         };
     }
 
@@ -204,7 +204,7 @@ final class InstitutionAnalyticsReportController
     private function csvValue(mixed $value): string|int|float
     {
         if (!is_string($value)) return is_numeric($value) ? $value : (string) $value;
-        return preg_match('/^[\\s]*[=+@-]/u', $value) ? "'" . $value : $value;
+        return preg_match('/^[\s]*[=+@-]/u', $value) ? "'" . $value : $value;
     }
 
     private function rows(string $sql, array $params): array
