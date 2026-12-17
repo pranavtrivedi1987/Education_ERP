@@ -78,6 +78,34 @@ $test('supplier invoice GST breakdown validates totals, GSTIN, state, and tax sp
     }
 });
 
+$test('supplier input GST credit eligibility is exact, bounded, and source-mapped', static function () use ($assert): void {
+    $eligible=EducationERP\Core\Inventory\InventorySupplierInvoicePolicy::validateItcEligibility('eligible','18.00','9.00','9.00','0.00');
+    $assert($eligible===['itc_status'=>'eligible','eligible_itc_amount'=>'18.00'],'Full eligible GST credit must be normalized.');
+    $partial=EducationERP\Core\Inventory\InventorySupplierInvoicePolicy::validateItcEligibility('eligible','5.25','9.00','9.00','0.00');
+    $assert($partial['eligible_itc_amount']==='5.25','Partial eligible credit must be supported.');
+    $pending=EducationERP\Core\Inventory\InventorySupplierInvoicePolicy::validateItcEligibility('pending','0','0','0','18.00');
+    $assert($pending['eligible_itc_amount']==='0.00','Pending classification must not recognize credit.');
+    $ineligible=EducationERP\Core\Inventory\InventorySupplierInvoicePolicy::validateItcEligibility('ineligible','0.00','0','0','18.00');
+    $assert($ineligible['itc_status']==='ineligible','Ineligible GST must remain in inventory cost.');
+    foreach ([
+        ['eligible','18.01','9.00','9.00','0.00'],
+        ['eligible','0','9.00','9.00','0.00'],
+        ['pending','1.00','9.00','9.00','0.00'],
+        ['ineligible','0.01','9.00','9.00','0.00'],
+        ['unknown','0','9.00','9.00','0.00'],
+    ] as $values) {
+        $rejected=false;
+        try { EducationERP\Core\Inventory\InventorySupplierInvoicePolicy::validateItcEligibility(...$values); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid or excessive input GST credit must be rejected.');
+    }
+    $assert(EducationERP\Core\Accounting\AccountingSourcePolicy::supports('inventory_input_gst_credit'),'Input GST credit source must be supported.');
+    $assert(EducationERP\Core\Accounting\AccountingSourcePolicy::validMapping('inventory_input_gst_credit','asset','asset'),'Input GST credit must reclassify inventory asset to input GST receivable asset.');
+    foreach ([['expense','asset'],['asset','liability'],['income','asset']] as [$debit,$credit]) {
+        $assert(!EducationERP\Core\Accounting\AccountingSourcePolicy::validMapping('inventory_input_gst_credit',$debit,$credit),'Invalid input GST credit account mapping must be rejected.');
+    }
+});
+
 $test('inventory supplier payments enforce exact cents and outstanding received liabilities', static function () use ($assert): void {
     $assert(EducationERP\Core\Inventory\InventorySupplierPaymentPolicy::validateAmount('25.5',2550)==='25.50','Supplier payment must normalize to exact cents.');
     $assert(EducationERP\Core\Inventory\InventorySupplierPaymentPolicy::validateAmount('0.01',1)==='0.01','One-cent supplier payment must be accepted.');
