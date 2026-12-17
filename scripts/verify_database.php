@@ -384,7 +384,7 @@ assertSameValue(2, $cashFlowForeignKeys, 'Cash-flow classifications must enforce
 $sourceMappingTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('acc_source_mappings','acc_source_events') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['acc_source_events','acc_source_mappings'], $sourceMappingTables, 'Accounting source integration tables are incomplete.');
 $accountingPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'accounting.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
-assertSameValue(['accounting.accounts.manage','accounting.bank_reconciliation.manage','accounting.bank_reconciliation.view','accounting.journals.create','accounting.journals.post','accounting.journals.reverse','accounting.mappings.manage','accounting.payroll_accrual.manage','accounting.view','accounting.year_end.close'], $accountingPermissions, 'Accounting permissions are incomplete.');
+assertSameValue(['accounting.accounts.manage','accounting.bank_reconciliation.manage','accounting.bank_reconciliation.view','accounting.cash_flow.manage','accounting.journals.create','accounting.journals.post','accounting.journals.reverse','accounting.mappings.manage','accounting.payroll_accrual.manage','accounting.view','accounting.year_end.close'], $accountingPermissions, 'Accounting permissions are incomplete.');
 
 $yearEndTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='acc_year_end_closings'")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['acc_year_end_closings'], $yearEndTables, 'Year-end closing table is incomplete.');
