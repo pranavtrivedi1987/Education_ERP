@@ -84,7 +84,7 @@ final class InventoryController
             $orders = $this->rows(
                 "SELECT p.purchase_order_id,p.order_number,p.order_date,p.expected_date,p.status,s.supplier_name,COUNT(l.purchase_order_line_id) AS line_count,COALESCE(SUM(l.line_total),0) AS order_total,
                  COALESCE((SELECT SUM(sl.quantity*sl.unit_cost) FROM inv_stock_transactions st INNER JOIN inv_stock_transaction_lines sl ON sl.tenant_id=st.tenant_id AND sl.institution_id=st.institution_id AND sl.transaction_id=st.transaction_id WHERE st.tenant_id=p.tenant_id AND st.institution_id=p.institution_id AND st.purchase_order_id=p.purchase_order_id AND st.transaction_type='receipt' AND st.status='posted'),0) AS received_value,
-                 COALESCE((SELECT SUM(a.allocated_amount) FROM inv_supplier_payment_allocations a INNER JOIN fin_payments fp ON fp.tenant_id=a.tenant_id AND fp.institution_id=a.institution_id AND fp.payment_id=a.payment_id WHERE a.tenant_id=p.tenant_id AND a.institution_id=p.institution_id AND a.purchase_order_id=p.purchase_order_id AND fp.status='posted'),0) AS paid_value
+                 COALESCE((SELECT SUM(a.allocated_amount) FROM inv_supplier_payments sp WHERE sp.tenant_id=p.tenant_id AND sp.institution_id=p.institution_id AND sp.purchase_order_id=p.purchase_order_id AND sp.status='posted'),0) AS paid_value
                  FROM inv_purchase_orders p INNER JOIN inv_suppliers s ON s.tenant_id=p.tenant_id AND s.institution_id=p.institution_id AND s.supplier_id=p.supplier_id
                  LEFT JOIN inv_purchase_order_lines l ON l.tenant_id=p.tenant_id AND l.institution_id=p.institution_id AND l.purchase_order_id=p.purchase_order_id
                  WHERE p.tenant_id=? AND p.institution_id=? GROUP BY p.purchase_order_id,p.order_number,p.order_date,p.expected_date,p.status,s.supplier_name ORDER BY p.created_at DESC LIMIT 300",
@@ -322,21 +322,16 @@ final class InventoryController
             $order=$this->one("SELECT purchase_order_id,order_number,status FROM inv_purchase_orders WHERE tenant_id=? AND institution_id=? AND purchase_order_id=? FOR UPDATE",[$tenant,$institution,$orderId]);
             if(!$order||$order['status']==='cancelled'||$order['status']==='requested')throw new InvalidArgumentException('Select an approved supplier order with received stock.');
             $received=$this->one("SELECT COALESCE(SUM(l.quantity*l.unit_cost),0) AS total FROM inv_stock_transactions t INNER JOIN inv_stock_transaction_lines l ON l.tenant_id=t.tenant_id AND l.institution_id=t.institution_id AND l.transaction_id=t.transaction_id WHERE t.tenant_id=? AND t.institution_id=? AND t.purchase_order_id=? AND t.transaction_type='receipt' AND t.status='posted'",[$tenant,$institution,$orderId]);
-            $paid=$this->one("SELECT COALESCE(SUM(a.allocated_amount),0) AS total FROM inv_supplier_payment_allocations a INNER JOIN fin_payments p ON p.tenant_id=a.tenant_id AND p.institution_id=a.institution_id AND p.payment_id=a.payment_id WHERE a.tenant_id=? AND a.institution_id=? AND a.purchase_order_id=? AND p.status='posted'",[$tenant,$institution,$orderId]);
+            $paid=$this->one("SELECT COALESCE(SUM(amount),0) AS total FROM inv_supplier_payments WHERE tenant_id=? AND institution_id=? AND purchase_order_id=? AND status='posted'",[$tenant,$institution,$orderId]);
             $outstanding=(int)round((float)$received['total']*100)-(int)round((float)$paid['total']*100);
             $amount=InventorySupplierPaymentPolicy::validateAmount($amountRaw,$outstanding);
             $methodRow=$this->one("SELECT payment_method_id,requires_reference FROM fin_payment_methods WHERE tenant_id=? AND institution_id=? AND payment_method_id=? AND is_active=1",[$tenant,$institution,$methodId]);
             if(!$methodRow)throw new InvalidArgumentException('Select an active payment method.');
             if((int)$methodRow['requires_reference']===1&&$reference===null)throw new InvalidArgumentException('This payment method requires a transaction reference.');
             $paymentNumber=$this->number('INVP');
-            $q=$this->db->prepare("INSERT INTO fin_payments(tenant_id,institution_id,payment_method_id,payment_number,external_transaction_reference,amount,currency_code,status,paid_at,received_by_user_id,notes) VALUES(?,?,?,?,?,?,'INR','posted',UTC_TIMESTAMP(6),?,'Inventory supplier settlement')");
-            $q->execute([$tenant,$institution,$methodId,$paymentNumber,$reference,$amount,$user->userId]);$paymentId=(int)$this->db->lastInsertId();
-            $q=$this->db->prepare('INSERT INTO inv_supplier_payment_allocations(tenant_id,institution_id,purchase_order_id,payment_id,allocated_amount) VALUES(?,?,?,?,?)');
-            $q->execute([$tenant,$institution,$orderId,$paymentId,$amount]);
-            $receiptNumber=$this->number('INVR');
-            $q=$this->db->prepare('INSERT INTO fin_receipts(tenant_id,institution_id,payment_id,receipt_number,issued_by_user_id) VALUES(?,?,?,?,?)');
-            $q->execute([$tenant,$institution,$paymentId,$receiptNumber,$user->userId]);
-            $this->audit($tenant,$institution,$user->userId,'inventory.supplier.payment.posted','fin_payments',$paymentId);
+            $q=$this->db->prepare("INSERT INTO inv_supplier_payments(tenant_id,institution_id,purchase_order_id,payment_method_id,payment_number,external_transaction_reference,amount,currency_code,status,paid_at,paid_by_user_id,notes) VALUES(?,?,?,?,?,?,?,'INR','posted',UTC_TIMESTAMP(6),?,'Inventory supplier settlement')");
+            $q->execute([$tenant,$institution,$orderId,$methodId,$paymentNumber,$reference,$amount,$user->userId]);$paymentId=(int)$this->db->lastInsertId();
+            $this->audit($tenant,$institution,$user->userId,'inventory.supplier.payment.posted','inv_supplier_payments',$paymentId);
             AccountingSourcePoster::record($this->db,$tenant,$institution,$user->userId,'inventory_supplier_payment',$paymentId,gmdate('Y-m-d'),'Inventory supplier settlement '.$order['order_number'].' / '.$paymentNumber,$amount,'INR');
             $this->db->commit();
         } catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
