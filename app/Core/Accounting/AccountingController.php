@@ -172,14 +172,7 @@ final class AccountingController
             $q->execute([$user->tenantId,$context->institutionId,$debit,$credit]);$rows=$q->fetchAll(PDO::FETCH_KEY_PAIR);
             if(count($rows)!==2)throw new InvalidArgumentException('Both accounts must be active and belong to this institution.');
             $debitType=$rows[$debit]??null;$creditType=$rows[$credit]??null;
-            $valid=match($source){
-                'student_fee_collection','transport_fee_collection','hostel_fee_collection','canteen_order_sale'=>$debitType==='asset'&&$creditType==='income',
-                'inventory_receipt'=>$debitType==='asset'&&$creditType==='liability',
-                'inventory_issue'=>$debitType==='expense'&&$creditType==='asset',
-                'payroll_payment'=>$debitType==='liability'&&$creditType==='asset',
-                'fee_refund'=>in_array($debitType,['income','expense'],true)&&$creditType==='asset',
-                default=>false,
-            };
+            $valid=AccountingSourcePolicy::validMapping($source,(string)$debitType,(string)$creditType);
             if(!$valid)throw new InvalidArgumentException('The selected account types do not match this transaction type.');
             $q=$this->db->prepare("INSERT INTO acc_source_mappings(tenant_id,institution_id,source_key,debit_account_id,credit_account_id,status,created_by_user_id,updated_by_user_id) VALUES(?,?,?,?,?,'active',?,?) ON DUPLICATE KEY UPDATE debit_account_id=VALUES(debit_account_id),credit_account_id=VALUES(credit_account_id),status='active',updated_by_user_id=VALUES(updated_by_user_id)");
             $q->execute([$user->tenantId,$context->institutionId,$source,$debit,$credit,$user->userId,$user->userId]);
