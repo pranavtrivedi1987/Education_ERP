@@ -57,25 +57,39 @@ DB_NAME="education_erp"
 BACKUP_DIR="/var/backups/education-erp"
 AGE_RECIPIENT="age1REPLACE_WITH_DEPLOYMENT_RECIPIENT"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+FINAL_SET="$BACKUP_DIR/$STAMP"
 
 mkdir -p "$BACKUP_DIR"
 chmod 0700 "$BACKUP_DIR"
+if [[ -e "$FINAL_SET" ]]; then
+  echo "Backup set already exists: $FINAL_SET" >&2
+  exit 1
+fi
 
-db_tmp="$(mktemp "$BACKUP_DIR/.database-XXXXXX.partial")"
-files_tmp="$(mktemp "$BACKUP_DIR/.private-files-XXXXXX.partial")"
-trap 'rm -f "$db_tmp" "$files_tmp"' EXIT
+# Stage both artifacts on the same filesystem as the final directory.
+# The final directory is published only after both encrypted files and
+# their checksum manifest have been created successfully.
+stage_dir="$(mktemp -d "$BACKUP_DIR/.${STAMP}.XXXXXX.partial")"
+trap 'rm -rf "$stage_dir"' EXIT
 
 mysqldump \
   --defaults-extra-file=/etc/education-erp/backup.cnf \
   --single-transaction --quick --routines --triggers --events --hex-blob \
   --default-character-set=utf8mb4 \
-  "$DB_NAME" | age -r "$AGE_RECIPIENT" -o "$db_tmp"
+  "$DB_NAME" | age -r "$AGE_RECIPIENT" -o "$stage_dir/database.sql.age"
 
-tar -czf - .env storage/private | age -r "$AGE_RECIPIENT" -o "$files_tmp"
+tar -czf - .env storage/private \
+  | age -r "$AGE_RECIPIENT" -o "$stage_dir/private-files.tar.gz.age"
 
-mv "$db_tmp" "$BACKUP_DIR/$STAMP-database.sql.age"
-mv "$files_tmp" "$BACKUP_DIR/$STAMP-private-files.tar.gz.age"
+(
+  cd "$stage_dir"
+  sha256sum database.sql.age private-files.tar.gz.age > SHA256SUMS
+)
+
+# Directory rename is atomic when source and destination are on one filesystem.
+mv "$stage_dir" "$FINAL_SET"
 trap - EXIT
+printf 'Published complete backup set: %s\n' "$FINAL_SET"
 ```
 
 Replace the example database name, backup directory, age recipient, and option-file path
@@ -83,23 +97,40 @@ with the deployment's actual values. Confirm the database uses InnoDB tables: th
 `--single-transaction` option provides a consistent database snapshot for transactional
 tables, but does not make non-transactional tables consistent during writes.
 
-The two encrypted files form one backup set. Record the timestamp, application release or
-Git commit, database server version, and encryption-key identifier in the backup inventory.
-Do not store secrets in that inventory.
+The staging directory is deliberately inside `BACKUP_DIR`, so its final rename stays on
+the same filesystem. Do not copy the two encrypted files independently: treat the published
+timestamped directory as one indivisible backup set. An interrupted dump, archive, encryption,
+or checksum command leaves only a hidden `.partial` directory, which the trap removes on
+normal shell exit; alert operators to investigate and remove stale partial directories after
+a host crash.
 
-After creation, copy the encrypted files to a separate host or object-storage account.
-Use restricted access, encryption at rest, and versioning/object-lock where appropriate.
-A backup stored only on the application server is not disaster recovery.
+After creation, copy the complete timestamped directory to a separate host or object-storage
+account. Verify its checksums after transfer. Use restricted access, encryption at rest, and
+versioning/object-lock where appropriate. A backup stored only on the application server is
+not disaster recovery.
 
 ## 3. Verify every backup set
 
-At minimum, verify both encrypted files can be authenticated and decrypted, and that the
-private-file archive can be listed:
+Verify the manifest before attempting a restore. Then authenticate/decrypt both encrypted
+files and confirm the private-file archive can be listed:
 
 ```sh
-age -d "$BACKUP_DIR/REPLACE-database.sql.age" > /dev/null
-age -d "$BACKUP_DIR/REPLACE-private-files.tar.gz.age" | tar -tzf - > /dev/null
+BACKUP_SET="/var/backups/education-erp/REPLACE_WITH_TIMESTAMP"
+
+(
+  cd "$BACKUP_SET"
+  sha256sum -c SHA256SUMS
+)
+
+age -d "$BACKUP_SET/database.sql.age" > /dev/null
+age -d "$BACKUP_SET/private-files.tar.gz.age" | tar -tzf - > /dev/null
 ```
+
+Run these checks on the off-site copy as well as the source copy. Keep the age identity
+(private decryption key) off the application host; perform decryption checks on a controlled
+backup-verification or restore host that has authorized access to that identity. A checksum
+manifest detects accidental corruption or transfer truncation, while age authentication
+detects ciphertext tampering.
 
 A successful decryption check does not prove that the SQL can be restored or that the
 database and file set match. Perform a full restore drill on an isolated staging host
@@ -118,14 +149,15 @@ mysql --defaults-extra-file=/etc/education-erp/restore.cnf \
   -e "CREATE DATABASE education_erp_restore CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 ```
 
-Restore the SQL and private files:
+Set `BACKUP_SET` to the timestamped backup directory copied to the restore host, then restore the SQL and private files:
 
 ```sh
-age -d /path/to/backup/TIMESTAMP-database.sql.age \
+BACKUP_SET="/path/to/backup/REPLACE_WITH_TIMESTAMP"
+age -d $BACKUP_SET/database.sql.age \
   | mysql --defaults-extra-file=/etc/education-erp/restore.cnf education_erp_restore
 
 mkdir -p /srv/education-erp-restore
-age -d /path/to/backup/TIMESTAMP-private-files.tar.gz.age \
+age -d $BACKUP_SET/private-files.tar.gz.age \
   | tar -xzf - -C /srv/education-erp-restore
 
 chmod 0600 /srv/education-erp-restore/.env
