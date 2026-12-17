@@ -23,6 +23,24 @@ final class BankReconciliationPolicy
         return sprintf('%d.%02d', intdiv($cents, 100), $cents % 100);
     }
 
+    public static function signedAmountToCents(string $value): int
+    {
+        $value = trim($value);
+        if (!preg_match('/^-?(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$/D', $value)) {
+            throw new InvalidArgumentException('Enter a signed amount with up to two decimal places.');
+        }
+        $negative = str_starts_with($value, '-');
+        $cents = AccountingPolicy::moneyToCents($negative ? substr($value, 1) : $value);
+        return $negative ? -$cents : $cents;
+    }
+
+    public static function formatCents(int $cents): string
+    {
+        $negative = $cents < 0;
+        $absolute = abs($cents);
+        return ($negative ? '-' : '').sprintf('%d.%02d', intdiv($absolute, 100), $absolute % 100);
+    }
+
     public static function validateStatementLine(string $date, string $description, string $amount, string $reference): array
     {
         AccountingPolicy::validateDate($date);
