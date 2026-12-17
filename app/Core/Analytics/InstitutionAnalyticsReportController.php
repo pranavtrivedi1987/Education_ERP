@@ -12,7 +12,6 @@ use EducationERP\\Core\\Http\\Response;
 use EducationERP\\Core\\MultiTenancy\\TenantContext;
 use EducationERP\\Core\\MultiTenancy\\TenantContextResolver;
 use PDO;
-use Throwable;
 
 final class InstitutionAnalyticsReportController
 {
