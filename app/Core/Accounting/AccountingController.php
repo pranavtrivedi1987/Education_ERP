@@ -47,7 +47,7 @@ final class AccountingController
         }
         if($canMappings){
             $html.='<section><h2>Automatic posting mappings</h2><p>Map each operational transaction to the debit and credit accounts used by your institution. Collections and canteen sales debit an asset and credit income; canteen order payments debit cash/bank and credit receivables (both assets); inventory receipts debit inventory asset and credit supplier liability; stock issues debit expense and credit inventory asset. Payroll payments debit salary-payable liability and credit an asset. Refunds debit income/expense and credit an asset. Payroll payment events remain pending until their payroll run has a posted accrual.</p>';
-            $sources=['student_fee_collection'=>'Student / admission fee collection','transport_fee_collection'=>'Transport fee collection','payroll_payment'=>'Payroll payment','fee_refund'=>'Processed fee refund','hostel_fee_collection'=>'Hostel fee collection','canteen_order_sale'=>'Canteen order sale (receivable)','canteen_order_payment'=>'Canteen order payment settlement','inventory_receipt'=>'Inventory purchase receipt','inventory_issue'=>'Inventory stock issue'];
+            $sources=['student_fee_collection'=>'Student / admission fee collection','transport_fee_collection'=>'Transport fee collection','payroll_payment'=>'Payroll payment','fee_refund'=>'Processed fee refund','hostel_fee_collection'=>'Hostel fee collection','canteen_order_sale'=>'Canteen order sale (receivable)','canteen_order_payment'=>'Canteen order payment settlement','inventory_receipt'=>'Inventory purchase receipt','inventory_issue'=>'Inventory stock issue','inventory_supplier_payment'=>'Inventory supplier payment settlement'];
             foreach($sources as $key=>$label){
                 $current=$mappingByKey[$key]??[];
                 $html.='<form method="post" action="/accounting/mappings">'.$this->hidden($context).'<input type="hidden" name="source_key" value="'.$this->e($key).'"><strong>'.$this->e($label).'</strong><label>Debit account <select name="debit_account_id" required><option value="">Select account</option>';
@@ -164,7 +164,7 @@ final class AccountingController
         if(!$this->csrf($request))return Response::html('Invalid session token.',419);
         $scope=$this->scope($request,'accounting.mappings.manage');if($scope instanceof Response)return $scope;[$user,$context]=$scope;
         $source=$this->input($request,'source_key');$debit=$this->id($request,'debit_account_id');$credit=$this->id($request,'credit_account_id');
-        $allowed=['student_fee_collection','transport_fee_collection','payroll_payment','fee_refund','hostel_fee_collection','canteen_order_sale','canteen_order_payment','inventory_receipt','inventory_issue'];
+        $allowed=['student_fee_collection','transport_fee_collection','payroll_payment','fee_refund','hostel_fee_collection','canteen_order_sale','canteen_order_payment','inventory_receipt','inventory_issue','inventory_supplier_payment'];
         if(!in_array($source,$allowed,true)||$debit<1||$credit<1||$debit===$credit)return Response::html('Choose a supported source and two different accounts.',422);
         try{
             $this->db->beginTransaction();
