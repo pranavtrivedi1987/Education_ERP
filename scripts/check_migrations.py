@@ -52,7 +52,8 @@ EXPECTED_TABLES = {
     "037_hostel_visitor_management.sql": 1,
     "038_canteen_mess_management.sql": 5,
     "039_accounting_ledger_foundation.sql": 3,
-    "040_accounting_source_integration.sql": 2,\n    "041_bank_reconciliation.sql": 3,
+    "040_accounting_source_integration.sql": 2,
+    "041_bank_reconciliation.sql": 3,
 }
 
 
@@ -71,7 +72,8 @@ def validate_lexical_structure(sql: str, filename: str) -> list[str]:
         next_char = sql[index + 1] if index + 1 < len(sql) else ""
 
         if line_comment:
-            if char == "\n":
+            if char == "
+":
                 line_comment = False
             index += 1
             continue
