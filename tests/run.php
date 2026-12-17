@@ -57,6 +57,27 @@ $test('supplier invoice policy validates dates and received-value limits', stati
     }
 });
 
+$test('supplier invoice GST breakdown validates totals, GSTIN, state, and tax split', static function () use ($assert): void {
+    $local=EducationERP\Core\Inventory\InventorySupplierInvoicePolicy::validateTaxBreakdown('118.00','100.00','9.00','9.00','0.00','24','24ABCDE1234F1Z5');
+    $assert($local['taxable_amount']==='100.00' && $local['cgst_amount']==='9.00' && $local['sgst_amount']==='9.00' && $local['igst_amount']==='0.00','Intra-state GST must preserve the exact split.');
+    $inter=EducationERP\Core\Inventory\InventorySupplierInvoicePolicy::validateTaxBreakdown('118.00','100.00','0.00','0.00','18.00','27',null);
+    $assert($inter['igst_amount']==='18.00' && $inter['supplier_gstin']===null,'Inter-state GST and unregistered suppliers must be supported.');
+    $exempt=EducationERP\Core\Inventory\InventorySupplierInvoicePolicy::validateTaxBreakdown('100.00','100.00','0','0','0','97','');
+    $assert($exempt['taxable_amount']==='100.00','Zero-tax invoice must be accepted.');
+    foreach ([
+        ['119.00','100.00','9.00','9.00','0.00','24','24ABCDE1234F1Z5'],
+        ['118.00','100.00','9.00','0.00','9.00','24',null],
+        ['118.00','100.00','0.00','0.00','18.00','24','27ABCDE1234F1Z5'],
+        ['118.00','100.00','0.00','0.00','18.00','00',null],
+        ['118.00','100.00','0.00','0.00','18.00','27','27ABCDE1234F1Z'],
+    ] as $values) {
+        $rejected=false;
+        try { EducationERP\Core\Inventory\InventorySupplierInvoicePolicy::validateTaxBreakdown(...$values); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid GST total, split, GSTIN, or state must be rejected.');
+    }
+});
+
 $test('inventory supplier payments enforce exact cents and outstanding received liabilities', static function () use ($assert): void {
     $assert(EducationERP\Core\Inventory\InventorySupplierPaymentPolicy::validateAmount('25.5',2550)==='25.50','Supplier payment must normalize to exact cents.');
     $assert(EducationERP\Core\Inventory\InventorySupplierPaymentPolicy::validateAmount('0.01',1)==='0.01','One-cent supplier payment must be accepted.');

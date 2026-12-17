@@ -26,7 +26,7 @@ $tableCount = (int) $pdo->query(
 assertSameValue(169, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(48, $migrationCount, 'All forty-eight numbered migrations must be recorded.');
+assertSameValue(49, $migrationCount, 'All forty-nine numbered migrations must be recorded.');
 
 
 $libraryTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('lib_books','lib_book_copies','lib_loans') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
@@ -66,6 +66,8 @@ $inventoryStockForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT
 assertSameValue(3, $inventoryStockForeignKeys, 'Stock movement lines must enforce institution-scoped transaction, item and location references.');
 $inventoryPurchaseForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='inv_purchase_order_lines' AND CONSTRAINT_NAME IN ('fk_inv_po_line_order','fk_inv_po_line_item') AND REFERENCED_TABLE_NAME IS NOT NULL")->fetchColumn();
 assertSameValue(2, $inventoryPurchaseForeignKeys, 'Purchase order lines must enforce institution-scoped order and item references.');
+$supplierInvoiceGstChecks = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='inv_supplier_invoices' AND CONSTRAINT_TYPE='CHECK' AND CONSTRAINT_NAME IN ('ck_inv_supplier_invoice_gst_amounts','ck_inv_supplier_invoice_gst_total','ck_inv_supplier_invoice_gst_split','ck_inv_supplier_invoice_gstin_format','ck_inv_supplier_invoice_state_code')")->fetchColumn();
+assertSameValue(5, $supplierInvoiceGstChecks, 'Supplier invoice GST constraints are incomplete.');
 $supplierInvoiceForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='inv_supplier_invoices' AND CONSTRAINT_NAME IN ('fk_inv_supplier_invoice_supplier','fk_inv_supplier_invoice_order','fk_inv_supplier_invoice_actor') AND REFERENCED_TABLE_NAME IS NOT NULL")->fetchColumn();
 assertSameValue(3, $supplierInvoiceForeignKeys, 'Supplier invoices must enforce institution-scoped supplier, order, and verifier references.');
 $supplierPaymentForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='inv_supplier_payments' AND CONSTRAINT_NAME IN ('fk_inv_supplier_payment_order','fk_inv_supplier_payment_method','fk_inv_supplier_payment_actor') AND REFERENCED_TABLE_NAME IS NOT NULL")->fetchColumn();
