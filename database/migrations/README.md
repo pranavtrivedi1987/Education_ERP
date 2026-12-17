@@ -52,6 +52,12 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `034_transport_registers_and_reports.sql` | 0 | Institution-scoped transport register/report view and CSV export permissions | CI-verified; not production-deployed |
 | `035_inventory_management.sql` | 8 | Institution-scoped suppliers, categories, items, locations, purchase requests/orders, and immutable stock transaction registers with permissions | CI-verified; not production-deployed |
 | `036_hostel_management.sql` | 7 | Institution-scoped hostel buildings, rooms, beds, student stays/transfers, fee plans, demands, and shared-payment allocations | CI-verified; not production-deployed |
+| `037_hostel_visitor_management.sql` | 1 | Institution-scoped hostel visitor registration, warden approval, gate check-in/check-out, and visitor permissions | CI-verified; not production-deployed |
+| `038_canteen_mess_management.sql` | 5 | Canteen and mess catalogue, service sessions, student orders, collection records, and permissions | CI-verified; not production-deployed |
+| `039_accounting_ledger_foundation.sql` | 3 | Institution chart of accounts, double-entry journals, and journal lines | CI-verified; not production-deployed |
+| `040_accounting_source_integration.sql` | 2 | Institution source-to-account mappings and idempotent operational accounting events | CI-verified; not production-deployed |
+| `041_bank_reconciliation.sql` | 3 | Institution bank reconciliation periods, statement lines, and ledger match groups | CI-verified; not production-deployed |
+| `042_bank_reconciliation_allocations.sql` | 1 | Partial and split bank reconciliation allocations with exact-cent matching | CI-verified; not production-deployed |
 | `043_payroll_accrual_accounting.sql` | 2 | Institution payroll accrual account mappings and immutable accrual records linked to posted general-ledger journals | CI-verified; not production-deployed |
 | **Total** | **165** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, transport management, inventory, hostel facilities, student stays, hostel billing, and payroll accrual accounting | **CI-verified; not production-deployed** |
 
