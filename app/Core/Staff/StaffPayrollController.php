@@ -216,11 +216,11 @@ final class StaffPayrollController
         try{
             $this->db->beginTransaction();
             $payment=$this->one("SELECT p.*,i.payroll_run_id,i.net_amount,r.status AS run_status,r.currency_code FROM hr_payroll_payments p INNER JOIN hr_payroll_items i ON i.tenant_id=p.tenant_id AND i.institution_id=p.institution_id AND i.payroll_item_id=p.payroll_item_id INNER JOIN hr_payroll_runs r ON r.tenant_id=i.tenant_id AND r.institution_id=i.institution_id AND r.payroll_run_id=i.payroll_run_id WHERE p.tenant_id=? AND p.institution_id=? AND p.payroll_payment_id=? FOR UPDATE",[$tenant,$institution,$paymentId]);
-            if(!$payment||$payment['run_status']!=='finalized')throw new \\InvalidArgumentException('Only payments belonging to finalized payroll runs can be reversed.');
-            if($this->one('SELECT payroll_payment_reversal_id FROM hr_payroll_payment_reversals WHERE tenant_id=? AND institution_id=? AND payroll_payment_id=? FOR UPDATE',[$tenant,$institution,$paymentId]))throw new \\InvalidArgumentException('This payroll payment has already been reversed.');
+            if(!$payment||$payment['run_status']!=='finalized')throw new \InvalidArgumentException('Only payments belonging to finalized payroll runs can be reversed.');
+            if($this->one('SELECT payroll_payment_reversal_id FROM hr_payroll_payment_reversals WHERE tenant_id=? AND institution_id=? AND payroll_payment_id=? FOR UPDATE',[$tenant,$institution,$paymentId]))throw new \InvalidArgumentException('This payroll payment has already been reversed.');
             $event=$this->one('SELECT * FROM acc_source_events WHERE tenant_id=? AND institution_id=? AND source_key=\'payroll_payment\' AND source_id=? FOR UPDATE',[$tenant,$institution,$paymentId]);
-            if(!$event)throw new \\InvalidArgumentException('The accounting source event is missing; this payment cannot be safely reversed.');
-            if(!in_array($event['status'],['pending','posted'],true))throw new \\InvalidArgumentException('This accounting source event is not eligible for reversal.');
+            if(!$event)throw new \InvalidArgumentException('The accounting source event is missing; this payment cannot be safely reversed.');
+            if(!in_array($event['status'],['pending','posted'],true))throw new \InvalidArgumentException('This accounting source event is not eligible for reversal.');
             $insert=$this->db->prepare('INSERT INTO hr_payroll_payment_reversals (tenant_id,institution_id,payroll_payment_id,reversal_reference,reason,reversed_on,created_by_user_id) VALUES (?,?,?,?,?,?,?)');
             $reversedOn=gmdate('Y-m-d');
             $insert->execute([$tenant,$institution,$paymentId,$reference,$reason,$reversedOn,$user->userId]);
@@ -229,16 +229,16 @@ final class StaffPayrollController
             if($event['status']==='pending'){
                 $cancel=$this->db->prepare("UPDATE acc_source_events SET status='cancelled' WHERE tenant_id=? AND institution_id=? AND event_id=? AND status='pending'");
                 $cancel->execute([$tenant,$institution,(int)$event['event_id']]);
-                if($cancel->rowCount()!==1)throw new \\InvalidArgumentException('The pending accounting event changed; retry the reversal.');
+                if($cancel->rowCount()!==1)throw new \InvalidArgumentException('The pending accounting event changed; retry the reversal.');
             }else{
                 $originalJournalId=(int)($event['journal_id']??0);
-                if($originalJournalId<1)throw new \\InvalidArgumentException('The posted accounting event has no journal voucher.');
-                \\EducationERP\\Core\\Accounting\\AccountingPeriodGuard::assertOpen($this->db,$tenant,$institution,$reversedOn);
-                \\EducationERP\\Core\\Accounting\\BankReconciliationGuard::lockAndAssertReversalAllowed($this->db,$tenant,$institution,$originalJournalId);
+                if($originalJournalId<1)throw new \InvalidArgumentException('The posted accounting event has no journal voucher.');
+                \EducationERP\Core\Accounting\\AccountingPeriodGuard::assertOpen($this->db,$tenant,$institution,$reversedOn);
+                \EducationERP\Core\Accounting\\BankReconciliationGuard::lockAndAssertReversalAllowed($this->db,$tenant,$institution,$originalJournalId);
                 $original=$this->one('SELECT * FROM acc_journals WHERE tenant_id=? AND institution_id=? AND journal_id=? FOR UPDATE',[$tenant,$institution,$originalJournalId]);
-                if(!$original||$original['status']!=='posted'||$original['source_key']!=='payroll_payment'||(int)$original['source_id']!==$paymentId)throw new \\InvalidArgumentException('The original payroll payment journal is not in a reversible state.');
+                if(!$original||$original['status']!=='posted'||$original['source_key']!=='payroll_payment'||(int)$original['source_id']!==$paymentId)throw new \InvalidArgumentException('The original payroll payment journal is not in a reversible state.');
                 $lines=$this->rows('SELECT account_id,line_description,debit_amount,credit_amount FROM acc_journal_lines WHERE tenant_id=? AND institution_id=? AND journal_id=? ORDER BY journal_line_id',[$tenant,$institution,$originalJournalId]);
-                if(count($lines)<2)throw new \\InvalidArgumentException('The original payment journal has no valid lines to reverse.');
+                if(count($lines)<2)throw new \InvalidArgumentException('The original payment journal has no valid lines to reverse.');
                 $voucher='PAYREV-'.$reversalId;
                 $q=$this->db->prepare("INSERT INTO acc_journals(tenant_id,institution_id,voucher_number,journal_date,narration,source_key,source_id,status,created_by_user_id,posted_by_user_id,posted_at) VALUES(?,?,?,?,?,'payroll_payment_reversal',?,'posted',?,?,UTC_TIMESTAMP(6))");
                 $q->execute([$tenant,$institution,$voucher,$reversedOn,'Payroll payment reversal '.$reference.': '.$reason,$reversalId,$user->userId,$user->userId]);
@@ -247,15 +247,15 @@ final class StaffPayrollController
                 foreach($lines as $row)$line->execute([$tenant,$institution,$reversalJournalId,(int)$row['account_id'],'Payroll payment reversal: '.(string)($row['line_description']??''),$row['credit_amount'],$row['debit_amount']]);
                 $update=$this->db->prepare("UPDATE acc_journals SET status='reversed',reversal_journal_id=? WHERE tenant_id=? AND institution_id=? AND journal_id=? AND status='posted' AND reversal_journal_id IS NULL");
                 $update->execute([$reversalJournalId,$tenant,$institution,$originalJournalId]);
-                if($update->rowCount()!==1)throw new \\InvalidArgumentException('The original payment journal was concurrently changed.');
+                if($update->rowCount()!==1)throw new \InvalidArgumentException('The original payment journal was concurrently changed.');
                 $save=$this->db->prepare('UPDATE hr_payroll_payment_reversals SET reversal_journal_id=? WHERE tenant_id=? AND institution_id=? AND payroll_payment_reversal_id=?');
                 $save->execute([$reversalJournalId,$tenant,$institution,$reversalId]);
             }
             $this->audit($request,$tenant,$institution,$user->userId,'staff.payroll_payment.reversed',$paymentId,['reversal_id'=>$reversalId,'reversal_reference'=>$reference,'reason'=>$reason,'reversal_journal_id'=>$reversalJournalId],'hr_payroll_payments');
             $this->db->commit();
             return Response::redirect('/staff/payroll/payments?institution_id='.$institution.'&payroll_item_id='.(int)$payment['payroll_item_id']);
-        }catch(\\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
-        catch(\\PDOException $e){if($this->db->inTransaction())$this->db->rollBack();if($e->getCode()==='23000')return Response::html('That reversal reference is already used or the payment was already reversed.',422);error_log('Payroll payment reversal failed: '.$e->getMessage());return Response::html('Unable to reverse payroll payment.',500);}
+        }catch(\InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(\PDOException $e){if($this->db->inTransaction())$this->db->rollBack();if($e->getCode()==='23000')return Response::html('That reversal reference is already used or the payment was already reversed.',422);error_log('Payroll payment reversal failed: '.$e->getMessage());return Response::html('Unable to reverse payroll payment.',500);}
         catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Payroll payment reversal failed: '.$e->getMessage());return Response::html('Unable to reverse payroll payment.',500);}
     }
 
