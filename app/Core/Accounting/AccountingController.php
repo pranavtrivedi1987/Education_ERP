@@ -107,7 +107,7 @@ final class AccountingController
         $expenseTotal=array_sum(array_map(static fn($r)=>(float)$r['net_amount'],$expenseRows));
         $profit=$incomeTotal-$expenseTotal;
         $assetTotal=0.0;$liabilityTotal=0.0;$equityTotal=0.0;
-        $html.='<section><h2>Financial statements</h2><form method="get" action="/accounting"><input type="hidden" name="institution_id" value="'.$institution.'"><label>Income statement from <input type="date" name="report_from" value="'.$this->e($from).'" required></label><label>To <input type="date" name="report_to" value="'.$this->e($to).'" required></label><button>Run reports</button></form>';
+        $html.='<section><h2>Financial statements</h2><p><a href="/accounting/reports/export?institution_id='.$institution.'&amp;report=trial_balance&amp;from='.rawurlencode($from).'&amp;to='.rawurlencode($to).'">Export trial balance</a> · <a href="/accounting/reports/export?institution_id='.$institution.'&amp;report=income_statement&amp;from='.rawurlencode($from).'&amp;to='.rawurlencode($to).'">Export income statement</a> · <a href="/accounting/reports/export?institution_id='.$institution.'&amp;report=balance_sheet&amp;from='.rawurlencode($from).'&amp;to='.rawurlencode($to).'">Export balance sheet</a></p><form method="get" action="/accounting"><input type="hidden" name="institution_id" value="'.$institution.'"><label>Income statement from <input type="date" name="report_from" value="'.$this->e($from).'" required></label><label>To <input type="date" name="report_to" value="'.$this->e($to).'" required></label><button>Run reports</button></form>';
         $html.='<h3>Income statement</h3><p>Period: '.$this->e($from).' to '.$this->e($to).'</p><table><tr><th>Code</th><th>Account</th><th>Amount (₹)</th></tr><tr><th colspan="3">Income</th></tr>';
         foreach($incomeRows as $r){$amount=(float)$r['net_amount'];$html.='<tr><td>'.$this->e($r['account_code']).'</td><td>'.$this->e($r['account_name']).'</td><td>'.number_format($amount,2).'</td></tr>';}
         $html.='<tr><th colspan="2">Total income</th><th>'.number_format($incomeTotal,2).'</th></tr><tr><th colspan="3">Expenses</th></tr>';
@@ -138,6 +138,66 @@ final class AccountingController
         $html.='</table></section>';
         return $this->page($html);
 
+    }
+
+    public function exportFinancialReport(Request $request): Response
+    {
+        $scope=$this->scope($request,'accounting.view');
+        if($scope instanceof Response)return $scope;
+        [$user,$context]=$scope;
+        try{
+            $report=AccountingReportExportPolicy::report($this->input($request,'report'));
+            $from=$this->input($request,'from')?:gmdate('Y-01-01');
+            $to=$this->input($request,'to')?:gmdate('Y-m-d');
+            AccountingPolicy::validateReportDateRange($from,$to);
+            $tenant=$user->tenantId;$institution=(int)$context->institutionId;
+            $stream=fopen('php://temp','r+');
+            if($stream===false)return Response::html('Unable to prepare accounting export.',500);
+            fwrite($stream,"\xEF\xBB\xBF");
+            if($report==='trial_balance'){
+                fputcsv($stream,['Trial balance','As at '.$to]);
+                fputcsv($stream,['Account code','Account name','Account type','Debit balance (INR)','Credit balance (INR)']);
+                $rows=$this->rows("SELECT a.account_code,a.account_name,a.account_type,COALESCE(SUM(l.debit_amount),0) AS debits,COALESCE(SUM(l.credit_amount),0) AS credits FROM acc_accounts a LEFT JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id LEFT JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id AND ((j.status='posted' AND j.journal_date<=?) OR (j.status='reversed' AND j.journal_date<=? AND EXISTS (SELECT 1 FROM acc_journals rv WHERE rv.tenant_id=j.tenant_id AND rv.institution_id=j.institution_id AND rv.journal_id=j.reversal_journal_id AND rv.status='posted' AND rv.journal_date>?))) WHERE a.tenant_id=? AND a.institution_id=? GROUP BY a.account_id,a.account_code,a.account_name,a.account_type ORDER BY a.account_code",[$to,$to,$to,$tenant,$institution]);
+                $debitTotal=0.0;$creditTotal=0.0;
+                foreach($rows as $row){
+                    $debit=max((float)$row['debits']-(float)$row['credits'],0);
+                    $credit=max((float)$row['credits']-(float)$row['debits'],0);
+                    $debitTotal+=$debit;$creditTotal+=$credit;
+                    fputcsv($stream,[AccountingReportExportPolicy::safeText((string)$row['account_code']),AccountingReportExportPolicy::safeText((string)$row['account_name']),AccountingReportExportPolicy::safeText((string)$row['account_type']),number_format($debit,2,'.',''),number_format($credit,2,'.','')]);
+                }
+                fputcsv($stream,['','','TOTAL',number_format($debitTotal,2,'.',''),number_format($creditTotal,2,'.','')]);
+            }elseif($report==='income_statement'){
+                fputcsv($stream,['Income statement','From '.$from.' to '.$to]);
+                fputcsv($stream,['Account code','Account name','Income (INR)']);
+                $income=$this->rows("SELECT a.account_code,a.account_name,COALESCE(SUM(l.credit_amount-l.debit_amount),0) AS amount FROM acc_accounts a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.account_type='income' AND (j.status='posted' OR (j.status='reversed' AND EXISTS (SELECT 1 FROM acc_journals rv WHERE rv.tenant_id=j.tenant_id AND rv.institution_id=j.institution_id AND rv.journal_id=j.reversal_journal_id AND rv.status='posted' AND rv.journal_date>?))) AND j.journal_date BETWEEN ? AND ? AND COALESCE(j.source_key,'')<>'year_end_closing' GROUP BY a.account_id,a.account_code,a.account_name HAVING ABS(amount)>0.0001 ORDER BY a.account_code",[$tenant,$institution,$to,$from,$to]);
+                $expense=$this->rows("SELECT a.account_code,a.account_name,COALESCE(SUM(l.debit_amount-l.credit_amount),0) AS amount FROM acc_accounts a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.account_type='expense' AND (j.status='posted' OR (j.status='reversed' AND EXISTS (SELECT 1 FROM acc_journals rv WHERE rv.tenant_id=j.tenant_id AND rv.institution_id=j.institution_id AND rv.journal_id=j.reversal_journal_id AND rv.status='posted' AND rv.journal_date>?))) AND j.journal_date BETWEEN ? AND ? AND COALESCE(j.source_key,'')<>'year_end_closing' GROUP BY a.account_id,a.account_code,a.account_name HAVING ABS(amount)>0.0001 ORDER BY a.account_code",[$tenant,$institution,$to,$from,$to]);
+                $incomeTotal=0.0;$expenseTotal=0.0;
+                foreach($income as $row){$amount=(float)$row['amount'];$incomeTotal+=$amount;fputcsv($stream,[AccountingReportExportPolicy::safeText((string)$row['account_code']),AccountingReportExportPolicy::safeText((string)$row['account_name']),number_format($amount,2,'.','')]);}
+                fputcsv($stream,['','TOTAL INCOME',number_format($incomeTotal,2,'.','')]);
+                fputcsv($stream,[]);
+                fputcsv($stream,['Account code','Account name','Expenses (INR)']);
+                foreach($expense as $row){$amount=(float)$row['amount'];$expenseTotal+=$amount;fputcsv($stream,[AccountingReportExportPolicy::safeText((string)$row['account_code']),AccountingReportExportPolicy::safeText((string)$row['account_name']),number_format($amount,2,'.','')]);}
+                fputcsv($stream,['','TOTAL EXPENSES',number_format($expenseTotal,2,'.','')]);
+                fputcsv($stream,['','NET PROFIT / (LOSS)',number_format($incomeTotal-$expenseTotal,2,'.','')]);
+            }else{
+                fputcsv($stream,['Balance sheet','As at '.$to]);
+                fputcsv($stream,['Account code','Account name','Category','Balance (INR)']);
+                $balances=$this->rows("SELECT a.account_code,a.account_name,a.account_type,COALESCE(SUM(CASE WHEN a.account_type='asset' THEN l.debit_amount-l.credit_amount ELSE l.credit_amount-l.debit_amount END),0) AS amount FROM acc_accounts a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.account_type IN ('asset','liability','equity') AND (j.status='posted' OR (j.status='reversed' AND EXISTS (SELECT 1 FROM acc_journals rv WHERE rv.tenant_id=j.tenant_id AND rv.institution_id=j.institution_id AND rv.journal_id=j.reversal_journal_id AND rv.status='posted' AND rv.journal_date>?))) AND j.journal_date<=? GROUP BY a.account_id,a.account_code,a.account_name,a.account_type HAVING ABS(amount)>0.0001 ORDER BY FIELD(a.account_type,'asset','liability','equity'),a.account_code",[$tenant,$institution,$to,$to]);
+                $retained=(float)($this->rows("SELECT COALESCE(SUM(CASE WHEN a.account_type='income' THEN l.credit_amount-l.debit_amount ELSE l.debit_amount-l.credit_amount END),0) AS amount FROM acc_accounts a INNER JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.account_type IN ('income','expense') AND (j.status='posted' OR (j.status='reversed' AND EXISTS (SELECT 1 FROM acc_journals rv WHERE rv.tenant_id=j.tenant_id AND rv.institution_id=j.institution_id AND rv.journal_id=j.reversal_journal_id AND rv.status='posted' AND rv.journal_date>?))) AND j.journal_date<=?",[$tenant,$institution,$to,$to])[0]['amount']??0);
+                $assets=0.0;$liabilities=0.0;$equity=0.0;
+                foreach($balances as $row){$amount=(float)$row['amount'];if($row['account_type']==='asset')$assets+=$amount;elseif($row['account_type']==='liability')$liabilities+=$amount;else $equity+=$amount;fputcsv($stream,[AccountingReportExportPolicy::safeText((string)$row['account_code']),AccountingReportExportPolicy::safeText((string)$row['account_name']),AccountingReportExportPolicy::safeText((string)$row['account_type']),number_format($amount,2,'.','')]);}
+                fputcsv($stream,['','Accumulated earnings','equity',number_format($retained,2,'.','')]);
+                fputcsv($stream,[]);
+                fputcsv($stream,['TOTAL ASSETS','','',number_format($assets,2,'.','')]);
+                fputcsv($stream,['TOTAL LIABILITIES','','',number_format($liabilities,2,'.','')]);
+                fputcsv($stream,['TOTAL EQUITY INCLUDING EARNINGS','','',number_format($equity+$retained,2,'.','')]);
+                fputcsv($stream,['BALANCE CHECK (ASSETS - LIABILITIES - EQUITY)','','',number_format($assets-$liabilities-$equity-$retained,2,'.','')]);
+            }
+            rewind($stream);$csv=stream_get_contents($stream);fclose($stream);
+            if(!is_string($csv))return Response::html('Unable to prepare accounting export.',500);
+            return Response::download($csv,'accounting_'.$report.'_'.str_replace('-','',$to).'.csv','text/csv');
+        }catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){error_log('Accounting report export failed: '.$e->getMessage());return Response::html('Unable to export accounting report.',409);}
     }
 
     public function closeYearEnd(Request $request): Response
