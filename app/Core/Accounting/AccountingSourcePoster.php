@@ -40,7 +40,7 @@ final class AccountingSourcePoster
         $event=$db->prepare("SELECT * FROM acc_source_events WHERE tenant_id=? AND institution_id=? AND source_key=? AND source_id=? FOR UPDATE");
         $event->execute([$tenant,$institution,$sourceKey,$sourceId]);
         $row=$event->fetch(PDO::FETCH_ASSOC);
-        if(!$row || $row['status']==='posted' || $row['currency_code']!=='INR') return false;
+        if(!$row || $row['status']!=='pending' || $row['currency_code']!=='INR') return false;
 
         // Never debit salary payable for a legacy payment unless its payroll run has an accrual.
         if($sourceKey==='payroll_payment'){
