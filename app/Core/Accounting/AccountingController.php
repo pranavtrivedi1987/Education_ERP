@@ -121,7 +121,8 @@ final class AccountingController
             $q=$this->db->prepare("INSERT INTO acc_source_mappings(tenant_id,institution_id,source_key,debit_account_id,credit_account_id,status,created_by_user_id,updated_by_user_id) VALUES(?,?,?,?,?,'active',?,?) ON DUPLICATE KEY UPDATE debit_account_id=VALUES(debit_account_id),credit_account_id=VALUES(credit_account_id),status='active',updated_by_user_id=VALUES(updated_by_user_id)");
             $q->execute([$user->tenantId,$context->institutionId,$source,$debit,$credit,$user->userId,$user->userId]);
             $posted=AccountingSourcePoster::postPending($this->db,$user->tenantId,(int)$context->institutionId);
-            $this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.source_mapping.saved','acc_source_mappings',$debit);
+            $mappingId=(int)$this->rows('SELECT mapping_id FROM acc_source_mappings WHERE tenant_id=? AND institution_id=? AND source_key=?',[$user->tenantId,$context->institutionId,$source])[0]['mapping_id'];
+            $this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.source_mapping.saved','acc_source_mappings',$mappingId);
             $this->db->commit();
             return Response::html('<p>Mapping saved. '.$posted.' pending source entries posted.</p><p><a href="/accounting?institution_id='.(int)$context->institutionId.'">Return to accounting</a></p>');
         }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
