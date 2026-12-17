@@ -26,7 +26,7 @@ final class CanteenController
    $html.='<h2>Add category</h2><form method="post" action="/canteen/category">'.$this->hidden($c).'<label>Category <input name="category_name" maxlength="120" required></label><button>Add category</button></form><h2>Add menu item</h2><form method="post" action="/canteen/item">'.$this->hidden($c).'<label>Item name <input name="item_name" maxlength="160" required></label><label>Description <input name="description" maxlength="500"></label><label>Price <input name="unit_price" type="number" min="0" step="0.01" required></label><button>Add item</button></form>';
   }
   if($this->allows($u,$c,'canteen.sessions.manage')) {
-   $html.='<h2>Create meal session</h2><form method="post" action="/canteen/session">'.$this->hidden($c).'<label>Session <input name="session_name" maxlength="100" placeholder="Breakfast, Lunch..." required></label><label>Date <input type="date" name="service_date" required></label><label>Starts <input type="time" name="starts_at" required></label><label>Ends <input type="time" name="ends_at" required></label><button>Create session</button></form>';
+   $html.='<h2>Create meal session</h2><form method="post" action="/canteen/session">'.$this->hidden($c).'<label>Session <input name="session_name" maxlength="100" placeholder="Breakfast, Lunch..." required></label><label>Meal slot <select name="meal_slot" required><option value="breakfast">Breakfast</option><option value="lunch" selected>Lunch</option><option value="dinner">Dinner</option></select></label><label>Date <input type="date" name="service_date" required></label><label>Starts <input type="time" name="starts_at" required></label><label>Ends <input type="time" name="ends_at" required></label><button>Create session</button></form>';
   }
   $html.='<h2>Menu</h2><table><tr><th>Item</th><th>Category</th><th>Price</th><th>Status</th></tr>';
   foreach($items as $v)$html.='<tr><td>'.$this->e($v['item_name']).'</td><td>'.$this->e($v['category_name']??'—').'</td><td>₹'.number_format((float)$v['unit_price'],2).'</td><td>'.$this->e($v['status']).'</td></tr>';
@@ -59,6 +59,42 @@ final class CanteenController
    $html.='</td></tr>';
   }
   $html.='</table>';
+  $canManageSubscriptions=$this->allows($u,$c,'canteen.subscriptions.manage');
+  $canViewAttendance=$this->allows($u,$c,'canteen.attendance.view');
+  $canManageAttendance=$this->allows($u,$c,'canteen.attendance.manage');
+  if($canManageSubscriptions||$canViewAttendance||$canManageAttendance){
+   $subscriptions=$this->rows("SELECT sub.subscription_id,sub.subscription_number,sub.meal_slot,sub.valid_from,sub.valid_until,sub.status,sub.enrollment_id,sub.student_id,s.student_number,s.first_name,s.middle_name,s.last_name FROM can_meal_subscriptions sub INNER JOIN stu_students s ON s.tenant_id=sub.tenant_id AND s.student_id=sub.student_id WHERE sub.tenant_id=? AND sub.institution_id=? ORDER BY sub.subscription_id DESC LIMIT 300",[$t,$i]);
+   $activeEnrollments=$canManageSubscriptions?$this->rows("SELECT e.enrollment_id,e.student_id,e.enrollment_number,s.student_number,s.first_name,s.middle_name,s.last_name FROM stu_student_enrollments e INNER JOIN stu_students s ON s.tenant_id=e.tenant_id AND s.student_id=e.student_id WHERE e.tenant_id=? AND e.institution_id=? AND e.status='active' AND s.status='active' AND s.deleted_at IS NULL ORDER BY s.first_name,s.last_name,s.student_number LIMIT 1000",[$t,$i]):[];
+   $html.='<h2>Student meal subscriptions</h2>';
+   if($canManageSubscriptions){
+    $html.='<form method="post" action="/canteen/subscription">'.$this->hidden($c).'<label>Active student enrollment <select name="enrollment_id" required><option value="">Select student</option>';
+    foreach($activeEnrollments as $e){$studentName=trim($e['first_name'].' '.($e['middle_name']??'').' '.($e['last_name']??''));$html.='<option value="'.(int)$e['enrollment_id'].'">'.$this->e($e['student_number'].' — '.$studentName.' — '.$e['enrollment_number']).'</option>';}
+    $html.='</select></label><label>Meal slot <select name="meal_slot" required><option value="breakfast">Breakfast</option><option value="lunch">Lunch</option><option value="dinner">Dinner</option></select></label><label>Valid from <input type="date" name="valid_from" required></label><label>Valid until <input type="date" name="valid_until" required></label><button>Create subscription</button></form>';
+   }
+   $html.='<table><tr><th>Subscription</th><th>Student</th><th>Meal</th><th>Validity</th><th>Status</th><th>Action</th></tr>';
+   foreach($subscriptions as $sub){$studentName=trim($sub['first_name'].' '.($sub['middle_name']??'').' '.($sub['last_name']??''));$html.='<tr><td>'.$this->e($sub['subscription_number']).'</td><td>'.$this->e($sub['student_number'].' — '.$studentName).'</td><td>'.$this->e(ucfirst($sub['meal_slot'])).'</td><td>'.$this->e($sub['valid_from'].' to '.$sub['valid_until']).'</td><td>'.$this->e($sub['status']).'</td><td>';
+    if($canManageSubscriptions&&$sub['status']!=='ended')foreach(($sub['status']==='active'?['suspended'=>'Suspend','ended'=>'End']:['active'=>'Reactivate','ended'=>'End']) as $next=>$label)$html.='<form method="post" action="/canteen/subscription/status" style="display:inline">'.$this->hidden($c).'<input type="hidden" name="subscription_id" value="'.(int)$sub['subscription_id'].'"><input type="hidden" name="status" value="'.$next.'"><button>'.$label.'</button></form>';
+    $html.='</td></tr>';
+   }
+   if(!$subscriptions)$html.='<tr><td colspan="6">No meal subscriptions.</td></tr>';
+   $html.='</table>';
+   $eligibleSessions=array_values(array_filter($sessions,static fn($x)=>in_array($x['status'],['open','closed'],true)));
+   $activeSubs=array_values(array_filter($subscriptions,static fn($x)=>$x['status']==='active'));
+   if($canManageAttendance){
+    $html.='<h2>Record meal attendance</h2><form method="post" action="/canteen/attendance/mark">'.$this->hidden($c).'<label>Meal session <select name="session_id" required><option value="">Select session</option>';
+    foreach($eligibleSessions as $session)$html.='<option value="'.(int)$session['session_id'].'">'.$this->e($session['session_name'].' — '.ucfirst($session['meal_slot']).' — '.$session['service_date']).'</option>';
+    $html.='</select></label><label>Student subscription <select name="subscription_id" required><option value="">Select subscription</option>';
+    foreach($activeSubs as $sub){$studentName=trim($sub['first_name'].' '.($sub['middle_name']??'').' '.($sub['last_name']??''));$html.='<option value="'.(int)$sub['subscription_id'].'">'.$this->e($sub['subscription_number'].' — '.$sub['student_number'].' '.$studentName.' — '.ucfirst($sub['meal_slot'])).'</option>';}
+    $html.='</select></label><label>Attendance <select name="attendance_status" required><option value="served">Served</option><option value="absent">Absent</option><option value="excused">Excused</option></select></label><button>Save attendance</button></form>';
+   }
+   if($canViewAttendance||$canManageAttendance){
+    $attendance=$this->rows("SELECT a.attendance_id,a.attendance_status,a.marked_at,sess.session_name,sess.meal_slot,sess.service_date,sub.subscription_number,st.student_number,st.first_name,st.middle_name,st.last_name FROM can_meal_attendance a INNER JOIN can_meal_sessions sess ON sess.tenant_id=a.tenant_id AND sess.institution_id=a.institution_id AND sess.session_id=a.session_id INNER JOIN can_meal_subscriptions sub ON sub.tenant_id=a.tenant_id AND sub.institution_id=a.institution_id AND sub.subscription_id=a.subscription_id INNER JOIN stu_students st ON st.tenant_id=a.tenant_id AND st.student_id=a.student_id WHERE a.tenant_id=? AND a.institution_id=? ORDER BY sess.service_date DESC,a.marked_at DESC LIMIT 500",[$t,$i]);
+    $html.='<h2>Meal attendance register</h2><table><tr><th>Date</th><th>Session</th><th>Student</th><th>Subscription</th><th>Attendance</th><th>Marked</th></tr>';
+    foreach($attendance as $a){$studentName=trim($a['first_name'].' '.($a['middle_name']??'').' '.($a['last_name']??''));$html.='<tr><td>'.$this->e($a['service_date']).'</td><td>'.$this->e($a['session_name'].' — '.ucfirst($a['meal_slot'])).'</td><td>'.$this->e($a['student_number'].' — '.$studentName).'</td><td>'.$this->e($a['subscription_number']).'</td><td>'.$this->e(ucfirst($a['attendance_status'])).'</td><td>'.$this->e($a['marked_at']).'</td></tr>';}
+    if(!$attendance)$html.='<tr><td colspan="6">No meal attendance recorded.</td></tr>';
+    $html.='</table>';
+   }
+  }
   return $this->page($html,$c);
  }
  public function createCategory(Request $r):Response {
@@ -73,8 +109,8 @@ final class CanteenController
  }
  public function createSession(Request $r):Response {
   if(!$this->csrf($r))return Response::html('Invalid session token.',419);$s=$this->scope($r,'canteen.sessions.manage');if($s instanceof Response)return $s;[$u,$c]=$s;
-  try{$name=$this->required($r,'session_name',100);$date=$this->required($r,'service_date',10);$start=$this->required($r,'starts_at',5);$end=$this->required($r,'ends_at',5);CanteenPolicy::validateSession($name,$date,$start,$end);
-   $q=$this->db->prepare("INSERT INTO can_meal_sessions(tenant_id,institution_id,session_name,service_date,starts_at,ends_at,created_by_user_id) VALUES(?,?,?,?,?,?,?)");$q->execute([$u->tenantId,$c->institutionId,$name,$date,$start,$end,$u->userId]);$id=(int)$this->db->lastInsertId();$this->audit($u->tenantId,$c->institutionId,$u->userId,'canteen.session.created','can_meal_sessions',$id);return $this->back($c);
+  try{$name=$this->required($r,'session_name',100);$slot=CanteenPolicy::validateMealSlot($this->input($r,'meal_slot'));$date=$this->required($r,'service_date',10);$start=$this->required($r,'starts_at',5);$end=$this->required($r,'ends_at',5);CanteenPolicy::validateSession($name,$date,$start,$end);
+   $q=$this->db->prepare("INSERT INTO can_meal_sessions(tenant_id,institution_id,session_name,meal_slot,service_date,starts_at,ends_at,created_by_user_id) VALUES(?,?,?,?,?,?,?,?)");$q->execute([$u->tenantId,$c->institutionId,$name,$slot,$date,$start,$end,$u->userId]);$id=(int)$this->db->lastInsertId();$this->audit($u->tenantId,$c->institutionId,$u->userId,'canteen.session.created','can_meal_sessions',$id);return $this->back($c);
   }catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}catch(Throwable $e){error_log('Canteen session create failed: '.$e->getMessage());return Response::html('Unable to create meal session.',409);}
  }
  public function sessionStatus(Request $r):Response {
@@ -139,6 +175,66 @@ final class CanteenController
    $this->db->commit();return $this->back($c);
   }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
   catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Canteen payment failed: '.$e->getMessage());return Response::html('Unable to record canteen order payment.',409);}
+ }
+ public function createSubscription(Request $r):Response {
+  if(!$this->csrf($r))return Response::html('Invalid session token.',419);
+  $s=$this->scope($r,'canteen.subscriptions.manage');if($s instanceof Response)return $s;[$u,$c]=$s;
+  try{
+   $enrollmentId=$this->id($r,'enrollment_id');if($enrollmentId<1)throw new InvalidArgumentException('Select a valid active student enrollment.');
+   $valid=CanteenPolicy::validateSubscription($this->input($r,'meal_slot'),$this->required($r,'valid_from',10),$this->required($r,'valid_until',10));
+   $this->db->beginTransaction();
+   $enrollment=$this->one("SELECT e.enrollment_id,e.student_id FROM stu_student_enrollments e INNER JOIN stu_students s ON s.tenant_id=e.tenant_id AND s.student_id=e.student_id WHERE e.tenant_id=? AND e.institution_id=? AND e.enrollment_id=? AND e.status='active' AND s.status='active' AND s.deleted_at IS NULL FOR UPDATE",[$u->tenantId,$c->institutionId,$enrollmentId]);
+   if(!$enrollment)throw new InvalidArgumentException('An active student enrollment in this institution is required.');
+   $overlap=$this->one("SELECT subscription_id FROM can_meal_subscriptions WHERE tenant_id=? AND institution_id=? AND enrollment_id=? AND meal_slot=? AND status='active' AND valid_from<=? AND valid_until>=? LIMIT 1 FOR UPDATE",[$u->tenantId,$c->institutionId,$enrollmentId,$valid['meal_slot'],$valid['valid_until'],$valid['valid_from']]);
+   if($overlap)throw new InvalidArgumentException('An active subscription already covers part of this date range for that meal.');
+   $number='MEAL-'.gmdate('Ymd').'-'.strtoupper(bin2hex(random_bytes(4)));
+   $q=$this->db->prepare('INSERT INTO can_meal_subscriptions(tenant_id,institution_id,enrollment_id,student_id,subscription_number,meal_slot,valid_from,valid_until,created_by_user_id) VALUES(?,?,?,?,?,?,?,?,?)');
+   $q->execute([$u->tenantId,$c->institutionId,$enrollmentId,(int)$enrollment['student_id'],$number,$valid['meal_slot'],$valid['valid_from'],$valid['valid_until'],$u->userId]);
+   $id=(int)$this->db->lastInsertId();$this->audit($u->tenantId,$c->institutionId,$u->userId,'canteen.subscription.created','can_meal_subscriptions',$id);
+   $this->db->commit();return $this->back($c);
+  }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+  catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Canteen subscription create failed: '.$e->getMessage());return Response::html('Unable to create meal subscription.',409);}
+ }
+ public function subscriptionStatus(Request $r):Response {
+  if(!$this->csrf($r))return Response::html('Invalid session token.',419);
+  $s=$this->scope($r,'canteen.subscriptions.manage');if($s instanceof Response)return $s;[$u,$c]=$s;
+  try{
+   $id=$this->id($r,'subscription_id');$next=$this->input($r,'status');if($id<1)throw new InvalidArgumentException('Select a valid subscription.');
+   $this->db->beginTransaction();
+   $sub=$this->one('SELECT subscription_id,status FROM can_meal_subscriptions WHERE tenant_id=? AND institution_id=? AND subscription_id=? FOR UPDATE',[$u->tenantId,$c->institutionId,$id]);
+   if(!$sub)throw new InvalidArgumentException('Meal subscription not found.');
+   CanteenPolicy::validateSubscriptionStatus((string)$sub['status'],$next);
+   $q=$this->db->prepare('UPDATE can_meal_subscriptions SET status=? WHERE tenant_id=? AND institution_id=? AND subscription_id=?');
+   $q->execute([$next,$u->tenantId,$c->institutionId,$id]);
+   $this->audit($u->tenantId,$c->institutionId,$u->userId,'canteen.subscription.'.$next,'can_meal_subscriptions',$id);
+   $this->db->commit();return $this->back($c);
+  }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+  catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Canteen subscription status failed: '.$e->getMessage());return Response::html('Unable to update meal subscription.',409);}
+ }
+ public function markMealAttendance(Request $r):Response {
+  if(!$this->csrf($r))return Response::html('Invalid session token.',419);
+  $s=$this->scope($r,'canteen.attendance.manage');if($s instanceof Response)return $s;[$u,$c]=$s;
+  try{
+   $sessionId=$this->id($r,'session_id');$subscriptionId=$this->id($r,'subscription_id');
+   if($sessionId<1||$subscriptionId<1)throw new InvalidArgumentException('Select a valid meal session and subscription.');
+   $status=CanteenPolicy::validateAttendance($this->input($r,'attendance_status'));
+   $this->db->beginTransaction();
+   $session=$this->one('SELECT session_id,service_date,meal_slot,status FROM can_meal_sessions WHERE tenant_id=? AND institution_id=? AND session_id=? FOR UPDATE',[$u->tenantId,$c->institutionId,$sessionId]);
+   if(!$session||!in_array($session['status'],['open','closed'],true))throw new InvalidArgumentException('Attendance can only be recorded for an open or closed meal session.');
+   $sub=$this->one("SELECT sub.subscription_id,sub.enrollment_id,sub.student_id,sub.meal_slot,sub.valid_from,sub.valid_until,sub.status,e.status AS enrollment_status FROM can_meal_subscriptions sub INNER JOIN stu_student_enrollments e ON e.tenant_id=sub.tenant_id AND e.institution_id=sub.institution_id AND e.enrollment_id=sub.enrollment_id AND e.student_id=sub.student_id WHERE sub.tenant_id=? AND sub.institution_id=? AND sub.subscription_id=? FOR UPDATE",[$u->tenantId,$c->institutionId,$subscriptionId]);
+   if(!$sub||$sub['status']!=='active'||$sub['enrollment_status']!=='active'||$sub['meal_slot']!==$session['meal_slot']||$session['service_date']<$sub['valid_from']||$session['service_date']>$sub['valid_until'])throw new InvalidArgumentException('This student does not have an active subscription for the selected meal session date and slot.');
+   $existing=$this->one('SELECT attendance_id,attendance_status FROM can_meal_attendance WHERE tenant_id=? AND institution_id=? AND session_id=? AND subscription_id=? FOR UPDATE',[$u->tenantId,$c->institutionId,$sessionId,$subscriptionId]);
+   if($existing){
+    $q=$this->db->prepare('UPDATE can_meal_attendance SET attendance_status=?,marked_by_user_id=?,marked_at=UTC_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND attendance_id=?');
+    $q->execute([$status,$u->userId,$u->tenantId,$c->institutionId,(int)$existing['attendance_id']]);$attendanceId=(int)$existing['attendance_id'];$event='canteen.attendance.updated';
+   }else{
+    $q=$this->db->prepare('INSERT INTO can_meal_attendance(tenant_id,institution_id,session_id,subscription_id,enrollment_id,student_id,attendance_status,marked_by_user_id) VALUES(?,?,?,?,?,?,?,?)');
+    $q->execute([$u->tenantId,$c->institutionId,$sessionId,$subscriptionId,(int)$sub['enrollment_id'],(int)$sub['student_id'],$status,$u->userId]);$attendanceId=(int)$this->db->lastInsertId();$event='canteen.attendance.marked';
+   }
+   $this->audit($u->tenantId,$c->institutionId,$u->userId,$event,'can_meal_attendance',$attendanceId);
+   $this->db->commit();return $this->back($c);
+  }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+  catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Canteen attendance failed: '.$e->getMessage());return Response::html('Unable to record meal attendance.',409);}
  }
  private function scope(Request $r,string $permission):array|Response{$u=(new AuthenticationGuard($this->db))->user();if(!$u)return Response::redirect('/login');$institution=$this->id($r,'institution_id');if($institution<1)return Response::html('Choose an institution first.',400);try{$c=(new TenantContextResolver($this->db))->forInstitution($u,$institution);if(!(new AuthorizationService($this->db))->allows($u,$permission,$c))return Response::html('You do not have permission to access canteen management.',403);}catch(AuthorizationException){return Response::html('You are not authorized for this institution.',403);}return [$u,$c];}
  private function allows($u,TenantContext $c,string $p):bool{return (new AuthorizationService($this->db))->allows($u,$p,$c);}
