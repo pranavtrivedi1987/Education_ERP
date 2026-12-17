@@ -8,7 +8,15 @@ use EducationERP\Core\Admissions\FeeReceiptPdf;
 $passed = 0; $failed = 0;
 
 $test = static function (string $name, callable $callback) use (&$passed, &$failed): void {
-    try { $callback(); $passed++; fwrite(STDOUT, "[PASS] {$name}\n"); }
+    try { $callback(); $passed++; $test('payroll payment reversal keeps pending accounting events from later posting', static function () use ($assert): void {
+    $poster = file_get_contents(__DIR__.'/../app/Core/Accounting/AccountingSourcePoster.php');
+    $assert(is_string($poster) && str_contains($poster, "status']!=='pending'"), 'Only pending accounting source events may be posted; cancelled payment events must remain cancelled.');
+    $controller = file_get_contents(__DIR__.'/../app/Core/Staff/StaffPayrollController.php');
+    $assert(is_string($controller) && str_contains($controller, "SET status='cancelled'"), 'Reversing a payment with a pending event must cancel that event.');
+    $assert(is_string($controller) && str_contains($controller, 'hr_payroll_payment_reversals'), 'Payroll payment history and balances must account for immutable reversal records.');
+});
+
+fwrite(STDOUT, "[PASS] {$name}\n"); }
     catch (Throwable $exception) { $failed++; fwrite(STDERR, "[FAIL] {$name}: {$exception->getMessage()}\n"); }
 };
 $assert = static function (bool $condition, string $message = 'Assertion failed'): void {
@@ -1262,10 +1270,3 @@ $policy = 'EducationERP'.chr(92).'Core'.chr(92).'Accounting'.chr(92).'BankReconc
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
 
-$test('payroll payment reversal keeps pending accounting events from later posting', static function () use ($assert): void {
-    $poster = file_get_contents(__DIR__.'/../app/Core/Accounting/AccountingSourcePoster.php');
-    $assert(is_string($poster) && str_contains($poster, "$row['status']!=='pending'"), 'Only pending accounting source events may be posted; cancelled payment events must remain cancelled.');
-    $controller = file_get_contents(__DIR__.'/../app/Core/Staff/StaffPayrollController.php');
-    $assert(is_string($controller) && str_contains($controller, "SET status='cancelled'"), 'Reversing a payment with a pending event must cancel that event.');
-    $assert(str_contains($controller, 'hr_payroll_payment_reversals'), 'Payroll payment history and balances must account for immutable reversal records.');
-});
