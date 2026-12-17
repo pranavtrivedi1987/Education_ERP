@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Inventory;
+namespace EducationERP\Core\Inventory;
 
 use InvalidArgumentException;
 
@@ -11,7 +11,7 @@ final class SupplierGstReportPolicy
     {
         $today ??= gmdate('Y-m-d');
         foreach ([$from, $to, $today] as $date) {
-            if (!preg_match('/^(\\d{4})-(\\d{2})-(\\d{2})$/D', $date, $parts)
+            if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $parts)
                 || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
                 throw new InvalidArgumentException('Enter valid report dates.');
             }
