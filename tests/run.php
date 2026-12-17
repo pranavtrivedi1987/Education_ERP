@@ -732,11 +732,11 @@ $test('year-end closing policy creates balanced profit, loss, and unusual-balanc
 });
 
 $test('year-end closing policy accepts only valid completed date ranges', static function () use ($assert): void {
-    $range = EducationERP\\Core\\Accounting\\YearEndClosingPolicy::validatePeriod('2025-04-01','2026-03-31');
+    $range = EducationERP\Core\Accounting\YearEndClosingPolicy::validatePeriod('2025-04-01','2026-03-31');
     $assert($range===['from'=>'2025-04-01','to'=>'2026-03-31'], 'A completed financial year must be accepted.');
     foreach ([['2026-04-01','2025-03-31'],['2025-02-30','2025-03-31'],['2025-04-01',gmdate('Y-m-d')]] as [$from,$to]) {
         $rejected=false;
-        try { EducationERP\\Core\\Accounting\\YearEndClosingPolicy::validatePeriod($from,$to); }
+        try { EducationERP\Core\Accounting\YearEndClosingPolicy::validatePeriod($from,$to); }
         catch (InvalidArgumentException) { $rejected=true; }
         $assert($rejected, 'Invalid, reversed, or incomplete year-end periods must be rejected.');
     }
