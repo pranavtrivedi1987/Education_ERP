@@ -339,7 +339,8 @@ assertSameValue(['acc_source_events','acc_source_mappings'], $sourceMappingTable
 $accountingPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'accounting.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['accounting.accounts.manage','accounting.bank_reconciliation.manage','accounting.bank_reconciliation.view','accounting.journals.create','accounting.journals.post','accounting.journals.reverse','accounting.mappings.manage','accounting.payroll_accrual.manage','accounting.view'], $accountingPermissions, 'Accounting permissions are incomplete.');
 
-$payrollAccrualTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('acc_payroll_accrual_mappings','acc_payroll_accruals') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
+$payrollAccrualTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('acc_payroll_accrual_mappings','acc_payroll_accruals')")->fetchAll(PDO::FETCH_COLUMN);
+sort($payrollAccrualTables, SORT_STRING);
 assertSameValue(['acc_payroll_accrual_mappings','acc_payroll_accruals'], $payrollAccrualTables, 'Payroll accrual accounting tables are incomplete.');
 $payrollAccrualPermission = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key='accounting.payroll_accrual.manage'")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['accounting.payroll_accrual.manage'], $payrollAccrualPermission, 'Payroll accrual account mapping permission is incomplete.');
