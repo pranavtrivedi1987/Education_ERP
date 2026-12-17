@@ -1050,5 +1050,9 @@ $test('supplier invoice payment allocation enforces exact cents and both outstan
     $assert($rejected,'Allocation exceeding either remaining payment or invoice balance must be rejected.');
 });
 
+$test('accounting report exports validate report types and neutralize spreadsheet formulas', static function () use ($assert): void {
+    (require __DIR__ . '/Unit/AccountingReportExportPolicyTest.php')($assert);
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
