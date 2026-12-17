@@ -1,15 +1,15 @@
 <?php
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Inventory;
+namespace EducationERP\Core\Inventory;
 
-use EducationERP\\Core\\Auth\\AuthenticationGuard;
-use EducationERP\\Core\\Auth\\AuthorizationException;
-use EducationERP\\Core\\Auth\\AuthorizationService;
-use EducationERP\\Core\\Http\\Request;
-use EducationERP\\Core\\Http\\Response;
-use EducationERP\\Core\\MultiTenancy\\TenantContext;
-use EducationERP\\Core\\MultiTenancy\\TenantContextResolver;
+use EducationERP\Core\Auth\AuthenticationGuard;
+use EducationERP\Core\Auth\AuthorizationException;
+use EducationERP\Core\Auth\AuthorizationService;
+use EducationERP\Core\Http\Request;
+use EducationERP\Core\Http\Response;
+use EducationERP\Core\MultiTenancy\TenantContext;
+use EducationERP\Core\MultiTenancy\TenantContextResolver;
 use InvalidArgumentException;
 use PDO;
 
@@ -163,7 +163,7 @@ final class SupplierGstReportController
     {
         return implode(',', array_map(static function ($value): string {
             $text = (string)($value ?? '');
-            if (preg_match('/^[=+@\\-\\t\\r]/', $text)) $text = "'".$text;
+            if (preg_match('/^[=+@\-\t\r]/', $text)) $text = "'".$text;
             return '"'.str_replace('"', '""', $text).'"';
         }, $values))."\r\n";
     }
