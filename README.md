@@ -12,7 +12,7 @@ The merged application currently includes the following areas:
 
 | Area | Delivered capabilities |
 | --- | --- |
-| Platform and administration | Tenant/institution context, authentication, user and role administration, permissions, institution settings, and academic catalogues |
+| Platform and administration | Tenant/institution context, authentication, user and role administration, permissions, institution settings, academic catalogues, institution announcements, and private in-app notification inbox with read tracking |
 | Admissions | Inquiry pipeline, applications, assessment workflow, private document handling and verification, admission fees, collections, receipts, refunds/concessions workflows, and enrollment |
 | Academics | Academic terms, programs/classes and offerings, sections/divisions, batches, subject assignments, timetables, and examinations/results |
 | Student services | Student attendance, student/parent portal access to permitted published/finalized information, institution-scoped bonafide/study/character/transfer certificate issuance and printable certificate register |
@@ -51,9 +51,9 @@ Tenant-owned data is scoped by tenant identity. Institution-owned data is scoped
 ## Repository status
 
 - Default branch: `main`
-- Current delivered milestone: **Phase 4K16 — Student certificate issuance and register**
-- Latest merged milestone PR: [#60 — Phase 4K16 student certificate issuance](https://github.com/pranavtrivedi1987/Education_ERP/pull/60)
-- Current development milestone: **Phase 4K17 — Canteen meal subscriptions and attendance**
+- Current delivered milestone: **Phase 4K17 — Canteen meal subscriptions and attendance**
+- Latest merged milestone PR: [#61 — Phase 4K17 canteen meal subscriptions and attendance](https://github.com/pranavtrivedi1987/Education_ERP/pull/61)
+- Current development milestone: **Phase 4K18 — Announcements and in-app notifications**
 - Recent accounting milestones: [#58 Supplier GST reporting](https://github.com/pranavtrivedi1987/Education_ERP/pull/58), [#57 Input GST credit control](https://github.com/pranavtrivedi1987/Education_ERP/pull/57), and [#56 Supplier invoice GST details](https://github.com/pranavtrivedi1987/Education_ERP/pull/56).
 
 Development proceeds in small, reviewable feature branches and pull requests. The main branch is the integration branch; do not assume every future roadmap item is already available.
