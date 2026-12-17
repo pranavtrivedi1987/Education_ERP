@@ -40,18 +40,18 @@ $test('canteen order payment settlement requires asset-to-asset accounting', sta
 });
 
 $test('supplier invoice policy validates dates and received-value limits', static function () use ($assert): void {
-    $dates=EducationERP\\Core\\Inventory\\InventorySupplierInvoicePolicy::validateDates('2026-04-01','2026-04-30');
+    $dates=EducationERP\Core\Inventory\InventorySupplierInvoicePolicy::validateDates('2026-04-01','2026-04-30');
     $assert($dates===['invoice_date'=>'2026-04-01','due_date'=>'2026-04-30'],'Valid supplier invoice dates must be retained.');
-    $assert(EducationERP\\Core\\Inventory\\InventorySupplierInvoicePolicy::validateAmount('125.5',12550)==='125.50','Invoice amounts must normalize to exact cents.');
+    $assert(EducationERP\Core\Inventory\InventorySupplierInvoicePolicy::validateAmount('125.5',12550)==='125.50','Invoice amounts must normalize to exact cents.');
     foreach ([['2026-02-30',null],['2026-04-01','2026-03-31'],['2026-4-1',null]] as [$invoiceDate,$dueDate]) {
         $rejected=false;
-        try { EducationERP\\Core\\Inventory\\InventorySupplierInvoicePolicy::validateDates($invoiceDate,$dueDate); }
+        try { EducationERP\Core\Inventory\InventorySupplierInvoicePolicy::validateDates($invoiceDate,$dueDate); }
         catch (InvalidArgumentException) { $rejected=true; }
         $assert($rejected,'Invalid supplier invoice dates must be rejected.');
     }
     foreach ([['0',1000],['1.999',1000],['10.01',1000],['-1',1000],['abc',1000]] as [$amount,$available]) {
         $rejected=false;
-        try { EducationERP\\Core\\Inventory\\InventorySupplierInvoicePolicy::validateAmount($amount,$available); }
+        try { EducationERP\Core\Inventory\InventorySupplierInvoicePolicy::validateAmount($amount,$available); }
         catch (InvalidArgumentException) { $rejected=true; }
         $assert($rejected,'Invalid or over-matched supplier invoices must be rejected.');
     }
