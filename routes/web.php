@@ -273,6 +273,9 @@ return static function (Router $router): void {
     $router->post('/canteen/order', static fn (Request $request): Response => $canteen()->createOrder($request));
     $router->post('/canteen/order/payment', static fn (Request $request): Response => $canteen()->recordOrderPayment($request));
     $router->post('/canteen/order/fulfil', static fn (Request $request): Response => $canteen()->fulfilOrder($request));
+    $router->post('/canteen/subscription', static fn (Request $request): Response => $canteen()->createSubscription($request));
+    $router->post('/canteen/subscription/status', static fn (Request $request): Response => $canteen()->subscriptionStatus($request));
+    $router->post('/canteen/attendance/mark', static fn (Request $request): Response => $canteen()->markMealAttendance($request));
 
     $accounting = static fn (): AccountingController => new AccountingController(Connection::connect());
     $router->get('/accounting', static fn (Request $request): Response => $accounting()->index($request));
