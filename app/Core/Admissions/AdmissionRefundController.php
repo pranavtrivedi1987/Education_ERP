@@ -157,6 +157,7 @@ final class AdmissionRefundController
             $q->execute([$actor['id'], $reference, $tenant, $institution, $id]);
             if ($q->rowCount() !== 1) throw new \InvalidArgumentException('This refund was already processed.');
             $this->history($tenant, $institution, $id, $actor['id'], 'processed', 'approved', 'processed', null, $reference);
+            \\EducationERP\\Core\\Accounting\\AccountingSourcePoster::record($this->db,$tenant,$institution,$actor['id'],'fee_refund',$id,gmdate('Y-m-d'),'Processed fee refund '.$reference,(string)$refund['amount'],'INR');
             $this->db->commit();
         });
     }
