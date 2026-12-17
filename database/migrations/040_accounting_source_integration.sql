@@ -1,6 +1,6 @@
 -- Education ERP
 -- Migration: 040_accounting_source_integration
--- Institution-scoped source mappings and idempotent source references for automated postings.
+-- Institution-scoped source mappings and unique source identifiers for automated postings.
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET time_zone = '+00:00';
 
