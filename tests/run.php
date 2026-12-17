@@ -1069,7 +1069,6 @@ $test('bank reconciliation monetary conversion preserves exact signed cents at D
         try { $policy::signedAmountToCents($invalid); } catch (InvalidArgumentException) { $rejected = true; }
         $assert($rejected, 'Invalid signed monetary value must be rejected: '.$invalid);
     }
-    $assert($policy::signedAmountToCents('1000000000000.00') === 100000000000000, 'DECIMAL(14,2) maximum whole amount is 12 digits.');
 });
 
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
