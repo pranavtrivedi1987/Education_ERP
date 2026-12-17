@@ -61,7 +61,7 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `043_payroll_accrual_accounting.sql` | 2 | Institution payroll accrual account mappings, immutable accrual records, and deactivation of legacy payroll-payment mappings that would expense salary twice; historical runs and already-posted payment journals are not backfilled or rewritten | CI-verified; not production-deployed |
 | `044_accounting_year_end_closing.sql` | 1 | Institution-scoped immutable year-end close records, retained-earnings transfer permission, and completed-period ledger safeguards | CI-verified; not production-deployed |
 | `045_canteen_order_payment_settlement.sql` | 1 | Institution-scoped partial/full canteen order payment allocations and receivable settlement | CI-verified; not production-deployed |
-| `046_inventory_supplier_payment_settlement.sql` | 1 | Institution-scoped partial/full supplier payment allocations against received inventory liabilities | CI-verified; not production-deployed |
+| `046_inventory_supplier_payment_settlement.sql` | 1 | Institution-scoped partial/full supplier disbursements against received inventory liabilities | CI-verified; not production-deployed |
 | **Total** | **168** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, transport management, inventory and supplier settlement, hostel facilities, student stays, hostel billing, canteen order settlement, payroll accrual accounting, and year-end closing | **CI-verified; not production-deployed** |
 
 ## Import procedure
