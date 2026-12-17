@@ -367,7 +367,11 @@ final class InventoryController
                 ['item_id'=>$item,'location_id'=>$location,'quantity'=>$quantity,'unit_cost'=>$stockItem['default_unit_cost'],'purchase_order_line_id'=>null,'related_transaction_line_id'=>null,'is_opening_balance'=>$type==='opening' ? 1 : 0,'notes'=>$notes]
             ]);
             $event=match($type){'opening'=>'inventory.stock.opening_posted','adjustment_in'=>'inventory.stock.adjusted_in','adjustment_out'=>'inventory.stock.adjusted_out','issue'=>'inventory.stock.issued'};
-            if($type==='issue'){\n                $issueAmount=number_format((float)$quantity*(float)$stockItem['default_unit_cost'],2,'.','');\n                if((float)$issueAmount>0)AccountingSourcePoster::record($this->db,$tenant,$institution,$user->userId,'inventory_issue',$transactionId,$date,'Inventory stock issue '.$transactionId,$issueAmount,'INR');\n            }\n            $this->audit($tenant,$institution,$user->userId,$event,'inv_stock_transactions',$transactionId);
+            if($type==='issue'){
+                $issueAmount=number_format((float)$quantity*(float)$stockItem['default_unit_cost'],2,'.','');
+                if((float)$issueAmount>0)AccountingSourcePoster::record($this->db,$tenant,$institution,$user->userId,'inventory_issue',$transactionId,$date,'Inventory stock issue '.$transactionId,$issueAmount,'INR');
+            }
+            $this->audit($tenant,$institution,$user->userId,$event,'inv_stock_transactions',$transactionId);
             $this->db->commit();
         } catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
         catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Inventory movement failed: '.$e->getMessage());return Response::html('Unable to post stock movement. Verify item, location and quantity.',409);}
