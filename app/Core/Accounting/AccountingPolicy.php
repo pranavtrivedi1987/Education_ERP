@@ -56,8 +56,10 @@ final class AccountingPolicy
             if (!is_array($line)) throw new InvalidArgumentException('Invalid journal line.');
             $accountId = filter_var($line['account_id'] ?? null, FILTER_VALIDATE_INT);
             if (!$accountId || $accountId < 1) throw new InvalidArgumentException('Select an account for every journal line.');
-            $debit = self::moneyToCents((string)($line['debit'] ?? '0'));
-            $credit = self::moneyToCents((string)($line['credit'] ?? '0'));
+            $debitInput = trim((string)($line['debit'] ?? '0'));
+            $creditInput = trim((string)($line['credit'] ?? '0'));
+            $debit = self::moneyToCents($debitInput === '' ? '0' : $debitInput);
+            $credit = self::moneyToCents($creditInput === '' ? '0' : $creditInput);
             if (($debit > 0) === ($credit > 0)) {
                 throw new InvalidArgumentException('Each journal line must contain either a debit or a credit amount, not both.');
             }
@@ -68,14 +70,19 @@ final class AccountingPolicy
             $normalized[] = [
                 'account_id'=>(int)$accountId,
                 'description'=>$description === '' ? null : $description,
-                'debit'=>number_format($debit / 100, 2, '.', ''),
-                'credit'=>number_format($credit / 100, 2, '.', ''),
+                'debit'=>self::formatCents($debit),
+                'credit'=>self::formatCents($credit),
             ];
         }
         if ($debits < 1 || $debits !== $credits) {
             throw new InvalidArgumentException('Total debits and credits must be equal and greater than zero.');
         }
-        return ['lines'=>$normalized,'total'=>number_format($debits / 100,2,'.','')];
+        return ['lines'=>$normalized,'total'=>self::formatCents($debits)];
+    }
+
+    private static function formatCents(int $cents): string
+    {
+        return sprintf('%d.%02d', intdiv($cents, 100), $cents % 100);
     }
 
     public static function validateTransition(string $current, string $next): void

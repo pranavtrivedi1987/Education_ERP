@@ -576,8 +576,8 @@ $test('accounting policy validates chart-of-account definitions', static functio
 });
 $test('accounting policy validates exact money and balanced double-entry journals', static function () use ($assert): void {
     $journal=EducationERP\Core\Accounting\AccountingPolicy::validateJournal([
-        ['account_id'=>1,'debit'=>'1250.50','credit'=>'0','description'=>'Cash received'],
-        ['account_id'=>2,'debit'=>'0','credit'=>'1250.5','description'=>'Income'],
+        ['account_id'=>1,'debit'=>'1250.50','credit'=>'','description'=>'Cash received'],
+        ['account_id'=>2,'debit'=>'','credit'=>'1250.5','description'=>'Income'],
     ]);
     $assert($journal['total'] === '1250.50' && count($journal['lines']) === 2, 'Balanced journal must normalize amounts to cents.');
     foreach ([
