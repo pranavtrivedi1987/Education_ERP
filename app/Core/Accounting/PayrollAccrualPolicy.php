@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Accounting;
+namespace EducationERP\Core\Accounting;
 
 use InvalidArgumentException;
 
@@ -57,7 +57,7 @@ final class PayrollAccrualPolicy
     private static function cents(mixed $value): int
     {
         $amount = is_string($value) || is_int($value) ? (string) $value : '';
-        if (!preg_match('/^\\d{1,13}(?:\\.\\d{1,2})?$/', $amount)) {
+        if (!preg_match('/^\d{1,13}(?:\.\d{1,2})?$/', $amount)) {
             throw new InvalidArgumentException('Payroll amounts must be non-negative values with up to two decimal places.');
         }
 
