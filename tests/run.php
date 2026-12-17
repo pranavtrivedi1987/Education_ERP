@@ -565,5 +565,49 @@ $test('canteen policy validates meal session dates and times', static function (
     foreach ([0,501] as $q) { $rejected=false; try { EducationERP\Core\Canteen\CanteenPolicy::validateQuantity($q); } catch (InvalidArgumentException) { $rejected=true; } $assert($rejected, 'Order quantity bounds must be enforced.'); }
 });
 
+
+$test('accounting policy validates chart-of-account definitions', static function () use ($assert): void {
+    $account = EducationERP\Core\Accounting\AccountingPolicy::validateAccount(' cash-001 ','Cash at bank','asset');
+    $assert($account['account_code'] === 'CASH-001' && $account['account_type'] === 'asset', 'Account code must normalize and retain its type.');
+    foreach ([['','Cash','asset'],['CASH','', 'asset'],['CASH','Cash','unknown']] as $v) {
+        $rejected=false; try { EducationERP\Core\Accounting\AccountingPolicy::validateAccount(...$v); } catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Invalid account definitions must be rejected.');
+    }
+});
+$test('accounting policy validates exact money and balanced double-entry journals', static function () use ($assert): void {
+    $journal=EducationERP\Core\Accounting\AccountingPolicy::validateJournal([
+        ['account_id'=>1,'debit'=>'1250.50','credit'=>'0','description'=>'Cash received'],
+        ['account_id'=>2,'debit'=>'0','credit'=>'1250.5','description'=>'Income'],
+    ]);
+    $assert($journal['total'] === '1250.50' && count($journal['lines']) === 2, 'Balanced journal must normalize amounts to cents.');
+    foreach ([
+        [['account_id'=>1,'debit'=>'10','credit'=>'0'],['account_id'=>2,'debit'=>'0','credit'=>'9.99']],
+        [['account_id'=>1,'debit'=>'10','credit'=>'1'],['account_id'=>2,'debit'=>'0','credit'=>'11']],
+        [['account_id'=>1,'debit'=>'-1','credit'=>'0'],['account_id'=>2,'debit'=>'0','credit'=>'-1']],
+        [['account_id'=>1,'debit'=>'10','credit'=>'0']],
+        [['account_id'=>0,'debit'=>'10','credit'=>'0'],['account_id'=>2,'debit'=>'0','credit'=>'10']],
+    ] as $lines) {
+        $rejected=false; try { EducationERP\Core\Accounting\AccountingPolicy::validateJournal($lines); } catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Unbalanced or invalid journal lines must be rejected.');
+    }
+    foreach (['1e3','1000000000000','1.999'] as $amount) {
+        $rejected=false; try { EducationERP\Core\Accounting\AccountingPolicy::moneyToCents($amount); } catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Invalid or excessive monetary precision must be rejected.');
+    }
+});
+$test('accounting policy validates journal dates and immutable posting transitions', static function () use ($assert): void {
+    EducationERP\Core\Accounting\AccountingPolicy::validateDate('2026-12-17');
+    foreach (['2026-02-30','17-12-2026',''] as $date) {
+        $rejected=false; try { EducationERP\Core\Accounting\AccountingPolicy::validateDate($date); } catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Invalid journal dates must be rejected.');
+    }
+    EducationERP\Core\Accounting\AccountingPolicy::validateTransition('draft','posted');
+    EducationERP\Core\Accounting\AccountingPolicy::validateTransition('posted','reversed');
+    foreach ([['posted','posted'],['reversed','posted'],['draft','reversed'],['reversed','reversed']] as [$current,$next]) {
+        $rejected=false; try { EducationERP\Core\Accounting\AccountingPolicy::validateTransition($current,$next); } catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Illegal journal status transitions must be rejected.');
+    }
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);

@@ -1,0 +1,176 @@
+<?php
+declare(strict_types=1);
+
+namespace EducationERP\Core\Accounting;
+
+use EducationERP\Core\Auth\AuthenticationGuard;
+use EducationERP\Core\Auth\AuthorizationException;
+use EducationERP\Core\Auth\AuthorizationService;
+use EducationERP\Core\Http\Request;
+use EducationERP\Core\Http\Response;
+use EducationERP\Core\MultiTenancy\TenantContext;
+use EducationERP\Core\MultiTenancy\TenantContextResolver;
+use EducationERP\Core\Security\CsrfTokenManager;
+use InvalidArgumentException;
+use PDO;
+use Throwable;
+
+final class AccountingController
+{
+    public function __construct(private readonly PDO $db) {}
+
+    public function index(Request $request): Response
+    {
+        $scope=$this->scope($request,'accounting.view');
+        if($scope instanceof Response)return $scope;
+        [$user,$context]=$scope;
+        $tenant=$user->tenantId;$institution=(int)$context->institutionId;
+        $accounts=$this->rows('SELECT account_id,account_code,account_name,account_type,status FROM acc_accounts WHERE tenant_id=? AND institution_id=? ORDER BY account_code',[$tenant,$institution]);
+        $journals=$this->rows('SELECT j.*,COALESCE(SUM(l.debit_amount),0) AS total_amount FROM acc_journals j LEFT JOIN acc_journal_lines l ON l.tenant_id=j.tenant_id AND l.institution_id=j.institution_id AND l.journal_id=j.journal_id WHERE j.tenant_id=? AND j.institution_id=? GROUP BY j.journal_id ORDER BY j.journal_date DESC,j.journal_id DESC LIMIT 100',[$tenant,$institution]);
+        // Only posted vouchers contribute to balances. A reversed source is paired with a posted reversal voucher.
+        $trial=$this->rows("SELECT a.account_code,a.account_name,a.account_type,COALESCE(SUM(CASE WHEN j.status='posted' THEN l.debit_amount ELSE 0 END),0) AS debits,COALESCE(SUM(CASE WHEN j.status='posted' THEN l.credit_amount ELSE 0 END),0) AS credits FROM acc_accounts a LEFT JOIN acc_journal_lines l ON l.tenant_id=a.tenant_id AND l.institution_id=a.institution_id AND l.account_id=a.account_id LEFT JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE a.tenant_id=? AND a.institution_id=? AND a.status='active' GROUP BY a.account_id ORDER BY a.account_code",[$tenant,$institution]);
+        $activity=$this->rows("SELECT j.voucher_number,j.journal_date,j.narration,a.account_code,a.account_name,l.debit_amount,l.credit_amount FROM acc_journal_lines l INNER JOIN acc_accounts a ON a.tenant_id=l.tenant_id AND a.institution_id=l.institution_id AND a.account_id=l.account_id INNER JOIN acc_journals j ON j.tenant_id=l.tenant_id AND j.institution_id=l.institution_id AND j.journal_id=l.journal_id WHERE l.tenant_id=? AND l.institution_id=? AND j.status='posted' ORDER BY j.journal_date DESC,l.journal_line_id DESC LIMIT 200",[$tenant,$institution]);
+        $canAccounts=$this->allows($user,$context,'accounting.accounts.manage');
+        $canCreate=$this->allows($user,$context,'accounting.journals.create');
+        $canPost=$this->allows($user,$context,'accounting.journals.post');
+        $canReverse=$this->allows($user,$context,'accounting.journals.reverse');
+        $html='<h1>Accounting &amp; general ledger</h1><p>Institution-scoped chart of accounts, double-entry vouchers and trial balance.</p><p><a href="/dashboard">Dashboard</a> · <a href="/students/fees?institution_id='.$institution.'">Student fees</a> · <a href="/admissions/finance?institution_id='.$institution.'">Admission finance</a></p>';
+        if($canAccounts){
+            $html.='<section><h2>Create account</h2><form method="post" action="/accounting/accounts">'.$this->hidden($context).'<label>Account code <input name="account_code" maxlength="30" required></label><label>Account name <input name="account_name" maxlength="160" required></label><label>Type <select name="account_type" required><option value="asset">Asset</option><option value="liability">Liability</option><option value="equity">Equity</option><option value="income">Income</option><option value="expense">Expense</option></select></label><button>Create account</button></form></section>';
+        }
+        if($canCreate && count($accounts)>=2){
+            $html.='<section><h2>New journal voucher</h2><form method="post" action="/accounting/journals">'.$this->hidden($context).'<label>Date <input type="date" name="journal_date" value="'.gmdate('Y-m-d').'" required></label><label>Narration <input name="narration" maxlength="500" required></label><p>Enter at least two lines. Use only one amount column on each line.</p><table><tr><th>Account</th><th>Description</th><th>Debit</th><th>Credit</th></tr>';
+            for($n=0;$n<6;$n++){
+                $html.='<tr><td><select name="lines['.$n.'][account_id]"><option value="">Select account</option>';
+                foreach($accounts as $a)if($a['status']==='active')$html.='<option value="'.(int)$a['account_id'].'">'.$this->e($a['account_code'].' — '.$a['account_name']).'</option>';
+                $html.='</select></td><td><input name="lines['.$n.'][description]" maxlength="255"></td><td><input type="number" min="0" step="0.01" name="lines['.$n.'][debit]"></td><td><input type="number" min="0" step="0.01" name="lines['.$n.'][credit]"></td></tr>';
+            }
+            $html.='</table><button>Save draft voucher</button></form></section>';
+        }elseif($canCreate){$html.='<p>Create at least two accounts before entering a journal voucher.</p>';}
+        $html.='<section><h2>Chart of accounts</h2><table><tr><th>Code</th><th>Account</th><th>Type</th><th>Status</th></tr>';
+        foreach($accounts as $a)$html.='<tr><td>'.$this->e($a['account_code']).'</td><td>'.$this->e($a['account_name']).'</td><td>'.$this->e(ucfirst($a['account_type'])).'</td><td>'.$this->e($a['status']).'</td></tr>';
+        $html.='</table></section><section><h2>Journal vouchers</h2><table><tr><th>Voucher</th><th>Date</th><th>Narration</th><th>Total</th><th>Status / action</th></tr>';
+        foreach($journals as $j){
+            $html.='<tr><td>'.$this->e($j['voucher_number']).'</td><td>'.$this->e($j['journal_date']).'</td><td>'.$this->e($j['narration']).'</td><td>₹'.number_format((float)$j['total_amount'],2).'</td><td>'.$this->e($j['status']);
+            if($j['status']==='draft'&&$canPost)$html.='<form method="post" action="/accounting/journals/post">'.$this->hidden($context).'<input type="hidden" name="journal_id" value="'.(int)$j['journal_id'].'"><button>Post</button></form>';
+            if($j['status']==='posted'&&$canReverse)$html.='<form method="post" action="/accounting/journals/reverse">'.$this->hidden($context).'<input type="hidden" name="journal_id" value="'.(int)$j['journal_id'].'"><button>Reverse</button></form>';
+            $html.='</td></tr>';
+        }
+        $html.='</table></section><section><h2>Trial balance</h2><p>Only posted vouchers and their posted reversals affect balances.</p><table><tr><th>Code</th><th>Account</th><th>Type</th><th>Debit</th><th>Credit</th></tr>';
+        $debits=0.0;$credits=0.0;
+        foreach($trial as $v){$d=(float)$v['debits'];$c=(float)$v['credits'];$debits+=$d;$credits+=$c;$html.='<tr><td>'.$this->e($v['account_code']).'</td><td>'.$this->e($v['account_name']).'</td><td>'.$this->e(ucfirst($v['account_type'])).'</td><td>'.number_format($d,2).'</td><td>'.number_format($c,2).'</td></tr>';}
+        $html.='<tr><th colspan="3">Totals</th><th>'.number_format($debits,2).'</th><th>'.number_format($credits,2).'</th></tr></table></section>';
+        $html.='</table></section><section><h2>Recent ledger activity</h2><table><tr><th>Date</th><th>Voucher</th><th>Account</th><th>Narration</th><th>Debit</th><th>Credit</th></tr>';
+        foreach($activity as $v)$html.='<tr><td>'.$this->e($v['journal_date']).'</td><td>'.$this->e($v['voucher_number']).'</td><td>'.$this->e($v['account_code'].' — '.$v['account_name']).'</td><td>'.$this->e($v['narration']).'</td><td>'.number_format((float)$v['debit_amount'],2).'</td><td>'.number_format((float)$v['credit_amount'],2).'</td></tr>';
+        $html.='</table></section>';
+        return $this->page($html);
+
+    }
+
+    public function createAccount(Request $request): Response
+    {
+        if(!$this->csrf($request))return Response::html('Invalid session token.',419);
+        $scope=$this->scope($request,'accounting.accounts.manage');if($scope instanceof Response)return $scope;[$user,$context]=$scope;
+        try{
+            $account=AccountingPolicy::validateAccount($this->input($request,'account_code'),$this->input($request,'account_name'),$this->input($request,'account_type'));
+            $q=$this->db->prepare('INSERT INTO acc_accounts(tenant_id,institution_id,account_code,account_name,account_type,created_by_user_id) VALUES(?,?,?,?,?,?)');
+            $q->execute([$user->tenantId,$context->institutionId,$account['account_code'],$account['account_name'],$account['account_type'],$user->userId]);
+            $id=(int)$this->db->lastInsertId();$this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.account.created','acc_accounts',$id);
+            return $this->back($context);
+        }catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){error_log('Accounting account create failed: '.$e->getMessage());return Response::html('Unable to create account. Check that the account code is unique.',409);}
+    }
+
+    public function createJournal(Request $request): Response
+    {
+        if(!$this->csrf($request))return Response::html('Invalid session token.',419);
+        $scope=$this->scope($request,'accounting.journals.create');if($scope instanceof Response)return $scope;[$user,$context]=$scope;
+        try{
+            $date=AccountingPolicy::validateDate($this->input($request,'journal_date'));
+            $narration=$this->input($request,'narration');if($narration===''||mb_strlen($narration)>500)throw new InvalidArgumentException('Enter a journal narration up to 500 characters.');
+            $raw=$request->input('lines',[]);if(!is_array($raw))throw new InvalidArgumentException('Invalid journal lines.');
+            $lines=array_values(array_filter($raw,static fn($line)=>is_array($line)&&((string)($line['account_id']??'')!==''||(string)($line['debit']??'')!==''||(string)($line['credit']??'')!=='')));
+            $validated=AccountingPolicy::validateJournal($lines);
+            $this->db->beginTransaction();
+            $check=$this->db->prepare("SELECT account_id FROM acc_accounts WHERE tenant_id=? AND institution_id=? AND status='active' AND account_id IN (".implode(',',array_fill(0,count($validated['lines']),'?')).")");
+            $check->execute(array_merge([$user->tenantId,$context->institutionId],array_column($validated['lines'],'account_id')));
+            if(count($check->fetchAll(PDO::FETCH_COLUMN))!==count(array_unique(array_column($validated['lines'],'account_id'))))throw new InvalidArgumentException('Every journal line must use an active account from this institution.');
+            $voucher='JV-'.gmdate('YmdHis').'-'.strtoupper(bin2hex(random_bytes(3)));
+            $q=$this->db->prepare("INSERT INTO acc_journals(tenant_id,institution_id,voucher_number,journal_date,narration,created_by_user_id) VALUES(?,?,?,?,?,?)");
+            $q->execute([$user->tenantId,$context->institutionId,$voucher,$date,$narration,$user->userId]);$id=(int)$this->db->lastInsertId();
+            $lineInsert=$this->db->prepare('INSERT INTO acc_journal_lines(tenant_id,institution_id,journal_id,account_id,line_description,debit_amount,credit_amount) VALUES(?,?,?,?,?,?,?)');
+            foreach($validated['lines'] as $line)$lineInsert->execute([$user->tenantId,$context->institutionId,$id,$line['account_id'],$line['description'],$line['debit'],$line['credit']]);
+            $this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.journal.draft_created','acc_journals',$id);
+            $this->db->commit();return $this->back($context);
+        }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Accounting journal create failed: '.$e->getMessage());return Response::html('Unable to save journal voucher.',409);}
+    }
+
+    public function postJournal(Request $request): Response
+    {
+        if(!$this->csrf($request))return Response::html('Invalid session token.',419);
+        $scope=$this->scope($request,'accounting.journals.post');if($scope instanceof Response)return $scope;[$user,$context]=$scope;
+        $id=$this->id($request,'journal_id');if($id<1)return Response::html('Invalid journal voucher.',422);
+        try{
+            $this->db->beginTransaction();
+            $q=$this->db->prepare('SELECT status FROM acc_journals WHERE tenant_id=? AND institution_id=? AND journal_id=? FOR UPDATE');
+            $q->execute([$user->tenantId,$context->institutionId,$id]);$status=$q->fetchColumn();
+            if($status===false)throw new InvalidArgumentException('Journal voucher was not found.');
+            AccountingPolicy::validateTransition((string)$status,'posted');
+            $totals=$this->db->prepare('SELECT COUNT(*) line_count,COALESCE(SUM(debit_amount),0) debits,COALESCE(SUM(credit_amount),0) credits FROM acc_journal_lines WHERE tenant_id=? AND institution_id=? AND journal_id=?');
+            $totals->execute([$user->tenantId,$context->institutionId,$id]);$v=$totals->fetch(PDO::FETCH_ASSOC);
+            if((int)$v['line_count']<2||(float)$v['debits']<=0||abs((float)$v['debits']-(float)$v['credits'])>0.001)throw new InvalidArgumentException('Only a balanced journal voucher can be posted.');
+            $q=$this->db->prepare("UPDATE acc_journals SET status='posted',posted_by_user_id=?,posted_at=UTC_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND journal_id=? AND status='draft'");
+            $q->execute([$user->userId,$user->tenantId,$context->institutionId,$id]);if($q->rowCount()!==1)throw new InvalidArgumentException('Journal voucher status changed. Refresh and try again.');
+            $this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.journal.posted','acc_journals',$id);
+            $this->db->commit();return $this->back($context);
+        }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Accounting journal post failed: '.$e->getMessage());return Response::html('Unable to post journal voucher.',409);}
+    }
+
+    public function reverseJournal(Request $request): Response
+    {
+        if(!$this->csrf($request))return Response::html('Invalid session token.',419);
+        $scope=$this->scope($request,'accounting.journals.reverse');if($scope instanceof Response)return $scope;[$user,$context]=$scope;
+        $id=$this->id($request,'journal_id');if($id<1)return Response::html('Invalid journal voucher.',422);
+        try{
+            $this->db->beginTransaction();
+            $q=$this->db->prepare('SELECT * FROM acc_journals WHERE tenant_id=? AND institution_id=? AND journal_id=? FOR UPDATE');
+            $q->execute([$user->tenantId,$context->institutionId,$id]);$original=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$original)throw new InvalidArgumentException('Journal voucher was not found.');
+            AccountingPolicy::validateTransition((string)$original['status'],'reversed');
+            $lines=$this->rows('SELECT account_id,line_description,debit_amount,credit_amount FROM acc_journal_lines WHERE tenant_id=? AND institution_id=? AND journal_id=? ORDER BY journal_line_id',[$user->tenantId,$context->institutionId,$id]);
+            if(count($lines)<2)throw new InvalidArgumentException('The original journal has no valid lines to reverse.');
+            $voucher='REV-'.gmdate('YmdHis').'-'.strtoupper(bin2hex(random_bytes(3)));
+            $q=$this->db->prepare("INSERT INTO acc_journals(tenant_id,institution_id,voucher_number,journal_date,narration,status,created_by_user_id,posted_by_user_id,posted_at) VALUES(?,?,?,?,?,'posted',?,?,UTC_TIMESTAMP(6))");
+            $q->execute([$user->tenantId,$context->institutionId,$voucher,gmdate('Y-m-d'),'Reversal of '.$original['voucher_number'].': '.$original['narration'],$user->userId,$user->userId]);$reverseId=(int)$this->db->lastInsertId();
+            $insert=$this->db->prepare('INSERT INTO acc_journal_lines(tenant_id,institution_id,journal_id,account_id,line_description,debit_amount,credit_amount) VALUES(?,?,?,?,?,?,?)');
+            foreach($lines as $line)$insert->execute([$user->tenantId,$context->institutionId,$reverseId,$line['account_id'],'Reversal: '.(string)($line['line_description']??''),$line['credit_amount'],$line['debit_amount']]);
+            $q=$this->db->prepare("UPDATE acc_journals SET status='reversed',reversal_journal_id=? WHERE tenant_id=? AND institution_id=? AND journal_id=? AND status='posted'");
+            $q->execute([$reverseId,$user->tenantId,$context->institutionId,$id]);if($q->rowCount()!==1)throw new InvalidArgumentException('Journal voucher was already changed.');
+            $this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.journal.reversed','acc_journals',$id);
+            $this->audit($user->tenantId,$context->institutionId,$user->userId,'accounting.journal.reversal_posted','acc_journals',$reverseId);
+            $this->db->commit();return $this->back($context);
+        }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Accounting journal reversal failed: '.$e->getMessage());return Response::html('Unable to reverse journal voucher.',409);}
+    }
+
+    private function scope(Request $r,string $permission):array|Response
+    {
+        $user=(new AuthenticationGuard($this->db))->user();if(!$user)return Response::redirect('/login');
+        $institution=$this->id($r,'institution_id');if($institution<1)return Response::html('Choose an institution first.',400);
+        try{$context=(new TenantContextResolver($this->db))->forInstitution($user,$institution);if(!(new AuthorizationService($this->db))->allows($user,$permission,$context))return Response::html('You do not have permission to access accounting.',403);}
+        catch(AuthorizationException){return Response::html('You are not authorized for this institution.',403);}
+        return [$user,$context];
+    }
+    private function allows($u,TenantContext $c,string $p):bool{return (new AuthorizationService($this->db))->allows($u,$p,$c);}
+    private function audit(int $t,int $i,int $u,string $event,string $entity,int $id):void{$q=$this->db->prepare('INSERT INTO sys_audit_logs(tenant_id,institution_id,actor_user_id,event_key,module_key,entity_type,entity_id) VALUES(?,?,?,?,?,?,?)');$q->execute([$t,$i,$u,$event,'accounting',$entity,(string)$id);}
+    private function rows(string $sql,array $p=[]):array{$q=$this->db->prepare($sql);$q->execute($p);return $q->fetchAll(PDO::FETCH_ASSOC);}
+    private function hidden(TenantContext $c):string{return '<input type="hidden" name="institution_id" value="'.(int)$c->institutionId.'"><input type="hidden" name="csrf_token" value="'.$this->e(CsrfTokenManager::token()).'">';}
+    private function input(Request $r,string $k):string{$v=$r->input($k,'');return is_scalar($v)?trim((string)$v):'';}
+    private function id(Request $r,string $k):int{$v=$r->input($k,0);return is_scalar($v)&&ctype_digit((string)$v)?(int)$v:0;}
+    private function csrf(Request $r):bool{return CsrfTokenManager::isValid($this->input($r,'csrf_token'));}
+    private function e(string $v):string{return htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
+    private function back(TenantContext $c):Response{return Response::redirect('/accounting?institution_id='.(int)$c->institutionId);}
+    private function page(string $body):Response{return Response::html('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Accounting - Education ERP</title></head><body><main>'.$body.'</main></body></html>');}
+}
