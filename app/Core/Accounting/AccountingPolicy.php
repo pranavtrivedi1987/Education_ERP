@@ -54,6 +54,26 @@ final class AccountingPolicy
         return ((int)$whole * 100) + (int)str_pad($fraction, 2, '0');
     }
 
+    public static function signedAmountToCents(string $value): int
+    {
+        $value = trim($value);
+        if (!preg_match('/^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,2})?$/D', $value)) {
+            throw new InvalidArgumentException('Enter a signed amount with up to two decimal places within the supported range.');
+        }
+        $negative = str_starts_with($value, '-');
+        $absolute = $negative ? substr($value, 1) : $value;
+        [$whole,$fraction] = array_pad(explode('.', $absolute, 2), 2, '0');
+        $cents = ((int)$whole * 100) + (int)str_pad($fraction, 2, '0');
+        return $negative ? -$cents : $cents;
+    }
+
+    public static function formatCents(int $cents): string
+    {
+        $negative = $cents < 0;
+        $absolute = abs($cents);
+        return ($negative ? '-' : '').intdiv($absolute,100).'.'.str_pad((string)($absolute % 100),2,'0',STR_PAD_LEFT);
+    }
+
     public static function validateJournal(array $lines): array
     {
         if (count($lines) < 2 || count($lines) > 20) {
