@@ -63,6 +63,7 @@ EXPECTED_TABLES = {
     "048_inventory_supplier_invoice_gst_details.sql": 0,
     "049_inventory_supplier_invoice_input_gst_credit.sql": 0,
     "050_student_certificate_register.sql": 1,
+    "051_canteen_meal_subscriptions_attendance.sql": 2,
 }
 
 
