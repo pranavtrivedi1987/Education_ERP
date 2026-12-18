@@ -1121,6 +1121,14 @@ $test('notification delivery retry policy honors each delivery maximum', static 
 });
 
 
+$test('student and parent portal fee balances use exact accounting cents', static function () use ($assert): void {
+    $portal = file_get_contents(__DIR__.'/../app/Core/Portal/PortalController.php');
+    $assert(is_string($portal) && str_contains($portal, 'AccountingPolicy::signedAmountToCents((string)$fee[\'net_amount\'])'), 'Portal demand amounts must use exact decimal-to-cents conversion.');
+    $assert(str_contains($portal, 'AccountingPolicy::signedAmountToCents((string)$fee[\'paid_amount\'])'), 'Portal posted payment totals must use exact decimal-to-cents conversion.');
+    $assert(str_contains($portal, 'AccountingPolicy::formatCents($outstandingCents)'), 'Portal balances must be formatted without floating-point conversion.');
+    $assert(!str_contains($portal, '(float)$fee[\'net_amount\']') && !str_contains($portal, '(float)$fee[\'paid_amount\']'), 'Portal fee display must not convert DECIMAL money through binary floating point.');
+});
+
 $test('institution analytics report policy restricts report keys and date ranges', static function () use ($assert): void {
     $assert(EducationERP\Core\Analytics\AnalyticsReportPolicy::validateReport('students') === 'students', 'Known report keys must be accepted.');
     $assert(EducationERP\Core\Analytics\AnalyticsReportPolicy::validateReport('payroll') === 'payroll', 'Payroll report key must be accepted.');
