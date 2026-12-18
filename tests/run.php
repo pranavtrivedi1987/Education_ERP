@@ -1809,10 +1809,6 @@ $test('homework assignments are institution scoped, subject-bound, draft by defa
     foreach(["'/homework'","'/homework/create'","'/homework/publish'"] as $route) $assert(str_contains($routes,$route),'Missing homework route: '.$route);
 });
 
-fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
-exit($failed > 0 ? 1 : 0);
-
-
 $test('homework submissions enforce linked enrollment scope, private scanned attachments and controlled grading', static function () use ($assert): void {
     $migration=file_get_contents(__DIR__.'/../database/migrations/072_homework_submissions_attachments_grading.sql');
     $controller=file_get_contents(__DIR__.'/../app/Core/Academics/HomeworkSubmissionController.php');
@@ -1835,3 +1831,9 @@ $test('homework submissions enforce linked enrollment scope, private scanned att
     $assert(str_contains($portal,'/homework/submit?institution_id='),'The linked student portal must expose the submission workflow.');
     foreach(["'/homework/submissions'","'/homework/submit'","'/homework/grade'","'/homework/submissions/download'"] as $route)$assert(str_contains($routes,$route),'Missing homework submission route: '.$route);
 });
+
+fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
+exit($failed > 0 ? 1 : 0);
+
+
+
