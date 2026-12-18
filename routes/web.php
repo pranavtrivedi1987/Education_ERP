@@ -291,6 +291,7 @@ return static function (Router $router): void {
 
     $canteen = static fn (): CanteenController => new CanteenController(Connection::connect());
     $router->get('/canteen', static fn (Request $request): Response => $canteen()->index($request));
+    $router->get('/canteen/reports', static fn (Request $request): Response => $canteen()->reports($request));
     $router->post('/canteen/category', static fn (Request $request): Response => $canteen()->createCategory($request));
     $router->post('/canteen/item', static fn (Request $request): Response => $canteen()->createItem($request));
     $router->post('/canteen/session', static fn (Request $request): Response => $canteen()->createSession($request));
