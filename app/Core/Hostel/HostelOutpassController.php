@@ -71,7 +71,7 @@ final class HostelOutpassController
         try{
             $id=$this->id($r,'outpass_id');$decision=$this->input($r,'decision');if(!in_array($decision,['approved','rejected'],true))throw new InvalidArgumentException('Invalid outpass decision.');
             $note=$this->optional($r,'decision_note',500);$this->db->beginTransaction();
-            $o=$this->one('SELECT o.outpass_id,o.approval_status FROM hst_outpasses o INNER JOIN hst_allocations a ON a.tenant_id=o.tenant_id AND a.institution_id=o.institution_id AND a.allocation_id=o.allocation_id AND a.status='checked_in' WHERE o.tenant_id=? AND o.institution_id=? AND o.outpass_id=? FOR UPDATE',[$u->tenantId,$c->institutionId,$id]);
+            $o=$this->one("SELECT o.outpass_id,o.approval_status FROM hst_outpasses o INNER JOIN hst_allocations a ON a.tenant_id=o.tenant_id AND a.institution_id=o.institution_id AND a.allocation_id=o.allocation_id AND a.status='checked_in' WHERE o.tenant_id=? AND o.institution_id=? AND o.outpass_id=? FOR UPDATE",[$u->tenantId,$c->institutionId,$id]);
             if(!$o)throw new InvalidArgumentException('Outpass request not found.');
             HostelOutpassPolicy::validateDecision($o['approval_status'],$decision);
             $q=$this->db->prepare('UPDATE hst_outpasses SET approval_status=?,decision_note=?,decided_by_user_id=?,decided_at=UTC_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND outpass_id=?');
@@ -86,7 +86,7 @@ final class HostelOutpassController
         if(!$this->csrf($r))return Response::html('Invalid session token.',419);$s=$this->scope($r,'hostel.outpasses.gate');if($s instanceof Response)return $s;[$u,$c]=$s;
         try{
             $id=$this->id($r,'outpass_id');$next=$this->input($r,'next_status');if(!in_array($next,['departed','returned'],true))throw new InvalidArgumentException('Invalid gate movement.');
-            $this->db->beginTransaction();$o=$this->one('SELECT o.outpass_id,o.approval_status,o.movement_status FROM hst_outpasses o INNER JOIN hst_allocations a ON a.tenant_id=o.tenant_id AND a.institution_id=o.institution_id AND a.allocation_id=o.allocation_id AND a.status='checked_in' WHERE o.tenant_id=? AND o.institution_id=? AND o.outpass_id=? FOR UPDATE',[$u->tenantId,$c->institutionId,$id]);
+            $this->db->beginTransaction();$o=$this->one("SELECT o.outpass_id,o.approval_status,o.movement_status FROM hst_outpasses o INNER JOIN hst_allocations a ON a.tenant_id=o.tenant_id AND a.institution_id=o.institution_id AND a.allocation_id=o.allocation_id AND a.status='checked_in' WHERE o.tenant_id=? AND o.institution_id=? AND o.outpass_id=? FOR UPDATE",[$u->tenantId,$c->institutionId,$id]);
             if(!$o)throw new InvalidArgumentException('Outpass request not found.');
             HostelOutpassPolicy::validateMovement($o['approval_status'],$o['movement_status'],$next);
             if($next==='departed'){$sql="UPDATE hst_outpasses SET movement_status='departed',departure_by_user_id=?,departed_at=UTC_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND outpass_id=?";$event='hostel.outpass.departed';}
