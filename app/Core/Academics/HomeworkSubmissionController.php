@@ -103,7 +103,7 @@ final class HomeworkSubmissionController
             $body .= '<section><h3>Reviewed submission</h3><p>Marks: ' . $this->e((string) $submission['marks_obtained']) . ' / ' . $this->e((string) $submission['max_marks']) . '</p><p>Feedback: ' . nl2br($this->e((string) ($submission['feedback'] ?? '—'))) . '</p></section>';
         } else {
             $body .= '<form method="post" enctype="multipart/form-data" action="/homework/submit">'
-                . $this->hidden($context) . '<input type="hidden" name="homework_assignment_id" value="' . (int) $assignment['homework_assignment_id'] . '">'
+                . $this->hidden($context) . '<input type="hidden" name="homework_assignment_id" value="' . (int) $assignment['homework_assignment_id'] . '"><input type="hidden" name="student_id" value="' . (int) $enrollment['student_id'] . '">
                 . '<label>Your answer / notes<textarea name="submission_text" maxlength="12000" rows="6">' . $this->e((string) ($submission['submission_text'] ?? '')) . '</textarea></label>'
                 . '<label>Attachment (PDF, JPEG, PNG or WEBP; max 10 MB each)<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"></label>'
                 . '<p>Up to three attachments are allowed. You may update a submission until it is graded; returned work can be resubmitted.</p><button type="submit">Submit homework</button></form>';
@@ -196,7 +196,7 @@ final class HomeworkSubmissionController
             error_log('Homework submission failed: ' . $exception->getMessage());
             return Response::html('The homework submission could not be saved. Check the attachment type and size, then try again.', 422);
         }
-        return Response::redirect('/homework/submit?institution_id=' . $institution . '&homework_assignment_id=' . $assignmentId);
+        return Response::redirect('/homework/submit?institution_id=' . $institution . '&homework_assignment_id=' . $assignmentId . '&student_id=' . (int) $enrollment['student_id']);
     }
 
     public function grade(Request $request): Response
@@ -311,7 +311,8 @@ final class HomeworkSubmissionController
         if ($post && !$this->csrf($request)) return Response::html('Invalid or expired CSRF token.', 419);
         $institution = $this->id($request, 'institution_id');
         $assignmentId = $this->id($request, 'homework_assignment_id');
-        if ($institution < 1 || $assignmentId < 1) return Response::html('Choose an institution and homework assignment.', 400);
+        $studentId = $this->id($request, 'student_id');
+        if ($institution < 1 || $assignmentId < 1 || $studentId < 1) return Response::html('Choose an institution, student and homework assignment.', 400);
         try {
             $context = (new TenantContextResolver($this->db))->forInstitution($user, $institution);
         } catch (AuthorizationException) {
@@ -323,8 +324,8 @@ final class HomeworkSubmissionController
         );
         if ($assignment === null) return Response::html('Published homework assignment not found.', 404);
         $enrollment = $this->one(
-            "SELECT e.enrollment_id,e.student_id FROM portal_account_links l INNER JOIN stu_student_enrollments e ON e.tenant_id=l.tenant_id AND e.institution_id=l.institution_id AND e.student_id=l.student_id AND e.status='active' WHERE l.tenant_id=? AND l.institution_id=? AND l.user_id=? AND l.status='active' AND e.academic_year_id=? AND e.offering_id=? AND e.student_id IN (SELECT s.student_id FROM stu_students s WHERE s.tenant_id=l.tenant_id AND s.student_id=l.student_id AND s.deleted_at IS NULL) ORDER BY e.enrollment_id DESC LIMIT 1",
-            [$user->tenantId, $institution, $user->userId, (int) $assignment['academic_year_id'], (int) $assignment['offering_id']]
+            "SELECT e.enrollment_id,e.student_id FROM portal_account_links l INNER JOIN stu_student_enrollments e ON e.tenant_id=l.tenant_id AND e.institution_id=l.institution_id AND e.student_id=l.student_id AND e.status='active' WHERE l.tenant_id=? AND l.institution_id=? AND l.user_id=? AND l.student_id=? AND l.status='active' AND e.academic_year_id=? AND e.offering_id=? AND EXISTS (SELECT 1 FROM stu_students s WHERE s.tenant_id=l.tenant_id AND s.student_id=l.student_id AND s.deleted_at IS NULL) ORDER BY e.enrollment_id DESC LIMIT 1",
+            [$user->tenantId, $institution, $user->userId, $studentId, (int) $assignment['academic_year_id'], (int) $assignment['offering_id']]
         );
         if ($enrollment === null) return Response::html('This homework is not assigned to a student linked to your active portal account.', 403);
         return [$user, $context, $assignment, $enrollment];
