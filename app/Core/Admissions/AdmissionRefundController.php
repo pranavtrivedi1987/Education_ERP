@@ -31,13 +31,13 @@ final class AdmissionRefundController
             'SELECT p.payment_id,p.payment_number,p.amount,p.currency_code,p.paid_at,m.method_name,'
             . 'COALESCE((SELECT SUM(r.amount) FROM fin_refunds r WHERE r.tenant_id=p.tenant_id AND r.institution_id=p.institution_id AND r.payment_id=p.payment_id AND r.status IN (\'requested\',\'approved\',\'processed\')),0.00) AS reserved_refunds '
             . 'FROM fin_payments p INNER JOIN fin_payment_methods m ON m.tenant_id=p.tenant_id AND m.institution_id=p.institution_id AND m.payment_method_id=p.payment_method_id '
-            . 'WHERE p.tenant_id=? AND p.institution_id=? AND p.status=\'posted\' ORDER BY p.paid_at DESC LIMIT 300',
+            . 'WHERE p.tenant_id=? AND p.institution_id=? AND p.status=\'posted\' AND EXISTS (SELECT 1 FROM fin_payment_allocations fa WHERE fa.tenant_id=p.tenant_id AND fa.institution_id=p.institution_id AND fa.payment_id=p.payment_id) ORDER BY p.paid_at DESC LIMIT 300',
             [$tenant, $institution]
         );
         $refunds = $this->rows(
             'SELECT r.refund_id,r.refund_number,r.amount,r.reason,r.status,r.requested_at,r.processed_at,r.external_reference,p.payment_number,p.currency_code '
             . 'FROM fin_refunds r INNER JOIN fin_payments p ON p.tenant_id=r.tenant_id AND p.institution_id=r.institution_id AND p.payment_id=r.payment_id '
-            . 'WHERE r.tenant_id=? AND r.institution_id=? ORDER BY r.requested_at DESC LIMIT 300',
+            . 'WHERE r.tenant_id=? AND r.institution_id=? AND EXISTS (SELECT 1 FROM fin_payment_allocations fa WHERE fa.tenant_id=r.tenant_id AND fa.institution_id=r.institution_id AND fa.payment_id=r.payment_id) ORDER BY r.requested_at DESC LIMIT 300',
             [$tenant, $institution]
         );
 
@@ -96,7 +96,7 @@ final class AdmissionRefundController
             $amount = $this->moneyInput($request, 'amount');
             $reason = $this->required($request, 'reason', 2000);
             $this->db->beginTransaction();
-            $q = $this->db->prepare('SELECT amount,status FROM fin_payments WHERE tenant_id=? AND institution_id=? AND payment_id=? FOR UPDATE');
+            $q = $this->db->prepare('SELECT p.amount,p.status FROM fin_payments p WHERE p.tenant_id=? AND p.institution_id=? AND p.payment_id=? AND EXISTS (SELECT 1 FROM fin_payment_allocations fa WHERE fa.tenant_id=p.tenant_id AND fa.institution_id=p.institution_id AND fa.payment_id=p.payment_id) FOR UPDATE');
             $q->execute([$tenant, $institution, $paymentId]);
             $payment = $q->fetch(PDO::FETCH_ASSOC);
             if (!$payment || $payment['status'] !== 'posted') throw new \InvalidArgumentException('Refunds can be requested only against a posted payment in this institution.');
@@ -144,7 +144,7 @@ final class AdmissionRefundController
             $tenant = $actor['tenant'];
             $institution = (int) $context->institutionId;
             $this->db->beginTransaction();
-            $q = $this->db->prepare('SELECT r.status,r.payment_id,r.amount,p.status AS payment_status,p.currency_code FROM fin_refunds r INNER JOIN fin_payments p ON p.tenant_id=r.tenant_id AND p.institution_id=r.institution_id AND p.payment_id=r.payment_id WHERE r.tenant_id=? AND r.institution_id=? AND r.refund_id=? FOR UPDATE');
+            $q = $this->db->prepare('SELECT r.status,r.payment_id,r.amount,p.status AS payment_status,p.currency_code FROM fin_refunds r INNER JOIN fin_payments p ON p.tenant_id=r.tenant_id AND p.institution_id=r.institution_id AND p.payment_id=r.payment_id WHERE r.tenant_id=? AND r.institution_id=? AND r.refund_id=? AND EXISTS (SELECT 1 FROM fin_payment_allocations fa WHERE fa.tenant_id=r.tenant_id AND fa.institution_id=r.institution_id AND fa.payment_id=r.payment_id) FOR UPDATE');
             $q->execute([$tenant, $institution, $id]);
             $refund = $q->fetch(PDO::FETCH_ASSOC);
             if (!$refund || $refund['status'] !== 'approved' || $refund['payment_status'] !== 'posted') throw new \InvalidArgumentException('Only approved refunds against posted payments can be processed.');
