@@ -77,7 +77,7 @@ final class PortalController
                     FROM fin_fee_demands d
                     LEFT JOIN fin_payment_allocations pa ON pa.tenant_id=d.tenant_id AND pa.institution_id=d.institution_id AND pa.fee_demand_id=d.fee_demand_id
                     LEFT JOIN fin_payments p ON p.tenant_id=pa.tenant_id AND p.institution_id=pa.institution_id AND p.payment_id=pa.payment_id AND p.status='posted'
-                    LEFT JOIN fin_receipts r ON r.tenant_id=p.tenant_id AND r.institution_id=p.institution_id AND r.payment_id=p.payment_id
+                    LEFT JOIN fin_receipts r ON r.tenant_id=p.tenant_id AND r.institution_id=p.institution_id AND r.payment_id=p.payment_id AND r.status='issued'
                     WHERE d.tenant_id=? AND d.institution_id=? AND d.enrollment_id=?
                     GROUP BY d.fee_demand_id,d.demand_number,d.demand_date,d.due_date,d.currency_code,d.net_amount,d.status
                     ORDER BY d.demand_date DESC,d.fee_demand_id DESC LIMIT 100",[$tenant,$institution,$enrollmentId]);
