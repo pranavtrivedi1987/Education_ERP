@@ -121,9 +121,9 @@ $test('canteen payment amounts enforce exact cents and outstanding balances', st
 });
 
 $test('canteen refunds use dedicated accounting and permission boundaries', static function () use ($assert): void {
-    $assert(EducationERP\\Core\\Accounting\\AccountingSourcePolicy::supports('canteen_refund'), 'Canteen refund accounting source must be supported.');
-    $assert(EducationERP\\Core\\Accounting\\AccountingSourcePolicy::validMapping('canteen_refund','expense','asset'), 'Canteen refund must debit an income/expense account and credit cash/bank.');
-    $assert(!EducationERP\\Core\\Accounting\\AccountingSourcePolicy::validMapping('canteen_refund','asset','income'), 'Canteen refund must reject collection-style mappings.');
+    $assert(EducationERP\Core\Accounting\AccountingSourcePolicy::supports('canteen_refund'), 'Canteen refund accounting source must be supported.');
+    $assert(EducationERP\Core\Accounting\AccountingSourcePolicy::validMapping('canteen_refund','expense','asset'), 'Canteen refund must debit an income/expense account and credit cash/bank.');
+    $assert(!EducationERP\Core\Accounting\AccountingSourcePolicy::validMapping('canteen_refund','asset','income'), 'Canteen refund must reject collection-style mappings.');
     $controller = file_get_contents(__DIR__.'/../app/Core/Canteen/CanteenRefundController.php');
     $canteen = file_get_contents(__DIR__.'/../app/Core/Canteen/CanteenController.php');
     $routes = file_get_contents(__DIR__.'/../routes/web.php');
