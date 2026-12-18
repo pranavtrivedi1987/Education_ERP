@@ -30,7 +30,7 @@ final class GstComplianceController
             COALESCE((SELECT SUM(l.cgst_amount) FROM fin_gst_outward_supply_lines l WHERE l.tenant_id=r.tenant_id AND l.institution_id=r.institution_id AND l.gst_return_id=r.gst_return_id),0) AS output_cgst,
             COALESCE((SELECT SUM(l.sgst_amount) FROM fin_gst_outward_supply_lines l WHERE l.tenant_id=r.tenant_id AND l.institution_id=r.institution_id AND l.gst_return_id=r.gst_return_id),0) AS output_sgst,
             COALESCE((SELECT SUM(l.igst_amount) FROM fin_gst_outward_supply_lines l WHERE l.tenant_id=r.tenant_id AND l.institution_id=r.institution_id AND l.gst_return_id=r.gst_return_id),0) AS output_igst,
-            COALESCE((SELECT SUM(i.eligible_itc_amount) FROM inv_supplier_invoices i WHERE i.tenant_id=r.tenant_id AND i.institution_id=r.institution_id AND i.status='verified' AND i.itc_status='eligible' AND YEAR(i.invoice_date)=CAST(LEFT(r.financial_year,4) AS UNSIGNED)+IF(MONTH(i.invoice_date)<4,1,0) AND MONTH(i.invoice_date)=r.tax_period_month),0) AS eligible_itc
+            CASE WHEN r.return_type='GSTR3B' THEN COALESCE((SELECT SUM(i.eligible_itc_amount) FROM inv_supplier_invoices i WHERE i.tenant_id=r.tenant_id AND i.institution_id=r.institution_id AND i.status='verified' AND i.itc_status='eligible' AND YEAR(i.invoice_date)=CAST(LEFT(r.financial_year,4) AS UNSIGNED)+IF(MONTH(i.invoice_date)<4,1,0) AND MONTH(i.invoice_date)=r.tax_period_month),0) ELSE 0 END AS eligible_itc
             FROM fin_gst_returns r WHERE r.tenant_id=? AND r.institution_id=? ORDER BY r.financial_year DESC,r.tax_period_month DESC,r.return_type LIMIT 200",[$tenant,$institution]);
 
         $canManage=$this->allows($user,$context,'finance.gst.manage');$canFile=$this->allows($user,$context,'finance.gst.file');
