@@ -78,7 +78,7 @@ EXPECTED_TABLES = {
     "063_hostel_maintenance_register.sql": 1,
     "064_hostel_room_inspections.sql": 2,
     "065_hostel_inspection_maintenance_links.sql": 1,
-    "066_gst_return_workpapers.sql": 2,
+    "066_gst_return_workpapers.sql": 2,\n    "067_tds_deductions_challans_returns.sql": 4,
 }
 
 
