@@ -603,3 +603,10 @@ The general ledger presents an institution-scoped income statement for a selecte
 - Prevents overlapping pending or approved requests for the same enrollment; records approval or rejection decisions and optional notes.
 - Adds separate view and decision permissions for institution administrators. Requests and decisions are recorded in the system audit log.
 - Approved requests are shown in the portal and review register; finalized attendance is not automatically overwritten.
+
+### 074 — Staff self-service profile change requests
+
+- Adds institution-scoped employee requests to update their own work email and/or phone number.
+- Requires a reason, validates supplied contact details, and permits only one pending request per employee.
+- Institution administrators review and approve or reject requests with an optional decision note; staff records change only after approval.
+- Adds a dedicated review permission, tenant/institution/staff/requester/reviewer foreign keys, audit events, and staff-portal request history.
