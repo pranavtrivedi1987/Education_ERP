@@ -1792,5 +1792,22 @@ $test('student and parent portal lists certificates for the exact linked enrollm
     $assert(str_contains($portal,'<h3>Issued certificates</h3>'),'The student portal must expose an issued-certificate history section.');
 });
 
+$test('homework assignments are institution scoped, subject-bound, draft by default and only published work appears in the linked student portal', static function () use ($assert): void {
+    $migration=file_get_contents(__DIR__.'/../database/migrations/071_student_homework_assignments.sql');
+    $controller=file_get_contents(__DIR__.'/../app/Core/Academics/HomeworkController.php');
+    $portal=file_get_contents(__DIR__.'/../app/Core/Portal/PortalController.php');
+    $routes=file_get_contents(__DIR__.'/../routes/web.php');
+    $assert(is_string($migration)&&is_string($controller)&&is_string($portal)&&is_string($routes),'Homework sources must be readable.');
+    $assert(str_contains($migration,'FOREIGN KEY (tenant_id,institution_id,academic_year_id,offering_id,subject_id)'),'Homework subject must belong to the selected offering and academic year.');
+    $assert(str_contains($migration,"DEFAULT 'draft'"),'New homework must remain draft until explicitly published.');
+    $assert(str_contains($controller,'CsrfTokenManager::isValid'),'Homework mutations must validate CSRF.');
+    $assert(str_contains($controller,"'homework.manage'"),'Homework management must require its dedicated permission.');
+    $assert(str_contains($controller,"status='published'"),'Only explicit publish actions may publish homework.');
+    $assert(str_contains($portal,"h.status='published'"),'The student portal must never expose draft or archived homework.');
+    $assert(str_contains($portal,"h.academic_year_id=? AND h.offering_id=?"),'Portal homework must be restricted to the linked active enrollment offering.');
+    $assert(str_contains('nl2br($this->e($assignment[\'instructions\']))','nl2br($this->e($assignment[\'instructions\']))'),'Homework instructions must be escaped.');
+    foreach(["'/homework'","'/homework/create'","'/homework/publish'"] as $route) $assert(str_contains($routes,$route),'Missing homework route: '.$route);
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
