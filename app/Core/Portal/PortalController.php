@@ -125,7 +125,7 @@ final class PortalController
                     $present=$result['result_status']==='present'&&$result['marks_obtained']!==null;
                     $marks=$present?number_format((float)$result['marks_obtained'],2).' / '.number_format((float)$result['maximum_marks'],2):ucfirst($result['result_status']);
                     $passing=$result['passing_marks']!==null?number_format((float)$result['passing_marks'],2):'—';
-                    $outcome=$present?((float)$result['marks_obtained']>=(float)$result['passing_marks']?'Pass':'Below passing marks'):'—';
+                    $outcome=$present&&$result['passing_marks']!==null?((float)$result['marks_obtained']>=(float)$result['passing_marks']?'Pass':'Below passing marks'):'—';
                     $body.='<tr><td>'.$this->e($result['exam_name']).'</td><td>'.$this->e($result['exam_date']).'</td><td>'.$this->e($result['subject_name']).'</td><td>'.$this->e(ucfirst($result['result_status'])).'</td><td>'.$this->e($marks).'</td><td>'.$this->e($passing).'</td><td>'.$this->e($outcome).'</td><td>'.$this->e((string)($result['remarks']??'—')).'</td></tr>';
                 }
                 if($results===[]) $body.='<tr><td colspan="8">No published results are available.</td></tr>';
