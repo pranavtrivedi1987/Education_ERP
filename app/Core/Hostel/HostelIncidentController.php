@@ -32,7 +32,7 @@ final class HostelIncidentController
         }
         $h.='<h2>Incident records</h2><table><tr><th>Incident</th><th>Resident</th><th>Severity</th><th>Occurred</th><th>Status</th><th>Resolution notes</th><th>Actions</th></tr>';
         foreach($rows as $x){
-            $h.='<tr><td>#'.(int)$x['incident_id'].' — '.$this->e($x['category'].' / '.$x['title']).'<br>'.$this->e($x['description']).'</td><td>'.$this->e($x['student_number'].' — '.$x['first_name'].' '.$x['last_name']).'</td><td>'.$this->e($x['severity']).'</td><td>'.$this->e($x['occurred_at']).'</td><td>'.$this->e($x['status']).'</td><td>'.$this->e((string)($x['resolution_notes']??'—')).'</td><td>';
+            $h.='<tr><td>#'.(int)$x['incident_id'].' — '.$this->e($x['category'].' / '.$x['title']).'<br>'.$this->e($x['description']).'</td><td>'.$this->e($x['student_number'].' — '.$x['first_name'].' '.$x['last_name']).'</td><td>'.$this->e($x['severity']).'</td><td>'.$this->e($x['occurred_at']).'</td><td>'.$this->e($x['status']).'</td><td>'.$this->e((string)($x['resolution_notes']??'—')).($x['closure_notes']?' / Closure: '.$this->e($x['closure_notes']):'').'</td><td>';
             if(in_array($x['status'],['open','investigating'],true)&&$this->allows($u,$c,'hostel.incidents.manage')){
                 if($x['status']==='open')$h.=$this->actionForm($c,(int)$x['incident_id'],'investigating','Start investigation');
             }
@@ -73,7 +73,7 @@ final class HostelIncidentController
             if(!$x)throw new InvalidArgumentException('Incident record not found.');
             HostelIncidentPolicy::validateTransition($x['status'],$next,$notes);
             if($next==='resolved')$sql="UPDATE hst_incidents SET status='resolved',resolution_notes=?,resolved_by_user_id=?,resolved_at=UTC_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND incident_id=?";
-            elseif($next==='closed')$sql="UPDATE hst_incidents SET status='closed',resolution_notes=?,closed_by_user_id=?,closed_at=UTC_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND incident_id=?";
+            elseif($next==='closed')$sql="UPDATE hst_incidents SET status='closed',closure_notes=?,closed_by_user_id=?,closed_at=UTC_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND incident_id=?";
             else $sql="UPDATE hst_incidents SET status='investigating',assigned_to_user_id=? WHERE tenant_id=? AND institution_id=? AND incident_id=?";
             $q=$this->db->prepare($sql);$q->execute($next==='investigating'?[$u->userId,$u->tenantId,$c->institutionId,$id]:[$notes,$u->userId,$u->tenantId,$c->institutionId,$id]);
             $this->audit($u->tenantId,$c->institutionId,$u->userId,'hostel.incident.'.$next,$id);$this->db->commit();
