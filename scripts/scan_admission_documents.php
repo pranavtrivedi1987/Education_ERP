@@ -22,8 +22,9 @@ if ($scanner === '' || !is_executable($scanner) || !function_exists('proc_open')
 $db = Connection::connect();
 $admissionStorage = new AdmissionDocumentStorage();
 $transportStorage = new TransportComplianceStorage();
+$homeworkStorage = new HomeworkSubmissionStorage();
 $pending = $db->query(
-    "SELECT file_id,tenant_id,owner_module,storage_key,checksum_sha256 FROM sys_file_registry WHERE owner_module IN ('admissions','transport') AND scan_status='pending' ORDER BY created_at LIMIT 100"
+    "SELECT file_id,tenant_id,owner_module,storage_key,checksum_sha256 FROM sys_file_registry WHERE owner_module IN ('admissions','transport','homework') AND scan_status='pending' ORDER BY created_at LIMIT 100"
 )->fetchAll(PDO::FETCH_ASSOC);
 
 $clean = 0;
@@ -35,6 +36,7 @@ foreach ($pending as $file) {
     $storage = match ((string) $file['owner_module']) {
         'admissions' => $admissionStorage,
         'transport' => $transportStorage,
+        'homework' => $homeworkStorage,
         default => null,
     };
     $path = $storage?->resolve((string) $file['storage_key']);
