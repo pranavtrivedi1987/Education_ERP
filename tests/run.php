@@ -1719,9 +1719,9 @@ $test('staff self-service payroll and payslip totals use exact cents without flo
     $portal=file_get_contents(__DIR__.'/../app/Core/Staff/StaffSelfServiceController.php');
     $policy=file_get_contents(__DIR__.'/../app/Core/Staff/StaffPayrollMoneyPolicy.php');
     $assert(is_string($portal)&&is_string($policy),'Staff self-service payroll sources must be readable.');
-    $assert(str_contains($portal,"StaffPayrollMoneyPolicy::toCents((string)$v['net_amount'])"),'Payslip net must be converted to integer cents.');
-    $assert(str_contains($portal,"StaffPayrollMoneyPolicy::toCents((string)$v['paid_total'])"),'Paid payroll totals must be converted to integer cents.');
-    $assert(str_contains($portal,"StaffPayrollMoneyPolicy::toCents((string)$p['amount'])"),'Payslip payment history must sum integer cents.');
+    $assert(str_contains($portal,"StaffPayrollMoneyPolicy::toCents((string)\$v['net_amount'])"),'Payslip net must be converted to integer cents.');
+    $assert(str_contains($portal,"StaffPayrollMoneyPolicy::toCents((string)\$v['paid_total'])"),'Paid payroll totals must be converted to integer cents.');
+    $assert(str_contains($portal,"StaffPayrollMoneyPolicy::toCents((string)\$p['amount'])"),'Payslip payment history must sum integer cents.');
     $assert(str_contains($portal,'StaffPayrollMoneyPolicy::formatCents(max(0,$net-$paid))'),'Outstanding payroll must be calculated and formatted in cents.');
     $assert(str_contains($portal,'StaffPayrollMoneyPolicy::formatCents($paidCents)'),'Payslip payment totals must be formatted from cents.');
     $assert(str_contains($portal,'StaffPayrollMoneyPolicy::formatCents(StaffPayrollMoneyPolicy::toCents($amount),true)'),'Every displayed staff portal amount must use exact decimal conversion and formatting.');
