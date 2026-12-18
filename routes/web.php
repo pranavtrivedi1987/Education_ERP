@@ -23,6 +23,8 @@ use EducationERP\Core\Portal\PortalController;
 use EducationERP\Core\Communications\CommunicationController;
 use EducationERP\Core\Finance\StudentFinanceController;
 use EducationERP\Core\Finance\GstComplianceController;
+use EducationERP\Core\Finance\TdsComplianceController;
+use EducationERP\Core\Finance\PfComplianceController;
 use EducationERP\Core\Library\LibraryController;
 use EducationERP\Core\Inventory\InventoryController;
 use EducationERP\Core\Inventory\SupplierGstReportController;
@@ -188,6 +190,7 @@ return static function (Router $router): void {
 
     $gstCompliance = static fn (): GstComplianceController => new GstComplianceController(Connection::connect());
     $tdsCompliance = static fn (): TdsComplianceController => new TdsComplianceController(Connection::connect());
+    $pfCompliance = static fn (): PfComplianceController => new PfComplianceController(Connection::connect());
     $router->get('/finance/gst', static fn (Request $request): Response => $gstCompliance()->index($request));
     $router->post('/finance/gst/create', static fn (Request $request): Response => $gstCompliance()->create($request));
     $router->post('/finance/gst/line', static fn (Request $request): Response => $gstCompliance()->addLine($request));
@@ -200,6 +203,13 @@ return static function (Router $router): void {
     $router->post('/finance/tds/return', static fn (Request $request): Response => $tdsCompliance()->createReturn($request));
     $router->post('/finance/tds/review', static fn (Request $request): Response => $tdsCompliance()->review($request));
     $router->post('/finance/tds/file', static fn (Request $request): Response => $tdsCompliance()->fileReturn($request));
+    $router->get('/finance/pf', static fn (Request $request): Response => $pfCompliance()->index($request));
+    $router->post('/finance/pf/contribution', static fn (Request $request): Response => $pfCompliance()->contribution($request));
+    $router->post('/finance/pf/challan', static fn (Request $request): Response => $pfCompliance()->challan($request));
+    $router->post('/finance/pf/allocate', static fn (Request $request): Response => $pfCompliance()->allocate($request));
+    $router->post('/finance/pf/ecr', static fn (Request $request): Response => $pfCompliance()->createEcr($request));
+    $router->post('/finance/pf/review', static fn (Request $request): Response => $pfCompliance()->review($request));
+    $router->post('/finance/pf/file', static fn (Request $request): Response => $pfCompliance()->fileEcr($request));
 
     $staff = static fn (): StaffController => new StaffController(Connection::connect());
     $router->get('/staff', static fn (Request $request): Response => $staff()->index($request));
