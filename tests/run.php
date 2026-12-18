@@ -1233,6 +1233,34 @@ $test('student and parent portal fee balances use exact accounting cents', stati
     $assert(!str_contains($portal, '(float)$fee[\'net_amount\']') && !str_contains($portal, '(float)$fee[\'paid_amount\']'), 'Portal fee display must not convert DECIMAL money through binary floating point.');
 });
 
+$test('institution analytics dashboard provides permission-scoped monthly trends', static function () use ($assert): void {
+    $dashboard = file_get_contents(__DIR__ . '/../app/Core/Analytics/InstitutionDashboardController.php');
+    $routes = file_get_contents(__DIR__ . '/../routes/web.php');
+    $assert(is_string($dashboard) && is_string($routes), 'Analytics dashboard source files must be readable.');
+    foreach ([
+        'Student enrolments',
+        'Student attendance rate',
+        'Fee collections',
+        'Staff attendance rate',
+        'Finalized payroll',
+    ] as $series) {
+        $assert(str_contains($dashboard, $series), 'Missing dashboard trend series: ' . $series);
+    }
+    foreach ([
+        "student.records.view",
+        "attendance.view",
+        "admission.finance.view",
+        "staff.attendance.view",
+        "staff.payroll.view",
+    ] as $permission) {
+        $assert(str_contains($dashboard, $permission), 'Dashboard trend must respect its source permission: ' . $permission);
+    }
+    $assert(str_contains($dashboard, 'ORDER BY period DESC LIMIT 24'), 'Monthly trend queries must have a bounded 24-month result window.');
+    $assert(str_contains($dashboard, 'role="img"') && str_contains($dashboard, '<table>'), 'Trend charts must provide accessible text and tabular values.');
+    $assert(str_contains($dashboard, 'AnalyticsReportPolicy::validateDateRange'), 'Dashboard dates must use the shared historical range policy.');
+    $assert(str_contains($routes, "'/analytics/dashboard'"), 'Institution analytics dashboard route must remain registered.');
+});
+
 $test('institution analytics report policy restricts report keys and date ranges', static function () use ($assert): void {
     $assert(EducationERP\Core\Analytics\AnalyticsReportPolicy::validateReport('students') === 'students', 'Known report keys must be accepted.');
     $assert(EducationERP\Core\Analytics\AnalyticsReportPolicy::validateReport('payroll') === 'payroll', 'Payroll report key must be accepted.');
