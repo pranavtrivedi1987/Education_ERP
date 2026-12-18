@@ -420,7 +420,17 @@ The current sequence is executed by CI against a fresh MariaDB 10.11 service, wi
 - Confirm separate view, account management, journal creation, posting, and reversal permissions with administrator grants.
 - Test CSRF rejection, institution isolation, duplicate account codes, unbalanced journals, invalid status transitions, and audit events.
 - Bank reconciliation, payment allocation automation, financial statements, tax/statutory reporting, and production data changes are not included in this foundation.
-\n\n### 039 — Accounting ledger foundation\n\n- Three institution-scoped tables: chart of accounts, journal headers, and journal lines.\n- Double-entry validation requires at least two lines, one positive debit or credit per line, and equal totals to the cent.\n- Draft journals can be posted once; posted vouchers are immutable. Reversals create a separate posted voucher with debit and credit sides swapped.\n- Trial balance and recent ledger activity use posted entries; reversal vouchers offset the original posted amounts.\n- Five accounting permissions are separately provisioned to system tenant and institution administrator roles.\n- Bank reconciliation, financial statements, statutory reporting, and live payment automation are not included in this foundation.\n
+
+
+### 039 — Accounting ledger foundation
+
+- Three institution-scoped tables: chart of accounts, journal headers, and journal lines.
+- Double-entry validation requires at least two lines, one positive debit or credit per line, and equal totals to the cent.
+- Draft journals can be posted once; posted vouchers are immutable. Reversals create a separate posted voucher with debit and credit sides swapped.
+- Trial balance and recent ledger activity use posted entries; reversal vouchers offset the original posted amounts.
+- Five accounting permissions are separately provisioned to system tenant and institution administrator roles.
+- Bank reconciliation, financial statements, statutory reporting, and live payment automation are not included in this foundation.
+
 ### 040 — Accounting source integration
 
 - Adds institution-scoped mappings from student/admission fee collections, transport collections, payroll payments, and processed fee refunds to debit and credit ledger accounts.
@@ -542,3 +552,12 @@ The general ledger presents an institution-scoped income statement for a selecte
 - Processing records an idempotent `canteen_refund` accounting source event. Configure its mapping to debit the appropriate income/expense account and credit the cash/bank asset account.
 - Canteen order balances and settlement reports deduct processed refunds; the payment register shows gross, refunded, and net amounts. Requested or approved refunds do not reduce balances until marked processed.
 - No historical refunds are fabricated or automatically backfilled.
+
+
+### 067 — TDS deductions, challans and quarterly returns
+
+- Adds institution-scoped salary TDS deduction records linked to finalized payroll items, with PAN, section, payment date, financial year, quarter, taxable amount, rate and tax/surcharge/cess breakdown.
+- Adds challan evidence and controlled allocations from challans to individual deductions. Row locks and balance checks prevent allocating beyond the challan amount or the deduction amount; allocation and deduction records are institution-scoped.
+- Adds quarterly 24Q, 26Q, 27Q and 27EQ return workpapers with draft → reviewed → filed transitions and acknowledgement evidence.
+- Adds separate view, manage and filing permissions for finance administrators.
+- This is a preparation and evidence register. It does not calculate statutory TDS liability or submit challans/returns to government systems; amounts and tax treatment require review by the institution's tax professional.

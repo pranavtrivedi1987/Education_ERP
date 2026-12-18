@@ -23,10 +23,17 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(188, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(192, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(67, $migrationCount, 'The migration registry and all sixty-six numbered migrations must be recorded.');
+assertSameValue(68, $migrationCount, 'The migration registry and all sixty-seven numbered migrations must be recorded.');
+
+$tdsTables = $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('fin_tds_deductions','fin_tds_challans','fin_tds_challan_allocations','fin_tds_returns')")->fetchColumn();
+assertSameValue(4, (int)$tdsTables, 'TDS deduction, challan, allocation and return tables are incomplete.');
+$tdsPermissions = $pdo->query("SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('finance.tds.view','finance.tds.manage','finance.tds.file')")->fetchColumn();
+assertSameValue(3, (int)$tdsPermissions, 'TDS compliance permissions are incomplete.');
+$tdsFk = $pdo->query("SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='fin_tds_challan_allocations' AND referenced_table_name IS NOT NULL")->fetchColumn();
+assertSameValue(3, (int)$tdsFk, 'TDS challan allocation foreign keys are incomplete.');
 
 $allocationTable = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='inv_supplier_payment_allocations'")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['inv_supplier_payment_allocations'], $allocationTable, 'Supplier invoice payment allocation table is missing.');
