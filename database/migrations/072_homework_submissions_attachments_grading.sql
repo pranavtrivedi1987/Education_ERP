@@ -95,8 +95,7 @@ ON DUPLICATE KEY UPDATE
     is_active=VALUES(is_active);
 
 INSERT IGNORE INTO auth_role_permissions (tenant_id,role_id,permission_id)
-SELECT r.tenant_id,r.role_id,p.permission_id
-FROM auth_roles r
-INNER JOIN auth_permissions p ON p.permission_key='homework.grade'
-WHERE r.role_key IN ('tenant_admin','institution_admin')
-  AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL;
+SELECT rp.tenant_id,rp.role_id,grade.permission_id
+FROM auth_role_permissions rp
+INNER JOIN auth_permissions manage ON manage.permission_id=rp.permission_id AND manage.permission_key='homework.manage'
+INNER JOIN auth_permissions grade ON grade.permission_key='homework.grade';
