@@ -563,3 +563,11 @@ The general ledger presents an institution-scoped income statement for a selecte
 - Adds quarterly 24Q, 26Q, 27Q and 27EQ return workpapers with draft → reviewed → filed transitions and acknowledgement evidence.
 - Adds separate view, manage and filing permissions for finance administrators.
 - This is a preparation and evidence register. It does not calculate statutory TDS liability or submit challans/returns to government systems; amounts and tax treatment require review by the institution's tax professional.
+
+
+### 069 — ESI contributions, challans and monthly returns
+
+- Adds institution-scoped employee insurance records linked to finalized payroll items, with wage month, insurance number, wage base and manually reviewed employee/employer contribution amounts.
+- Adds ESIC challan evidence and controlled allocations. Row locks and balance checks prevent over-allocation against either the challan or individual contribution.
+- Adds monthly return workpapers with draft → reviewed → filed evidence states and separate view, manage and filing permissions.
+- This is an evidence and preparation register. It does not determine statutory coverage, calculate legal contribution rates, generate an ESIC upload file or submit to ESIC; confirm eligibility and amounts with the institution's ESI professional.
