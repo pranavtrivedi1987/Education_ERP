@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(186, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(188, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(66, $migrationCount, 'The migration registry and all sixty-five numbered migrations must be recorded.');
+assertSameValue(68, $migrationCount, 'The migration registry and all sixty-seven numbered migrations must be recorded.');
 
 $allocationTable = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='inv_supplier_payment_allocations'")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['inv_supplier_payment_allocations'], $allocationTable, 'Supplier invoice payment allocation table is missing.');
@@ -112,6 +112,14 @@ sort($inventoryTables, SORT_STRING);
 assertSameValue(['inv_categories','inv_items','inv_locations','inv_purchase_order_lines','inv_purchase_orders','inv_stock_transaction_lines','inv_stock_transactions','inv_supplier_invoices','inv_supplier_payment_allocations','inv_supplier_payments','inv_suppliers'], $inventoryTables, 'Inventory management tables are incomplete.');
 $inventoryPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'inventory.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['inventory.catalog.manage','inventory.catalog.view','inventory.purchases.approve','inventory.purchases.manage','inventory.purchases.view','inventory.stock.adjust','inventory.stock.issue','inventory.stock.return','inventory.stock.view'], $inventoryPermissions, 'Inventory permissions are incomplete.');
+$gstTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('fin_gst_returns','fin_gst_outward_supply_lines') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['fin_gst_outward_supply_lines','fin_gst_returns'], $gstTables, 'GST return workpaper tables are incomplete.');
+$gstPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'finance.gst.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['finance.gst.file','finance.gst.manage','finance.gst.view'], $gstPermissions, 'GST compliance permissions are incomplete.');
+$gstReturnForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='fin_gst_returns' AND REFERENCED_TABLE_NAME IS NOT NULL")->fetchColumn();
+assertSameValue(4, $gstReturnForeignKeys, 'GST returns must enforce institution and preparer/reviewer/filer references.');
+$gstLineForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='fin_gst_outward_supply_lines' AND REFERENCED_TABLE_NAME IS NOT NULL")->fetchColumn();
+assertSameValue(2, $gstLineForeignKeys, 'GST outward lines must enforce parent return and actor references.');
 $inventoryStockForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='inv_stock_transaction_lines' AND CONSTRAINT_NAME IN ('fk_inv_stock_line_transaction','fk_inv_stock_line_item','fk_inv_stock_line_location') AND REFERENCED_TABLE_NAME IS NOT NULL")->fetchColumn();
 assertSameValue(3, $inventoryStockForeignKeys, 'Stock movement lines must enforce institution-scoped transaction, item and location references.');
 $inventoryPurchaseForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='inv_purchase_order_lines' AND CONSTRAINT_NAME IN ('fk_inv_po_line_order','fk_inv_po_line_item') AND REFERENCED_TABLE_NAME IS NOT NULL")->fetchColumn();
