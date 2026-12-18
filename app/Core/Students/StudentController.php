@@ -91,7 +91,13 @@ final class StudentController
         }
         if ($canViewCertificates||$canIssueCertificates) {
         $body .= '</section><section><h2>Certificates</h2><p>Issued certificates are recorded against this institution and enrollment. Issued records are retained; contact an administrator for any correction.</p><table><tr><th>Number</th><th>Type</th><th>Issue date</th><th>Purpose</th><th>Status</th><th></th></tr>';
-        foreach ($certificates as $certificate) $body .= '<tr><td>' . $this->e($certificate['certificate_number']) . '</td><td>' . $this->e(ucfirst($certificate['certificate_type'])) . '</td><td>' . $this->e($certificate['issue_date']) . '</td><td>' . $this->e($certificate['purpose']) . '</td><td>' . ($certificate['revoked_at'] === null ? 'Issued' : 'Revoked') . '</td><td>' . ($this->allows($user,$context,'student.certificates.view') ? '<a href="/students/certificates/view?institution_id='.$institution.'&certificate_id='.(int)$certificate['certificate_id'].'">Print / view</a>' : '—') . '</td></tr>';
+        foreach ($certificates as $certificate) {
+            $action = $this->allows($user,$context,'student.certificates.view') ? '<a href="/students/certificates/view?institution_id='.$institution.'&certificate_id='.(int)$certificate['certificate_id'].'">Print / view</a>' : '—';
+            if ($certificate['revoked_at'] === null && $this->allows($user,$context,'student.certificates.revoke')) {
+                $action .= '<form method="post" action="/students/certificates/revoke"><input type="hidden" name="csrf_token" value="'.$this->e(CsrfTokenManager::token()).'"><input type="hidden" name="institution_id" value="'.$institution.'"><input type="hidden" name="student_id" value="'.$studentId.'"><input type="hidden" name="certificate_id" value="'.(int)$certificate['certificate_id'].'"><label>Revocation reason <input name="revocation_reason" maxlength="500" required></label><button type="submit">Revoke</button></form>';
+            }
+            $body .= '<tr><td>'.$this->e($certificate['certificate_number']).'</td><td>'.$this->e(ucfirst($certificate['certificate_type'])).'</td><td>'.$this->e($certificate['issue_date']).'</td><td>'.$this->e($certificate['purpose']).'</td><td>'.($certificate['revoked_at']===null?'Issued':'Revoked').'</td><td>'.$action.'</td></tr>';
+        }
         if ($certificates === []) $body .= '<tr><td colspan="6">No certificates issued.</td></tr>';
         $body .= '</table>';
         if ($canIssueCertificates) {
@@ -140,6 +146,36 @@ final class StudentController
             if($this->db->inTransaction())$this->db->rollBack();
             error_log('Student certificate issuance failed: '.$e->getMessage());
             return Response::html($e instanceof \InvalidArgumentException?$this->e($e->getMessage()):'Unable to issue the student certificate.',422);
+        }
+        return Response::redirect('/students/view?institution_id='.$institution.'&student_id='.$studentId);
+    }
+
+    public function revokeCertificate(Request $request): Response
+    {
+        $scope=$this->scope($request,'student.certificates.revoke',true);
+        if($scope instanceof Response)return $scope;
+        [$user,$context]=$scope;
+        $tenant=$user->tenantId;
+        $institution=(int)$context->institutionId;
+        $studentId=$this->id($request,'student_id');
+        $certificateId=$this->id($request,'certificate_id');
+        try {
+            $reason=StudentCertificatePolicy::validateRevocationReason($this->input($request,'revocation_reason'));
+            if($studentId<1||$certificateId<1)throw new \\InvalidArgumentException('Select a valid certificate.');
+            $this->db->beginTransaction();
+            $q=$this->db->prepare('SELECT certificate_id,revoked_at FROM stu_student_certificates WHERE tenant_id=? AND institution_id=? AND student_id=? AND certificate_id=? FOR UPDATE');
+            $q->execute([$tenant,$institution,$studentId,$certificateId]);
+            $certificate=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$certificate)throw new \\InvalidArgumentException('Certificate not found for this student and institution.');
+            if($certificate['revoked_at']!==null)throw new \\InvalidArgumentException('This certificate has already been revoked.');
+            $q=$this->db->prepare('UPDATE stu_student_certificates SET revoked_at=UTC_TIMESTAMP(6),revoked_by_user_id=?,revocation_reason=? WHERE tenant_id=? AND institution_id=? AND student_id=? AND certificate_id=? AND revoked_at IS NULL');
+            $q->execute([$user->userId,$reason,$tenant,$institution,$studentId,$certificateId]);
+            if($q->rowCount()!==1)throw new \\RuntimeException('Certificate revocation could not be saved.');
+            $this->db->commit();
+        } catch(\\Throwable $e) {
+            if($this->db->inTransaction())$this->db->rollBack();
+            error_log('Student certificate revocation failed: '.$e->getMessage());
+            return Response::html($e instanceof \\InvalidArgumentException?$this->e($e->getMessage()):'Unable to revoke the student certificate.',422);
         }
         return Response::redirect('/students/view?institution_id='.$institution.'&student_id='.$studentId);
     }
