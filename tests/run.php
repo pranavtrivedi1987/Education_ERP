@@ -1199,6 +1199,22 @@ $test('external notification recipient encryption authenticates ciphertext and f
 });
 
 
+$test('communication delivery monitoring records provider attempts and protects scoped retries', static function () use ($assert): void {
+    $migration=file_get_contents(__DIR__.'/../database/migrations/075_communication_delivery_monitoring.sql');
+    $controller=file_get_contents(__DIR__.'/../app/Core/Communications/NotificationDeliveryMonitoringController.php');
+    $worker=file_get_contents(__DIR__.'/../app/Core/Communications/NotificationDeliveryWorker.php');
+    $routes=file_get_contents(__DIR__.'/../routes/web.php');
+    $assert(is_string($migration)&&is_string($controller)&&is_string($worker)&&is_string($routes),'Delivery monitoring source files must be readable.');
+    $assert(str_contains($migration,'sys_notification_delivery_attempts')&&str_contains($migration,'FOREIGN KEY (tenant_id,delivery_id)'),'Attempt history must have a tenant-scoped delivery foreign key.');
+    foreach(['notifications.delivery.view','notifications.delivery.retry'] as $permission)$assert(str_contains($migration,$permission),'Missing delivery permission: '.$permission);
+    $assert(str_contains($worker,'startAttempt')&&str_contains($worker,'finishAttempt'),'The worker must record each provider attempt outcome.');
+    $assert(str_contains($controller,'notifications.delivery.view')&&str_contains($controller,'notifications.delivery.retry'),'Monitoring and retries must require dedicated permissions.');
+    $assert(str_contains($controller, "\$row['status']!=='failed'"),'Manual retry must be restricted to failed deliveries.');
+    $assert(str_contains($controller,'n.institution_id=?')&&str_contains($controller,'$user->tenantId'),'Delivery queries and retry actions must be tenant/institution scoped.');
+    $assert(str_contains($controller,'notification.delivery.retried')&&str_contains($controller,'sys_audit_logs'),'Manual retries must be audited.');
+    foreach(["'/communications/deliveries'","'/communications/deliveries/history'","'/communications/deliveries/retry'"] as $route)$assert(str_contains($routes,$route),'Missing delivery monitoring route: '.$route);
+});
+
 $test('notification delivery retry policy honors each delivery maximum', static function () use ($assert): void {
     $policy=EducationERP\Core\Communications\NotificationDeliveryPolicy::class;
     $assert(!$policy::attemptsExhausted(1,5),'A delivery below its retry limit must remain retryable.');

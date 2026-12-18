@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(209, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(210, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(75, $migrationCount, 'The migration registry and all seventy-four numbered migrations must be recorded.');
+assertSameValue(76, $migrationCount, 'The migration registry and all seventy-five numbered migrations must be recorded.');
 
 $tdsTables = $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('fin_tds_deductions','fin_tds_challans','fin_tds_challan_allocations','fin_tds_returns')")->fetchColumn();
 assertSameValue(4, (int)$tdsTables, 'TDS deduction, challan, allocation and return tables are incomplete.');
@@ -116,6 +116,12 @@ $announcementTables = $pdo->query("SELECT table_name FROM information_schema.tab
 assertSameValue(['sys_announcements'], $announcementTables, 'Institution announcement table is missing.');
 $announcementColumn = $pdo->query("SHOW COLUMNS FROM sys_notifications LIKE 'announcement_id'")->fetch(PDO::FETCH_ASSOC);
 assertSameValue('bigint(20) unsigned', strtolower((string)($announcementColumn['Type'] ?? '')), 'Notification announcement linkage is missing.');
+$deliveryAttemptTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='sys_notification_delivery_attempts'")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['sys_notification_delivery_attempts'], $deliveryAttemptTables, 'Notification delivery attempt history table is missing.');
+$deliveryAttemptForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='sys_notification_delivery_attempts' AND referenced_table_name IS NOT NULL")->fetchColumn();
+assertSameValue(1, $deliveryAttemptForeignKeys, 'Delivery attempt history must be linked to its tenant-scoped delivery.');
+$deliveryMonitoringPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key IN ('notifications.delivery.retry','notifications.delivery.view') ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['notifications.delivery.retry','notifications.delivery.view'], $deliveryMonitoringPermissions, 'Delivery monitoring permissions are incomplete.');
 $communicationPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key IN ('announcements.manage','announcements.view') ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['announcements.manage','announcements.view'], $communicationPermissions, 'Announcement permissions are incomplete.');
 $libraryTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('lib_books','lib_book_copies','lib_loans') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);

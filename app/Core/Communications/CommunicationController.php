@@ -42,6 +42,7 @@ final class CommunicationController
         }
         if(!$rows)$html.='<tr><td colspan="7">No announcements yet.</td></tr>';
         $html.='</table><p><a href="/notifications?institution_id='.$i.'">Open notification inbox</a></p>';
+        if($this->allows($u,$c,'notifications.delivery.view'))$html.='<p><a href="/communications/deliveries?institution_id='.$i.'">External notification delivery monitoring</a></p>';
         return $this->page($html,$c);
     }
 

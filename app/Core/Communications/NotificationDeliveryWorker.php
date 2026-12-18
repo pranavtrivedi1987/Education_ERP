@@ -21,16 +21,23 @@ final class NotificationDeliveryWorker
             $config=NotificationProviderAdapter::configuration((string)$row['channel']);
             if($config===null){$this->release((int)$row['delivery_id']);$skipped++;continue;}
             if(!$this->consented($row)){$this->cancel((int)$row['delivery_id']);$skipped++;continue;}
+            $attemptId=0;
             try{
+                $attemptId=$this->startAttempt($row);
                 $address=NotificationAddressCipher::decrypt($row['recipient_ciphertext']);
                 [$status,$response,$providerId]=NotificationProviderAdapter::send((string)$row['channel'],$config,['to'=>$address,'subject'=>(string)($row['subject']??''),'text'=>(string)$row['body']]);
                 if($status>=200&&$status<300){
                     $q=$this->db->prepare("UPDATE sys_notification_deliveries SET status='sent',sent_at=UTC_TIMESTAMP(6),locked_until=NULL,last_http_status=?,provider_message_id=?,last_error=NULL WHERE delivery_id=? AND status='processing'");
-                    $q->execute([$status,$providerId===''?null:substr($providerId,0,190),(int)$row['delivery_id']]);$sent++;
+                    $q->execute([$status,$providerId===''?null:substr($providerId,0,190),(int)$row['delivery_id']]);
+                    $this->finishAttempt($attemptId,'sent',(int)$status,$providerId,'');$sent++;
                 }else{
+                    $this->finishAttempt($attemptId,'failed',(int)$status,$providerId,'Provider rejected the delivery request.');
                     $this->fail($row,(int)$status,'Provider rejected the delivery request.');$failed++;
                 }
-            }catch(Throwable $e){$this->fail($row,null,substr($e->getMessage(),0,500));$failed++;}
+            }catch(Throwable $e){
+                if($attemptId>0)$this->finishAttempt($attemptId,'failed',null,'',substr($e->getMessage(),0,500));
+                $this->fail($row,null,substr($e->getMessage(),0,500));$failed++;
+            }
         }
         return ['claimed'=>count($rows),'sent'=>$sent,'failed'=>$failed,'skipped_unconfigured'=>$skipped];
     }
@@ -53,6 +60,21 @@ final class NotificationDeliveryWorker
             foreach($rows as &$row){$u->execute([(int)$row['delivery_id']]);$row['attempt_count']=(int)$row['attempt_count']+1;}
             unset($row);$this->db->commit();return $rows;
         }catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
+    }
+
+    private function startAttempt(array $row):int
+    {
+        $q=$this->db->prepare('SELECT COALESCE(MAX(attempt_number),0)+1 FROM sys_notification_delivery_attempts WHERE tenant_id=? AND delivery_id=?');
+        $q->execute([(int)$row['tenant_id'],(int)$row['delivery_id']]);$number=(int)$q->fetchColumn();
+        $insert=$this->db->prepare("INSERT INTO sys_notification_delivery_attempts(tenant_id,delivery_id,attempt_number,status) VALUES(?,?,?,'processing')");
+        $insert->execute([(int)$row['tenant_id'],(int)$row['delivery_id'],$number]);
+        return (int)$this->db->lastInsertId();
+    }
+
+    private function finishAttempt(int $attemptId,string $status,?int $httpStatus,string $providerId,string $error):void
+    {
+        $q=$this->db->prepare("UPDATE sys_notification_delivery_attempts SET status=?,http_status=?,provider_message_id=?,error_message=?,finished_at=UTC_TIMESTAMP(6) WHERE delivery_attempt_id=? AND status='processing'");
+        $q->execute([$status,$httpStatus,$providerId===''?null:substr($providerId,0,190),$error===''?null:substr($error,0,500),$attemptId]);
     }
 
     private function fail(array $row,?int $status,string $error):void

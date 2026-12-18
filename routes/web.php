@@ -24,6 +24,7 @@ use EducationERP\Core\Academics\HomeworkController;
 use EducationERP\Core\Academics\HomeworkSubmissionController;
 use EducationERP\Core\Portal\PortalController;
 use EducationERP\Core\Communications\CommunicationController;
+use EducationERP\Core\Communications\NotificationDeliveryMonitoringController;
 use EducationERP\Core\Finance\StudentFinanceController;
 use EducationERP\Core\Finance\GstComplianceController;
 use EducationERP\Core\Finance\TdsComplianceController;
@@ -179,6 +180,10 @@ return static function (Router $router): void {
     $router->get('/notifications', static fn (Request $request): Response => $communications()->inbox($request));
     $router->post('/notifications/read', static fn (Request $request): Response => $communications()->markRead($request));
     $router->post('/notifications/preferences', static fn (Request $request): Response => $communications()->updatePreferences($request));
+    $deliveryMonitoring = static fn (): NotificationDeliveryMonitoringController => new NotificationDeliveryMonitoringController(Connection::connect());
+    $router->get('/communications/deliveries', static fn (Request $request): Response => $deliveryMonitoring()->index($request));
+    $router->get('/communications/deliveries/history', static fn (Request $request): Response => $deliveryMonitoring()->history($request));
+    $router->post('/communications/deliveries/retry', static fn (Request $request): Response => $deliveryMonitoring()->retry($request));
 
     $homework = static fn (): HomeworkController => new HomeworkController(Connection::connect());
     $router->get('/homework', static fn (Request $request): Response => $homework()->index($request));
