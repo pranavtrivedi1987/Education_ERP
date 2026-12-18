@@ -144,12 +144,12 @@ final class InstitutionDashboardController
         $to = $request->input('to');
         $from = is_string($from) && $from !== '' ? $from : gmdate('Y-m-01');
         $to = is_string($to) && $to !== '' ? $to : gmdate('Y-m-d');
-        foreach ([$from, $to] as $date) {
-            $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
-            if (!$parsed || $parsed->format('Y-m-d') !== $date) return [null, null];
+        try {
+            $range = AnalyticsReportPolicy::validateDateRange($from, $to);
+        } catch (\InvalidArgumentException) {
+            return [null, null];
         }
-        if ($from > $to) return [null, null];
-        return [$from, $to];
+        return [$range['from'], $range['to']];
     }
 
 
