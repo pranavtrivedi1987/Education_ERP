@@ -1859,6 +1859,23 @@ $test('approved student absence requests are surfaced as an excused default in t
     $assert(str_contains($attendance,'Approved absence request'),'Teachers must see why an excused default is suggested.');
 });
 
+$test('staff self-service contact changes require review and preserve tenant, staff and audit boundaries', static function () use ($assert): void {
+    $migration=file_get_contents(__DIR__.'/../database/migrations/074_staff_profile_change_requests.sql');
+    $controller=file_get_contents(__DIR__.'/../app/Core/Staff/StaffProfileRequestController.php');
+    $portal=file_get_contents(__DIR__.'/../app/Core/Staff/StaffSelfServiceController.php');
+    $routes=file_get_contents(__DIR__.'/../routes/web.php');
+    $assert(is_string($migration)&&is_string($controller)&&is_string($portal)&&is_string($routes),'Staff profile request sources must be readable.');
+    $assert(str_contains($migration,'FOREIGN KEY (tenant_id,institution_id,staff_id)'),'Profile requests must reference an institution-scoped staff record.');
+    $assert(str_contains($migration,"'staff.profile.review'"),'A dedicated profile review permission must be registered.');
+    $assert(str_contains($controller,'FILTER_VALIDATE_EMAIL')&&str_contains($controller,'preg_match'),'Email and phone changes must be validated.');
+    $assert(str_contains($controller,"user_id=? AND status IN ('active','on_leave')"),'Only the signed-in staff member may request changes to their own active profile.');
+    $assert(str_contains($controller,'FOR UPDATE'),'Profile requests and review decisions must lock staff/request records.');
+    $assert(str_contains($controller,'sys_audit_logs'),'Profile requests and decisions must be audited.');
+    $assert(str_contains($controller,'COALESCE(?,work_email)'),'Approved changes must update only fields actually requested.');
+    $assert(str_contains($portal,'/staff/self-service/profile-change')&&str_contains($portal,'$profileRequests'),'The staff portal must expose profile requests and their status.');
+    foreach(["'/staff/self-service/profile-change'","'/staff/profile-requests'","'/staff/profile-requests/decision'"] as $route)$assert(str_contains($routes,$route),'Missing staff profile route: '.$route);
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
 
