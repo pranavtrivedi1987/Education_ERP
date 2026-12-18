@@ -140,6 +140,7 @@ return static function (Router $router): void {
     $router->post('/students/status', static fn (Request $request): Response => $students()->updateStatus($request));
     $router->post('/students/certificates/issue', static fn (Request $request): Response => $students()->issueCertificate($request));
     $router->get('/students/certificates/view', static fn (Request $request): Response => $students()->viewCertificate($request));
+    $router->post('/students/certificates/revoke', static fn (Request $request): Response => $students()->revokeCertificate($request));
 
     $attendance = static fn (): AttendanceController => new AttendanceController(Connection::connect());
     $router->get('/attendance', static fn (Request $request): Response => $attendance()->index($request));

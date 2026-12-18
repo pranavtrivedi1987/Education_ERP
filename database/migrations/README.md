@@ -472,3 +472,11 @@ The general ledger presents an institution-scoped income statement for a selecte
 - The cash-flow statement allocates each posted journal's net cash movement across counterpart account classifications using integer cents; unclassified counterpart movements remain visible rather than being silently assigned.
 - Opening and closing cash/bank balances are derived from posted ledger lines, with reversal timing respected for historical report dates. The statement displays the difference between ledger cash movement and categorized cash flows.
 - Institutions must explicitly classify their cash/bank and counterpart accounts before treating the report as complete. This is a management report, not a statutory cash-flow filing.
+
+
+### 058 — Audited student certificate revocation
+
+- Adds a dedicated `student.certificates.revoke` permission for tenant and institution administrators; viewing and issuing certificates do not implicitly grant revocation.
+- Adds a CSRF-protected revocation action scoped to the authenticated tenant, selected institution, student, and certificate. The certificate row is locked and can be revoked only once.
+- Requires a non-empty revocation reason (maximum 500 characters) and records UTC revocation time, revoking user, and reason in the existing append-only certificate register. Revoked certificates remain printable with a prominent VOID/REVOKED mark.
+- Does not delete or rewrite issued certificate records.
