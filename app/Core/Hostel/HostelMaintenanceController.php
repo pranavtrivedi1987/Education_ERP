@@ -22,7 +22,7 @@ final class HostelMaintenanceController
     public function index(Request $r):Response
     {
         $scope=$this->scope($r,'hostel.maintenance.view');if($scope instanceof Response)return $scope;[$u,$c]=$scope;
-        $items=$this->rows("SELECT m.*,ro.room_code,be.bed_code,b.building_name FROM hst_maintenance_requests m LEFT JOIN hst_rooms ro ON ro.tenant_id=m.tenant_id AND ro.institution_id=m.institution_id AND ro.room_id=m.room_id LEFT JOIN hst_beds be ON be.tenant_id=m.tenant_id AND be.institution_id=m.institution_id AND be.bed_id=m.bed_id LEFT JOIN hst_buildings b ON b.tenant_id=ro.tenant_id AND b.institution_id=ro.institution_id AND b.building_id=ro.building_id WHERE m.tenant_id=? AND m.institution_id=? ORDER BY FIELD(m.status,'open','in_progress','resolved','closed'),FIELD(m.priority,'urgent','high','medium','low'),m.reported_at DESC,m.maintenance_request_id DESC LIMIT 500",[$u->tenantId,$c->institutionId]);
+        $items=$this->rows("SELECT m.*,ro.room_code,be.bed_code,b.building_name FROM hst_maintenance_requests m LEFT JOIN hst_beds be ON be.tenant_id=m.tenant_id AND be.institution_id=m.institution_id AND be.bed_id=m.bed_id LEFT JOIN hst_rooms ro ON ro.tenant_id=m.tenant_id AND ro.institution_id=m.institution_id AND ro.room_id=COALESCE(m.room_id,be.room_id) LEFT JOIN hst_buildings b ON b.tenant_id=ro.tenant_id AND b.institution_id=ro.institution_id AND b.building_id=ro.building_id WHERE m.tenant_id=? AND m.institution_id=? ORDER BY FIELD(m.status,'open','in_progress','resolved','closed'),FIELD(m.priority,'urgent','high','medium','low'),m.reported_at DESC,m.maintenance_request_id DESC LIMIT 500",[$u->tenantId,$c->institutionId]);
         $h='<h1>Hostel maintenance and repairs</h1><p>Log room and bed defects, prioritize repair work, and retain resolution and closure notes.</p>';
         if($this->allows($u,$c,'hostel.maintenance.create')){
             $rooms=$this->rows("SELECT ro.room_id,CONCAT(b.building_name,' / ',ro.room_code) AS label FROM hst_rooms ro INNER JOIN hst_buildings b ON b.tenant_id=ro.tenant_id AND b.institution_id=ro.institution_id AND b.building_id=ro.building_id WHERE ro.tenant_id=? AND ro.institution_id=? ORDER BY b.building_name,ro.room_code",[$u->tenantId,$c->institutionId]);
@@ -59,12 +59,13 @@ final class HostelMaintenanceController
             $table=$type==='room'?'hst_rooms':'hst_beds';$key=$type==='room'?'room_id':'bed_id';
             $valid=$this->one("SELECT {$key} FROM {$table} WHERE tenant_id=? AND institution_id=? AND {$key}=?",[$u->tenantId,$c->institutionId,$locationId]);
             if(!$valid)throw new InvalidArgumentException('The selected room or bed does not belong to this institution.');
+            $this->db->beginTransaction();
             $q=$this->db->prepare('INSERT INTO hst_maintenance_requests (tenant_id,institution_id,room_id,bed_id,category,title,description,priority,reported_by_user_id) VALUES (?,?,?,?,?,?,?,?,?)');
             $q->execute([$u->tenantId,$c->institutionId,$type==='room'?$locationId:null,$type==='bed'?$locationId:null,$this->input($r,'category'),$this->input($r,'title'),$this->input($r,'description'),$this->input($r,'priority'),$u->userId]);
-            $id=(int)$this->db->lastInsertId();$this->audit($u->tenantId,$c->institutionId,$u->userId,'hostel.maintenance.created',$id);
+            $id=(int)$this->db->lastInsertId();$this->audit($u->tenantId,$c->institutionId,$u->userId,'hostel.maintenance.created',$id);$this->db->commit();
             return Response::redirect('/hostel/maintenance?institution_id='.$c->institutionId);
-        }catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
-        catch(Throwable $e){error_log('Hostel maintenance create failed: '.$e->getMessage());return Response::html('Unable to create maintenance request.',409);}
+        }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Hostel maintenance create failed: '.$e->getMessage());return Response::html('Unable to create maintenance request.',409);}
     }
 
     public function transition(Request $r):Response
