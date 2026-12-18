@@ -92,6 +92,26 @@ final class PortalController
                 if($feeRows===[]) $body.='<tr><td colspan="7">No fee demands are available.</td></tr>';
                 $body.='</table>';
                 if($feeRows!==[]) $body.='<p><strong>Total outstanding:</strong> '.$this->e($feeRows[0]['currency_code']).' '.$this->e(AccountingPolicy::formatCents($feeBalanceCents)).'</p>';
+                $transport=$this->one("SELECT a.allocation_id,a.trip_type,a.start_date,a.end_date,a.pickup_authorized_name,r.route_code,r.route_name,st.stop_name,st.stop_sequence,st.pickup_time,st.dropoff_time,v.registration_number FROM trn_student_allocations a INNER JOIN trn_routes r ON r.tenant_id=a.tenant_id AND r.institution_id=a.institution_id AND r.route_id=a.route_id INNER JOIN trn_route_stops st ON st.tenant_id=a.tenant_id AND st.institution_id=a.institution_id AND st.route_id=a.route_id AND st.route_stop_id=a.route_stop_id LEFT JOIN trn_vehicles v ON v.tenant_id=a.tenant_id AND v.institution_id=a.institution_id AND v.vehicle_id=a.vehicle_id WHERE a.tenant_id=? AND a.institution_id=? AND a.enrollment_id=? AND a.student_id=? AND a.status='active' AND a.start_date<=CURRENT_DATE() AND (a.end_date IS NULL OR a.end_date>=CURRENT_DATE()) LIMIT 1",[$tenant,$institution,$enrollmentId,$studentId]);
+                $body.='<h3>Current transport allocation</h3>';
+                if($transport===null) {
+                    $body.='<p>No active transport allocation is recorded for this enrollment.</p>';
+                } else {
+                    $trip=['both'=>'Pickup and drop-off','pickup_only'=>'Pickup only','dropoff_only'=>'Drop-off only'][$transport['trip_type']]??$transport['trip_type'];
+                    $body.='<table><tr><th>Route</th><th>Stop</th><th>Trip</th><th>Pickup</th><th>Drop-off</th><th>Vehicle</th><th>Valid dates</th></tr><tr><td>'.$this->e($transport['route_code'].' — '.$transport['route_name']).'</td><td>'.$this->e('#'.$transport['stop_sequence'].' — '.$transport['stop_name']).'</td><td>'.$this->e($trip).'</td><td>'.$this->e($transport['pickup_time']!==null?substr($transport['pickup_time'],0,5):'—').'</td><td>'.$this->e($transport['dropoff_time']!==null?substr($transport['dropoff_time'],0,5):'—').'</td><td>'.$this->e((string)($transport['registration_number']??'—')).'</td><td>'.$this->e($transport['start_date'].' – '.($transport['end_date']??'Open')).'</td></tr></table>';
+                    if($transport['pickup_authorized_name']!==null&&$transport['pickup_authorized_name']!=='') $body.='<p>Pickup authorised person: '.$this->e($transport['pickup_authorized_name']).'</p>';
+                    $transportFees=$this->rows("SELECT d.demand_number,d.period_start,d.period_end,d.demand_date,d.due_date,d.amount,d.currency_code,d.status,COALESCE(SUM(CASE WHEN p.payment_id IS NOT NULL THEN pa.allocated_amount ELSE 0 END),0) AS paid_amount FROM trn_transport_fee_demands d LEFT JOIN trn_transport_fee_payment_allocations pa ON pa.tenant_id=d.tenant_id AND pa.institution_id=d.institution_id AND pa.fee_demand_id=d.fee_demand_id LEFT JOIN fin_payments p ON p.tenant_id=pa.tenant_id AND p.institution_id=pa.institution_id AND p.payment_id=pa.payment_id AND p.status='posted' WHERE d.tenant_id=? AND d.institution_id=? AND d.allocation_id=? AND d.status<>'cancelled' GROUP BY d.fee_demand_id,d.demand_number,d.period_start,d.period_end,d.demand_date,d.due_date,d.amount,d.currency_code,d.status ORDER BY d.due_date DESC,d.fee_demand_id DESC LIMIT 50",[$tenant,$institution,(int)$transport['allocation_id']]);
+                    $body.='<h3>Transport fee demands</h3><table><tr><th>Demand</th><th>Period</th><th>Due date</th><th>Amount</th><th>Paid</th><th>Balance</th><th>Status</th></tr>';
+                    foreach($transportFees as $fee) {
+                        $amountCents=AccountingPolicy::signedAmountToCents((string)$fee['amount']);
+                        $paidCents=AccountingPolicy::signedAmountToCents((string)$fee['paid_amount']);
+                        $balanceCents=max(0,$amountCents-$paidCents);
+                        $currency=$this->e($fee['currency_code']);
+                        $body.='<tr><td>'.$this->e($fee['demand_number']).'</td><td>'.$this->e($fee['period_start'].' – '.$fee['period_end']).'</td><td>'.$this->e($fee['due_date']).'</td><td>'.$currency.' '.$this->e(AccountingPolicy::formatCents($amountCents)).'</td><td>'.$currency.' '.$this->e(AccountingPolicy::formatCents($paidCents)).'</td><td>'.$currency.' '.$this->e(AccountingPolicy::formatCents($balanceCents)).'</td><td>'.$this->e(ucfirst($fee['status'])).'</td></tr>';
+                    }
+                    if($transportFees===[]) $body.='<tr><td colspan="7">No transport fee demands are available.</td></tr>';
+                    $body.='</table>';
+                }
                 $slots=$this->rows("SELECT weekday,period_number,start_time,end_time,room_label FROM acad_timetable_entries WHERE tenant_id=? AND institution_id=? AND academic_year_id=? AND offering_id=? AND status='active' ORDER BY weekday,period_number",[$tenant,$institution,(int)$link['academic_year_id'],(int)$link['offering_id']]);
                 if($slots!==[]) {
                     $days=[1=>'Monday',2=>'Tuesday',3=>'Wednesday',4=>'Thursday',5=>'Friday',6=>'Saturday',7=>'Sunday'];
