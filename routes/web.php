@@ -22,6 +22,7 @@ use EducationERP\Core\Timetable\TimetableController;
 use EducationERP\Core\Portal\PortalController;
 use EducationERP\Core\Communications\CommunicationController;
 use EducationERP\Core\Finance\StudentFinanceController;
+use EducationERP\Core\Finance\GstComplianceController;
 use EducationERP\Core\Library\LibraryController;
 use EducationERP\Core\Inventory\InventoryController;
 use EducationERP\Core\Inventory\SupplierGstReportController;
@@ -184,6 +185,13 @@ return static function (Router $router): void {
     $router->get('/students/fees/enrollment', static fn (Request $request): Response => $studentFinance()->enrollment($request));
     $router->post('/students/fees/demand', static fn (Request $request): Response => $studentFinance()->createDemand($request));
     $router->post('/students/fees/payment', static fn (Request $request): Response => $studentFinance()->recordPayment($request));
+
+    $gstCompliance = static fn (): GstComplianceController => new GstComplianceController(Connection::connect());
+    $router->get('/finance/gst', static fn (Request $request): Response => $gstCompliance()->index($request));
+    $router->post('/finance/gst/create', static fn (Request $request): Response => $gstCompliance()->create($request));
+    $router->post('/finance/gst/line', static fn (Request $request): Response => $gstCompliance()->addLine($request));
+    $router->post('/finance/gst/review', static fn (Request $request): Response => $gstCompliance()->review($request));
+    $router->post('/finance/gst/file', static fn (Request $request): Response => $gstCompliance()->file($request));
 
     $staff = static fn (): StaffController => new StaffController(Connection::connect());
     $router->get('/staff', static fn (Request $request): Response => $staff()->index($request));

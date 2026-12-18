@@ -25,6 +25,7 @@ $test('all route controller references have explicit namespace imports', static 
         'use EducationERP\Core\Accounting\CashFlowStatementController;',
         'use EducationERP\Core\Hostel\HostelOutpassController;',
         'use EducationERP\Core\Hostel\HostelRollCallController;',
+        'use EducationERP\Core\Finance\GstComplianceController;',
     ] as $import) {
         $assert(str_contains($routes, $import), 'Missing route controller import: ' . $import);
     }
@@ -34,6 +35,7 @@ $test('all route controller references have explicit namespace imports', static 
         'EducationERP\Core\Accounting\CashFlowStatementController',
         'EducationERP\Core\Hostel\HostelOutpassController',
         'EducationERP\Core\Hostel\HostelRollCallController',
+        'EducationERP\Core\Finance\GstComplianceController',
     ] as $class) {
         $assert(class_exists($class), 'Route controller must autoload: ' . $class);
     }
@@ -1611,6 +1613,23 @@ $test('failed hostel inspection checklist items create one linked maintenance re
     $assert(str_contains($controller,'hostel.inspection.maintenance_linked'),'Inspection-to-maintenance linkage must be audited.');
     $assert(str_contains($migration,'UNIQUE KEY uq_hst_inspection_maintenance_item'),'The database must enforce one repair link per checklist item.');
     $assert(str_contains($migration,'ON DELETE RESTRICT'),'Inspection repair history must not be cascade-deleted.');
+});
+
+$test('GST return workpapers enforce tenant scope, staged filing, tax split and route permissions', static function () use ($assert): void {
+    $controller=file_get_contents(__DIR__.'/../app/Core/Finance/GstComplianceController.php');
+    $migration=file_get_contents(__DIR__.'/../database/migrations/066_gst_return_workpapers.sql');
+    $routes=file_get_contents(__DIR__.'/../routes/web.php');
+    $assert(is_string($controller)&&is_string($migration)&&is_string($routes),'GST compliance sources must be readable.');
+    foreach (['finance.gst.view','finance.gst.manage','finance.gst.file'] as $permission) $assert(str_contains($migration,$permission),'Missing GST permission: '.$permission);
+    $assert(str_contains($controller,'CsrfTokenManager::isValid'),'GST mutations must validate CSRF tokens.');
+    $assert(str_contains($controller,'tenant_id=? AND institution_id=? AND gst_return_id=? FOR UPDATE'),'GST return transitions and line changes must lock the institution-scoped return.');
+    $assert(str_contains($controller,"\$ret['status']!=='draft'"),'Only draft returns may accept outward supply lines.');
+    $assert(str_contains($controller,"\$x['status']!=='reviewed'"),'Only reviewed returns may be filed.');
+    $assert(str_contains($controller,'inv_supplier_invoices'),'Eligible ITC must reconcile from supplier invoices.');
+    $assert(str_contains($controller,'sys_audit_logs'),'GST return actions must be audited.');
+    foreach (["'/finance/gst'","'/finance/gst/create'","'/finance/gst/line'","'/finance/gst/review'","'/finance/gst/file'"] as $route) $assert(str_contains($routes,$route),'Missing GST route: '.$route);
+    $assert(str_contains($migration,'UNIQUE KEY uq_fin_gst_return_period'),'A GST return type may exist only once per institution, GSTIN and tax period.');
+    $assert(str_contains($migration,'ON DELETE RESTRICT'),'GST return workpapers must retain filing history.');
 });
 
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
