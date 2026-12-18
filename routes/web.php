@@ -31,6 +31,7 @@ use EducationERP\Core\Hostel\HostelVisitorController;
 use EducationERP\Core\Hostel\HostelOutpassController;
 use EducationERP\Core\Hostel\HostelIncidentController;
 use EducationERP\Core\Hostel\HostelRollCallController;
+use EducationERP\Core\Hostel\HostelMaintenanceController;
 use EducationERP\Core\Canteen\CanteenController;
 use EducationERP\Core\Canteen\CanteenRefundController;
 use EducationERP\Core\Accounting\AccountingController;
@@ -275,6 +276,11 @@ return static function (Router $router): void {
     $router->post('/hostel/roll-call/create', static fn (Request $request): Response => $rollCallController()->create($request));
     $router->post('/hostel/roll-call/mark', static fn (Request $request): Response => $rollCallController()->mark($request));
     $router->post('/hostel/roll-call/close', static fn (Request $request): Response => $rollCallController()->close($request));
+
+    $maintenanceController = static fn (): HostelMaintenanceController => new HostelMaintenanceController(Connection::connect());
+    $router->get('/hostel/maintenance', static fn (Request $request): Response => $maintenanceController()->index($request));
+    $router->post('/hostel/maintenance/create', static fn (Request $request): Response => $maintenanceController()->create($request));
+    $router->post('/hostel/maintenance/transition', static fn (Request $request): Response => $maintenanceController()->transition($request));
 
     $visitorController = static fn (): HostelVisitorController => new HostelVisitorController(Connection::connect());
     $router->get('/hostel/visitors', static fn (Request $request): Response => $visitorController()->index($request));

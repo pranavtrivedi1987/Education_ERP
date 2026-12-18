@@ -1528,5 +1528,38 @@ $test('hostel roll-call and curfew workflow is scoped, audited and routed', stat
     $assert(class_exists('EducationERP\Core\Hostel\HostelRollCallController'),'Roll-call controller must autoload.');
 });
 
+
+$test('hostel maintenance policy validates locations, descriptions, priorities and lifecycle', static function () use ($assert): void {
+    EducationERP\Core\Hostel\HostelMaintenancePolicy::validateRequest('room',12,'Plumbing','Leaking tap','Water leaking from the washroom tap.','high');
+    EducationERP\Core\Hostel\HostelMaintenancePolicy::validateRequest('bed',5,'Furniture','Broken frame','Bed frame needs repair.','urgent');
+    foreach ([['floor',1,'Other','Issue','Description','low'],['room',0,'Other','Issue','Description','low'],['bed',1,'','Issue','Description','low'],['room',1,'Other','','Description','low'],['room',1,'Other','Issue','','low'],['room',1,'Other','Issue','Description','critical']] as $fields) {
+        $rejected=false; try { EducationERP\Core\Hostel\HostelMaintenancePolicy::validateRequest(...$fields); } catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid hostel maintenance requests must be rejected.');
+    }
+    EducationERP\Core\Hostel\HostelMaintenancePolicy::validateTransition('open','in_progress','Started');
+    EducationERP\Core\Hostel\HostelMaintenancePolicy::validateTransition('in_progress','resolved','Tap replaced and tested.');
+    EducationERP\Core\Hostel\HostelMaintenancePolicy::validateTransition('resolved','closed','Warden inspected the completed repair.');
+    foreach ([['open','resolved','Missing work'],['in_progress','closed','Skipped resolution'],['resolved','closed',''],['closed','in_progress','Reopen'],['open','unknown','']] as $fields) {
+        $rejected=false; try { EducationERP\Core\Hostel\HostelMaintenancePolicy::validateTransition(...$fields); } catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid maintenance lifecycle transitions must be rejected.');
+    }
+});
+
+$test('hostel maintenance workflow is tenant-scoped, CSRF-protected, audited and routed', static function () use ($assert): void {
+    $controller=file_get_contents(__DIR__.'/../app/Core/Hostel/HostelMaintenanceController.php');
+    $migration=file_get_contents(__DIR__.'/../database/migrations/063_hostel_maintenance_register.sql');
+    $routes=file_get_contents(__DIR__.'/../routes/web.php');
+    $hostel=file_get_contents(__DIR__.'/../app/Core/Hostel/HostelController.php');
+    $assert(is_string($controller)&&is_string($migration)&&is_string($routes)&&is_string($hostel),'Hostel maintenance source files must be readable.');
+    $assert(str_contains($controller,'CsrfTokenManager::isValid'),'Maintenance mutations must validate CSRF tokens.');
+    $assert(str_contains($controller,'FOR UPDATE'),'Maintenance transitions must lock the work order.');
+    $assert(str_contains($controller,'sys_audit_logs'),'Maintenance actions must be audited.');
+    $assert(str_contains($controller,'tenant_id=? AND institution_id=? AND maintenance_request_id=?'),'Maintenance mutations must be institution-scoped.');
+    foreach (["'/hostel/maintenance'","'/hostel/maintenance/create'","'/hostel/maintenance/transition'"] as $route) $assert(str_contains($routes,$route),'Missing hostel maintenance route: '.$route);
+    $assert(str_contains($hostel,'/hostel/maintenance?institution_id='),'Hostel dashboard must link to maintenance.');
+    foreach (['hostel.maintenance.view','hostel.maintenance.create','hostel.maintenance.manage','hostel.maintenance.resolve'] as $permission) $assert(str_contains($migration,$permission),'Missing maintenance permission: '.$permission);
+    $assert(class_exists('EducationERP\Core\Hostel\HostelMaintenanceController'),'Maintenance controller must autoload.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
