@@ -1347,7 +1347,7 @@ $test('student and parent portal access is scoped to active account links and in
     $assert(str_contains($portal, "ui.institution_id=? AND ui.status='active' AND u.status='active' AND u.deleted_at IS NULL"), 'Portal link creation must require an active account membership and active user.');
     $assert(str_contains($portal, "WHERE tenant_id=? AND institution_id=? AND student_id=? AND status='active'"), 'Portal link creation must require an active enrollment in the selected institution.');
     $assert(str_contains($portal, "WHERE tenant_id=? AND student_id=? AND guardian_id=?"), 'Guardian portal links must match an actual guardian relationship for that student.');
-    $assert(str_contains($portal, "l.tenant_id=? AND l.institution_id=? AND l.portal_account_link_id=? AND l.status='active'"), 'Portal link revocation must be tenant-, institution-, and active-link-scoped.');
+    $assert(str_contains($portal, "WHERE tenant_id=? AND institution_id=? AND portal_account_link_id=? AND status='active'"), 'Portal link revocation must be tenant-, institution-, and active-link-scoped.');
     $assert(str_contains($portal, "CsrfTokenManager::isValid"), 'Portal mutations must validate CSRF tokens.');
     $assert(str_contains($portal, "AuthorizationService"), 'Portal link administration must enforce its dedicated permission.');
     foreach ([
