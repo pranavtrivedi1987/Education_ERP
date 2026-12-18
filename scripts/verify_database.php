@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(204, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(205, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(71, $migrationCount, 'The migration registry and all seventy numbered migrations must be recorded.');
+assertSameValue(72, $migrationCount, 'The migration registry and all seventy-one numbered migrations must be recorded.');
 
 $tdsTables = $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('fin_tds_deductions','fin_tds_challans','fin_tds_challan_allocations','fin_tds_returns')")->fetchColumn();
 assertSameValue(4, (int)$tdsTables, 'TDS deduction, challan, allocation and return tables are incomplete.');
@@ -79,6 +79,11 @@ $attendanceForeignKeys = $pdo->query("SELECT COUNT(DISTINCT constraint_name) FRO
 assertSameValue(3, (int)$attendanceForeignKeys, 'Canteen attendance tenant/institution foreign-key relationships are incomplete.');
 $canteenOperationsPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key IN ('canteen.attendance.manage','canteen.attendance.view','canteen.subscriptions.manage') ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['canteen.attendance.manage','canteen.attendance.view','canteen.subscriptions.manage'], $canteenOperationsPermissions, 'Canteen subscriptions and attendance permissions are incomplete.');
+
+$homeworkTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='acad_homework_assignments'")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['acad_homework_assignments'], $homeworkTables, 'Homework assignment table is missing.');
+$homeworkPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key='homework.manage'")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['homework.manage'], $homeworkPermissions, 'Homework management permission is missing.');
 
 $certificateTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='stu_student_certificates'")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['stu_student_certificates'], $certificateTables, 'Student certificate register table is missing.');
