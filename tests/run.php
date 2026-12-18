@@ -1922,6 +1922,29 @@ $test('staff self-service contact changes require review and preserve tenant, st
     foreach(["'/staff/self-service/profile-change'","'/staff/profile-requests'","'/staff/profile-requests/decision'"] as $route)$assert(str_contains($routes,$route),'Missing staff profile route: '.$route);
 });
 
+$test('mobile PWA shell is installable and never caches authenticated pages', static function () use ($assert): void {
+    $entry = file_get_contents(__DIR__ . '/../public/index.php');
+    $manifest = file_get_contents(__DIR__ . '/../public/manifest.webmanifest');
+    $worker = file_get_contents(__DIR__ . '/../public/sw.js');
+    $app = file_get_contents(__DIR__ . '/../public/app.js');
+    $styles = file_get_contents(__DIR__ . '/../public/mobile.css');
+    $offline = file_get_contents(__DIR__ . '/../public/offline.html');
+    $icon = file_get_contents(__DIR__ . '/../public/icons/icon.svg');
+    $htaccess = file_get_contents(__DIR__ . '/../public/.htaccess');
+    foreach ([$entry,$manifest,$worker,$app,$styles,$offline,$icon,$htaccess] as $source) {
+        $assert(is_string($source), 'Every mobile PWA asset must be present and readable.');
+    }
+    $assert(str_contains($entry, "ob_start()") && str_contains($entry, 'rel="manifest"') && str_contains($entry, 'src="/app.js"'), 'The shared HTML response shell must load the manifest and install behavior.');
+    $assert(str_contains($manifest, '"display": "standalone"') && str_contains($manifest, '"start_url": "/dashboard"') && str_contains($manifest, '/icons/icon.svg'), 'The PWA manifest must describe a standalone authenticated app with a scalable icon.');
+    $assert(str_contains($app, "beforeinstallprompt") && str_contains($app, "serviceWorker.register('/sw.js'") && str_contains($app, "addEventListener('offline'"), 'The client must support install prompts, service worker registration and connectivity status.');
+    $assert(str_contains($worker, "request.mode === 'navigate'") && str_contains($worker, "fetch(request).catch(() => caches.match('/offline.html'))"), 'Offline navigation must fall back to the public offline page.');
+    $assert(str_contains($worker, 'Never cache authenticated HTML') && !str_contains($worker, "cache.put(request"), 'Authenticated pages must not be persisted in the service worker cache.');
+    $assert(str_contains($worker, 'SHELL_ASSETS.includes(url.pathname)') && str_contains($worker, "request.method !== 'GET'"), 'Only allowlisted static shell assets may use the cache; mutations must bypass it.');
+    $assert(str_contains($styles, '@media (max-width: 720px)') && str_contains($styles, 'prefers-reduced-motion'), 'Mobile layout and reduced-motion preferences must be supported.');
+    $assert(str_contains($offline, 'not saved for offline use') && !str_contains($offline, 'onclick='), 'The offline fallback must explain private-data behavior and remain CSP-compatible.');
+    $assert(str_contains($htaccess, 'AddType application/manifest+json .webmanifest'), 'The web server must serve the manifest with its correct media type.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
 

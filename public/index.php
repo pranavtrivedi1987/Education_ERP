@@ -17,7 +17,24 @@ try {
     $router = new Router();
     $registerRoutes = require dirname(__DIR__) . '/routes/web.php';
     $registerRoutes($router);
+    ob_start();
     $router->dispatch($request)->send();
+    $html = (string) ob_get_clean();
+    $head = stripos($html, '</head>');
+    if ($head !== false && stripos($html, '<html') !== false) {
+        $viewport = stripos($html, 'name="viewport"') === false
+            ? '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            : '';
+        $mobileAssets = $viewport . '<meta name="theme-color" content="#17324d">'
+            . '<meta name="apple-mobile-web-app-capable" content="yes">'
+            . '<meta name="apple-mobile-web-app-status-bar-style" content="default">'
+            . '<link rel="manifest" href="/manifest.webmanifest">'
+            . '<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">'
+            . '<link rel="stylesheet" href="/mobile.css">'
+            . '<script src="/app.js" defer></script>';
+        $html = substr($html, 0, $head) . $mobileAssets . substr($html, $head);
+    }
+    echo $html;
 } catch (Throwable $exception) {
     if ($logger !== null) {
         $logger->error('Unhandled application exception', [
