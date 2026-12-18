@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace EducationERP\Core\Canteen;
+use EducationERP\Core\Accounting\AccountingPolicy;
 use EducationERP\Core\Auth\AuthenticationGuard;
 use EducationERP\Core\Auth\AuthorizationException;
 use EducationERP\Core\Auth\AuthorizationService;
@@ -21,7 +22,7 @@ final class CanteenController
   $items=$this->rows("SELECT i.*,c.category_name FROM can_items i LEFT JOIN can_categories c ON c.tenant_id=i.tenant_id AND c.institution_id=i.institution_id AND c.category_id=i.category_id WHERE i.tenant_id=? AND i.institution_id=? ORDER BY i.status,i.item_name",[$t,$i]);
   $sessions=$this->rows("SELECT * FROM can_meal_sessions WHERE tenant_id=? AND institution_id=? ORDER BY service_date DESC,starts_at DESC LIMIT 100",[$t,$i]);
   $sales=$this->one("SELECT COUNT(*) orders_count,COALESCE(SUM(total_amount),0) sales_total FROM can_orders WHERE tenant_id=? AND institution_id=? AND order_status<>'cancelled'",[$t,$i]);
-  $html='<h1>Canteen &amp; mess management</h1><p>Manage the menu, meal service windows and order sales.</p><h2>Sales summary</h2><p>Orders: '.(int)($sales['orders_count']??0).' · Sales: ₹'.number_format((float)($sales['sales_total']??0),2).'</p>';
+  $html='<h1>Canteen &amp; mess management</h1><p>Manage the menu, meal service windows and order sales. <a href="/canteen/reports?institution_id='.$i.'">Date-wise settlement and receipt report</a></p><h2>Sales summary</h2><p>Orders: '.(int)($sales['orders_count']??0).' · Sales: ₹'.number_format((float)($sales['sales_total']??0),2).'</p>';
   if($this->allows($u,$c,'canteen.catalog.manage')) {
    $html.='<h2>Add category</h2><form method="post" action="/canteen/category">'.$this->hidden($c).'<label>Category <input name="category_name" maxlength="120" required></label><button>Add category</button></form><h2>Add menu item</h2><form method="post" action="/canteen/item">'.$this->hidden($c).'<label>Item name <input name="item_name" maxlength="160" required></label><label>Description <input name="description" maxlength="500"></label><label>Price <input name="unit_price" type="number" min="0" step="0.01" required></label><button>Add item</button></form>';
   }
@@ -97,6 +98,55 @@ final class CanteenController
     $html.='</table>';
    }
   }
+  return $this->page($html,$c);
+ }
+ public function reports(Request $r):Response {
+  $scope=$this->scope($r,'canteen.view');if($scope instanceof Response)return $scope;[$u,$c]=$scope;
+  $from=$this->input($r,'from_date');$to=$this->input($r,'to_date');
+  if($from==='')$from=gmdate('Y-m-01');if($to==='')$to=gmdate('Y-m-d');
+  $fromDate=\DateTimeImmutable::createFromFormat('!Y-m-d',$from);$toDate=\DateTimeImmutable::createFromFormat('!Y-m-d',$to);
+  if(!$fromDate||$fromDate->format('Y-m-d')!==$from||!$toDate||$toDate->format('Y-m-d')!==$to||$to<$from)return Response::html('Enter a valid date range.',422);
+  $tenant=$u->tenantId;$institution=(int)$c->institutionId;
+  $daily=$this->rows("SELECT sess.service_date,SUM(CASE WHEN o.order_status<>'cancelled' THEN 1 ELSE 0 END) AS order_count,
+      SUM(CASE WHEN o.order_status='cancelled' THEN 1 ELSE 0 END) AS cancelled_count,
+      COALESCE(SUM(CASE WHEN o.order_status<>'cancelled' THEN o.total_amount ELSE 0 END),0) AS sales_amount,
+      COALESCE(SUM(CASE WHEN o.order_status<>'cancelled' THEN COALESCE(paid.paid_amount,0) ELSE 0 END),0) AS paid_amount
+    FROM can_meal_sessions sess
+    INNER JOIN can_orders o ON o.tenant_id=sess.tenant_id AND o.institution_id=sess.institution_id AND o.session_id=sess.session_id
+    LEFT JOIN (SELECT a.tenant_id,a.institution_id,a.order_id,SUM(a.allocated_amount) AS paid_amount
+      FROM can_order_payment_allocations a INNER JOIN fin_payments p ON p.tenant_id=a.tenant_id AND p.institution_id=a.institution_id AND p.payment_id=a.payment_id AND p.status='posted'
+      GROUP BY a.tenant_id,a.institution_id,a.order_id) paid ON paid.tenant_id=o.tenant_id AND paid.institution_id=o.institution_id AND paid.order_id=o.order_id
+    WHERE sess.tenant_id=? AND sess.institution_id=? AND sess.service_date BETWEEN ? AND ?
+    GROUP BY sess.service_date ORDER BY sess.service_date",[$tenant,$institution,$from,$to]);
+  $payments=$this->rows("SELECT p.paid_at,p.payment_number,p.amount,m.method_name,r.receipt_number,r.status AS receipt_status,
+      o.order_number,sess.service_date
+    FROM can_order_payment_allocations a
+    INNER JOIN fin_payments p ON p.tenant_id=a.tenant_id AND p.institution_id=a.institution_id AND p.payment_id=a.payment_id AND p.status='posted'
+    INNER JOIN fin_payment_methods m ON m.tenant_id=p.tenant_id AND m.institution_id=p.institution_id AND m.payment_method_id=p.payment_method_id
+    INNER JOIN can_orders o ON o.tenant_id=a.tenant_id AND o.institution_id=a.institution_id AND o.order_id=a.order_id
+    INNER JOIN can_meal_sessions sess ON sess.tenant_id=o.tenant_id AND sess.institution_id=o.institution_id AND sess.session_id=o.session_id
+    LEFT JOIN fin_receipts r ON r.tenant_id=p.tenant_id AND r.institution_id=p.institution_id AND r.payment_id=p.payment_id
+    WHERE a.tenant_id=? AND a.institution_id=? AND DATE(p.paid_at) BETWEEN ? AND ?
+    ORDER BY p.paid_at DESC,p.payment_id DESC",[$tenant,$institution,$from,$to]);
+  $salesCents=0;$paidCents=0;$orderCount=0;
+  $html='<h1>Canteen settlement report</h1><form method="get" action="/canteen/reports"><input type="hidden" name="institution_id" value="'.$institution.'"><label>From <input type="date" name="from_date" value="'.$this->e($from).'" required></label> <label>To <input type="date" name="to_date" value="'.$this->e($to).'" required></label> <button>Apply</button></form>';
+  $html.='<h2>Daily order summary</h2><table><tr><th>Service date</th><th>Orders</th><th>Cancelled</th><th>Order value</th><th>Posted payments</th><th>Outstanding</th></tr>';
+  foreach($daily as $day){
+    $sales=AccountingPolicy::signedAmountToCents((string)$day['sales_amount']);$paid=AccountingPolicy::signedAmountToCents((string)$day['paid_amount']);
+    $salesCents+=$sales;$paidCents+=$paid;$orderCount+=(int)$day['order_count'];
+    $html.='<tr><td>'.$this->e($day['service_date']).'</td><td>'.(int)$day['order_count'].'</td><td>'.(int)$day['cancelled_count'].'</td><td>₹'.$this->e(AccountingPolicy::formatCents($sales)).'</td><td>₹'.$this->e(AccountingPolicy::formatCents($paid)).'</td><td>₹'.$this->e(AccountingPolicy::formatCents(max(0,$sales-$paid))).'</td></tr>';
+  }
+  if($daily===[])$html.='<tr><td colspan="6">No orders in this service-date range.</td></tr>';
+  $html.='<tr><th>Total</th><th>'.$orderCount.'</th><th>'.array_sum(array_map(static fn($day)=>(int)$day['cancelled_count'],$daily)).'</th><th>₹'.AccountingPolicy::formatCents($salesCents).'</th><th>₹'.AccountingPolicy::formatCents($paidCents).'</th><th>₹'.AccountingPolicy::formatCents(max(0,$salesCents-$paidCents)).'</th></tr></table>';
+  $html.='<h2>Posted payment settlements and receipts</h2><p>Order summary is grouped by service date; the settlement register is filtered independently by payment date. Only posted transactions are included.</p><table><tr><th>Paid at (UTC)</th><th>Payment number</th><th>Receipt</th><th>Receipt status</th><th>Order</th><th>Service date</th><th>Method</th><th>Amount</th></tr>';
+  $paymentCents=0;
+  foreach($payments as $payment){
+    $amount=AccountingPolicy::signedAmountToCents((string)$payment['amount']);$paymentCents+=$amount;
+    $html.='<tr><td>'.$this->e($payment['paid_at']).'</td><td>'.$this->e($payment['payment_number']).'</td><td>'.$this->e((string)($payment['receipt_number']??'—')).'</td><td>'.$this->e((string)($payment['receipt_status']??'missing')).'</td><td>'.$this->e($payment['order_number']).'</td><td>'.$this->e($payment['service_date']).'</td><td>'.$this->e($payment['method_name']).'</td><td>₹'.$this->e(AccountingPolicy::formatCents($amount)).'</td></tr>';
+  }
+  if($payments===[])$html.='<tr><td colspan="8">No posted payments in this payment-date range.</td></tr>';
+  $html.='<tr><th colspan="7">Posted payment total</th><th>₹'.AccountingPolicy::formatCents($paymentCents).'</th></tr></table>';
+  $html.='<p><a href="/canteen?institution_id='.$institution.'">Back to canteen</a></p>';
   return $this->page($html,$c);
  }
  public function createCategory(Request $r):Response {

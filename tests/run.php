@@ -1360,5 +1360,20 @@ $test('student and parent portal access is scoped to active account links and in
     }
 });
 
+
+$test('canteen settlement report is tenant-scoped, date-filtered, and includes posted receipts only', static function () use ($assert): void {
+    $controller = file_get_contents(__DIR__.'/../app/Core/Canteen/CanteenController.php');
+    $routes = file_get_contents(__DIR__.'/../routes/web.php');
+    $assert(is_string($controller) && is_string($routes), 'Canteen controller and routes must be readable.');
+    $assert(str_contains($routes, "'/canteen/reports'"), 'Canteen settlement report route must be registered.');
+    $assert(str_contains($controller, "scope(\$r,'canteen.view')"), 'Settlement reports must require canteen view authorization.');
+    $assert(str_contains($controller, "sess.tenant_id=? AND sess.institution_id=? AND sess.service_date BETWEEN ? AND ?"), 'Daily order totals must be tenant-, institution-, and service-date-scoped.');
+    $assert(str_contains($controller, "p.status='posted'"), 'Settlement totals must include posted payments only.');
+    $assert(str_contains($controller, "DATE(p.paid_at) BETWEEN ? AND ?"), 'Payment settlements must be filtered by payment date.');
+    $assert(str_contains($controller, "LEFT JOIN fin_receipts r"), 'Settlement detail must show the receipt associated with each payment.');
+    $assert(str_contains($controller, "AccountingPolicy::formatCents"), 'Report totals must use exact integer-cent formatting.');
+    $assert(str_contains($controller, "if(\$daily===[])"), 'Empty date ranges must be handled without warnings.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
