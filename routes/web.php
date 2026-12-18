@@ -176,6 +176,12 @@ return static function (Router $router): void {
     $router->get('/homework', static fn (Request $request): Response => $homework()->index($request));
     $router->post('/homework/create', static fn (Request $request): Response => $homework()->create($request));
     $router->post('/homework/publish', static fn (Request $request): Response => $homework()->publish($request));
+    $homeworkSubmissions = static fn (): HomeworkSubmissionController => new HomeworkSubmissionController(Connection::connect());
+    $router->get('/homework/submissions', static fn (Request $request): Response => $homeworkSubmissions()->manage($request));
+    $router->get('/homework/submit', static fn (Request $request): Response => $homeworkSubmissions()->studentForm($request));
+    $router->post('/homework/submit', static fn (Request $request): Response => $homeworkSubmissions()->submit($request));
+    $router->post('/homework/grade', static fn (Request $request): Response => $homeworkSubmissions()->grade($request));
+    $router->get('/homework/submissions/download', static fn (Request $request): Response => $homeworkSubmissions()->download($request));
 
     $portal = static fn (): PortalController => new PortalController(Connection::connect());
     $router->get('/portal', static fn (Request $request): Response => $portal()->home($request));
