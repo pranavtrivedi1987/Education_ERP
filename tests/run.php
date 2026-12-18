@@ -1711,7 +1711,7 @@ $test('student and parent portal displays current institution announcements and 
     $assert(str_contains($portal,"ORDER BY CASE priority WHEN 'urgent' THEN 0 WHEN 'important' THEN 1 ELSE 2 END"),'Urgent and important announcements must be prioritized.');
     $assert(str_contains($portal,'FROM sys_notifications WHERE tenant_id=? AND institution_id=? AND user_id=?'),'Portal unread notification counts must be scoped to the signed-in user and institution.');
     $assert(str_contains($portal,'/notifications?institution_id='),'Portal must link to the authenticated notification inbox.');
-    $assert(str_contains($portal,"nl2br($this->e($announcement['body']))"),'Announcement text must be escaped before rendering line breaks.');
+    $assert(str_contains($portal,'nl2br($this->e($announcement[\'body\']))'),'Announcement text must be escaped before rendering line breaks.');
 });
 
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
