@@ -1022,6 +1022,15 @@ $test('year-end closing policy accepts only valid completed date ranges', static
     }
 });
 
+$test('student certificate revocation requires a non-empty bounded reason', static function () use ($assert): void {
+    $assert(EducationERP\\Core\\Students\\StudentCertificatePolicy::validateRevocationReason('Duplicate certificate')==='Duplicate certificate', 'Valid revocation reasons must be trimmed and retained.');
+    foreach (['', '   ', str_repeat('x',501)] as $reason) {
+        $rejected=false;
+        try { EducationERP\\Core\\Students\\StudentCertificatePolicy::validateRevocationReason($reason); } catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected, 'Empty and overlong revocation reasons must be rejected.');
+    }
+});
+
 $test('student certificate policy validates types, purpose, issue dates, and numbering', static function () use ($assert): void {
     $valid=EducationERP\Core\Students\StudentCertificatePolicy::validate('bonafide','For scholarship application','2026-12-17');
     $assert($valid===['certificate_type'=>'bonafide','purpose'=>'For scholarship application','issue_date'=>'2026-12-17'],'Valid certificate data must be normalized.');
