@@ -482,6 +482,14 @@ The general ledger presents an institution-scoped income statement for a selecte
 - Does not delete or rewrite issued certificate records.
 
 
+### 060 — Hostel resident outpasses
+
+- Adds resident outpass requests linked to an active hostel stay, including reason, destination, responsible guardian, and expected departure/return.
+- Adds separate view, create, approve, and gate permissions; tenant and institution administrator roles receive the grants.
+- Records warden approval/rejection and security departure/return actions with actor identities and UTC timestamps. Invalid state transitions are rejected.
+- Does not alter hostel allocations or student enrollment records.
+
+
 ### 059 — Canteen refunds and settlement reconciliation
 
 - Adds separate view, request, approve, and process permissions for canteen refunds; tenant and institution administrators receive the grants.
