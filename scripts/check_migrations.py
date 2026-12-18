@@ -76,6 +76,7 @@ EXPECTED_TABLES = {
     "061_hostel_incident_register.sql": 1,
     "062_hostel_roll_call_and_curfew.sql": 2,
     "063_hostel_maintenance_register.sql": 1,
+    "064_hostel_room_inspections.sql": 2,
 }
 
 

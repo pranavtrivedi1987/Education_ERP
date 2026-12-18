@@ -1529,6 +1529,44 @@ $test('hostel roll-call and curfew workflow is scoped, audited and routed', stat
 });
 
 
+$test('hostel inspection policy validates locations, dates, conditions and checklist completion', static function () use ($assert): void {
+    EducationERP\Core\Hostel\HostelInspectionPolicy::validateInspection('room',12,'2026-12-18','routine','good','Routine inspection.');
+    EducationERP\Core\Hostel\HostelInspectionPolicy::validateInspection('bed',5,'2026-12-18','safety','fair','Safety follow-up.');
+    foreach ([['floor',1,'2026-12-18','routine','good',''],['room',0,'2026-12-18','routine','good',''],['room',1,'2026-02-30','routine','good',''],['room',1,'2026-12-18','invalid','good',''],['room',1,'2026-12-18','routine','unsafe-ish','']] as $fields) {
+        $rejected=false; try { EducationERP\Core\Hostel\HostelInspectionPolicy::validateInspection(...$fields); } catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid hostel inspections must be rejected.');
+    }
+    EducationERP\Core\Hostel\HostelInspectionPolicy::validateItem('pass','');
+    EducationERP\Core\Hostel\HostelInspectionPolicy::validateItem('fail','Broken window latch.');
+    EducationERP\Core\Hostel\HostelInspectionPolicy::validateItem('not_applicable','');
+    foreach ([['pending',''],['fail',''],['unknown','note']] as $fields) {
+        $rejected=false; try { EducationERP\Core\Hostel\HostelInspectionPolicy::validateItem(...$fields); } catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid checklist results must be rejected.');
+    }
+    EducationERP\Core\Hostel\HostelInspectionPolicy::validateCompletion(7,0);
+    foreach ([[0,0],[7,1]] as [$total,$pending]) {
+        $rejected=false; try { EducationERP\Core\Hostel\HostelInspectionPolicy::validateCompletion($total,$pending); } catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Inspections must have checklist items and no pending results before completion.');
+    }
+    $assert(count(EducationERP\Core\Hostel\HostelInspectionPolicy::CHECKLIST) >= 7,'The standard room inspection checklist must cover key safety and condition areas.');
+});
+
+$test('hostel inspection workflow is institution-scoped, CSRF-protected, audited and routed', static function () use ($assert): void {
+    $controller=file_get_contents(__DIR__.'/../app/Core/Hostel/HostelInspectionController.php');
+    $migration=file_get_contents(__DIR__.'/../database/migrations/064_hostel_room_inspections.sql');
+    $routes=file_get_contents(__DIR__.'/../routes/web.php');
+    $hostel=file_get_contents(__DIR__.'/../app/Core/Hostel/HostelController.php');
+    $assert(is_string($controller)&&is_string($migration)&&is_string($routes)&&is_string($hostel),'Hostel inspection source files must be readable.');
+    $assert(str_contains($controller,'CsrfTokenManager::isValid'),'Inspection mutations must validate CSRF tokens.');
+    $assert(str_contains($controller,'FOR UPDATE'),'Inspection checklist and completion must lock the parent inspection.');
+    $assert(str_contains($controller,'sys_audit_logs'),'Inspection actions must be audited.');
+    $assert(str_contains($controller,'tenant_id=? AND institution_id=? AND inspection_id=?'),'Inspection mutations must be tenant- and institution-scoped.');
+    foreach (["'/hostel/inspections'","'/hostel/inspections/create'","'/hostel/inspections/item'","'/hostel/inspections/complete'"] as $route) $assert(str_contains($routes,$route),'Missing hostel inspection route: '.$route);
+    $assert(str_contains($hostel,'/hostel/inspections?institution_id='),'Hostel dashboard must link to inspections.');
+    foreach (['hostel.inspections.view','hostel.inspections.create','hostel.inspections.manage'] as $permission) $assert(str_contains($migration,$permission),'Missing inspection permission: '.$permission);
+    $assert(class_exists('EducationERP\\Core\\Hostel\\HostelInspectionController'),'Inspection controller must autoload.');
+});
+
 $test('hostel maintenance policy validates locations, descriptions, priorities and lifecycle', static function () use ($assert): void {
     EducationERP\Core\Hostel\HostelMaintenancePolicy::validateRequest('room',12,'Plumbing','Leaking tap','Water leaking from the washroom tap.','high');
     EducationERP\Core\Hostel\HostelMaintenancePolicy::validateRequest('bed',5,'Furniture','Broken frame','Bed frame needs repair.','urgent');
