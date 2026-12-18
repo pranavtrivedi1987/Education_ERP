@@ -193,7 +193,8 @@ return static function (Router $router): void {
     $gstCompliance = static fn (): GstComplianceController => new GstComplianceController(Connection::connect());
     $tdsCompliance = static fn (): TdsComplianceController => new TdsComplianceController(Connection::connect());
     $pfCompliance = static fn (): PfComplianceController => new PfComplianceController(Connection::connect());
-    $esiCompliance = static fn (): EsiComplianceController => new EsiComplianceController(Connection::connect());\n    $professionalTax = static fn (): ProfessionalTaxController => new ProfessionalTaxController(Connection::connect());
+    $esiCompliance = static fn (): EsiComplianceController => new EsiComplianceController(Connection::connect());
+    $professionalTax = static fn (): ProfessionalTaxController => new ProfessionalTaxController(Connection::connect());
     $router->get('/finance/gst', static fn (Request $request): Response => $gstCompliance()->index($request));
     $router->post('/finance/gst/create', static fn (Request $request): Response => $gstCompliance()->create($request));
     $router->post('/finance/gst/line', static fn (Request $request): Response => $gstCompliance()->addLine($request));
