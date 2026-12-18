@@ -27,7 +27,6 @@ try {
             . '<meta name="apple-mobile-web-app-status-bar-style" content="default">'
             . '<link rel="manifest" href="/manifest.webmanifest">'
             . '<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">'
-            . '<link rel="apple-touch-icon" href="/icons/icon-192.png">'
             . '<link rel="stylesheet" href="/mobile.css">'
             . '<script src="/app.js" defer></script>';
         $html = substr($html, 0, $head) . $mobileAssets . substr($html, $head);
