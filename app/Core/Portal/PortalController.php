@@ -43,7 +43,7 @@ final class PortalController
         $announcements=$this->rows("SELECT announcement_id,title,body,priority,published_at,expires_at FROM sys_announcements WHERE tenant_id=? AND institution_id=? AND status='published' AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP(6)) ORDER BY CASE priority WHEN 'urgent' THEN 0 WHEN 'important' THEN 1 ELSE 2 END,published_at DESC,announcement_id DESC LIMIT 20",[$tenant,$institution]);
         $inbox=$this->one("SELECT COUNT(*) AS total,SUM(status<>'read') AS unread FROM sys_notifications WHERE tenant_id=? AND institution_id=? AND user_id=?",[$tenant,$institution,$user->userId]);
         $body='<h1>Student &amp; parent portal</h1><p>Read-only access to linked student information.</p>';
-        $body.='<section><h2>School updates</h2><p><a href="/notifications?institution_id='.$institution.'">Notification inbox ('.(int)($inbox['unread']??0).' unread)</a> · <a href="/announcements?institution_id='.$institution.'">Announcement register</a></p>';
+        $body.='<section><h2>School updates</h2><p><a href="/notifications?institution_id='.$institution.'">Notification inbox ('.(int)($inbox['unread']??0).' unread)</a></p>';
         if($announcements===[]) $body.='<p>No current school announcements.</p>';
         foreach($announcements as $announcement) {
             $priority=ucfirst($announcement['priority']);
