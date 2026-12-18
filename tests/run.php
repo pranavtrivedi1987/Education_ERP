@@ -1739,5 +1739,21 @@ $test('staff self-service payroll and payslip totals use exact cents without flo
     $assert(!str_contains($portal,'(float)$v[\'net_amount\']')&&!str_contains($portal,'(float)$v[\'paid_total\']')&&!str_contains($portal,'(float)$p[\'amount\']'),'Staff self-service must not use binary floating point for payroll totals.');
 });
 
+
+$test('student and parent portal shows only the linked enrollment current transport and its posted fee balances', static function () use ($assert): void {
+    $portal=file_get_contents(__DIR__.'/../app/Core/Portal/PortalController.php');
+    $assert(is_string($portal),'Portal controller must be readable.');
+    $assert(str_contains($portal,'$transport=$this->one('),'Portal must load the current transport allocation.');
+    $assert(str_contains($portal,'a.enrollment_id=? AND a.student_id=?'),'Transport allocation must be restricted to the linked student enrollment.');
+    $assert(str_contains($portal,"a.status='active' AND a.start_date<=CURRENT_DATE() AND (a.end_date IS NULL OR a.end_date>=CURRENT_DATE())"),'Only transport allocations currently in force may be shown.');
+    $assert(str_contains($portal,'trn_route_stops st'),'Portal transport details must include the allocated route stop.');
+    $assert(str_contains($portal,'pickup_time')&&str_contains($portal,'dropoff_time'),'Portal transport details must include scheduled pickup and drop-off times.');
+    $assert(str_contains($portal,'trn_transport_fee_demands'),'Portal must show transport fee demands for the current allocation.');
+    $assert(str_contains($portal,"p.status='posted'"),'Only posted payments may reduce transport fee balances.');
+    $assert(str_contains($portal,'AccountingPolicy::signedAmountToCents((string)$fee[\'amount\'])'),'Transport demand totals must use exact cents.');
+    $assert(str_contains($portal,'AccountingPolicy::formatCents($balanceCents)'),'Transport balances must be formatted from exact cents.');
+    $assert(str_contains($portal,'$this->e($transport[\'pickup_authorized_name\'])'),'Pickup-authorised person must be escaped before display.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
