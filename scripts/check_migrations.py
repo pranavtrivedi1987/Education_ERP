@@ -82,6 +82,7 @@ EXPECTED_TABLES = {
     "067_tds_deductions_challans_returns.sql": 4,
     "068_pf_contributions_challans_ecr.sql": 4,
     "069_esi_contributions_challans_returns.sql": 4,
+    "070_professional_tax_deductions_challans_returns.sql": 4,
 }
 
 

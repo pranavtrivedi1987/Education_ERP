@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(200, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(204, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(70, $migrationCount, 'The migration registry and all sixty-nine numbered migrations must be recorded.');
+assertSameValue(71, $migrationCount, 'The migration registry and all seventy numbered migrations must be recorded.');
 
 $tdsTables = $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('fin_tds_deductions','fin_tds_challans','fin_tds_challan_allocations','fin_tds_returns')")->fetchColumn();
 assertSameValue(4, (int)$tdsTables, 'TDS deduction, challan, allocation and return tables are incomplete.');
@@ -48,6 +48,14 @@ assertSameValue(3, $esiPermissions, 'ESI compliance permissions are incomplete.'
 $esiFk = (int)$pdo->query("SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='fin_esi_challan_allocations' AND referenced_table_name IS NOT NULL")->fetchColumn();
 assertSameValue(3, $esiFk, 'ESI challan allocation foreign keys are incomplete.');
 
+
+
+$ptTables = (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('fin_professional_tax_deductions','fin_professional_tax_challans','fin_professional_tax_allocations','fin_professional_tax_returns')")->fetchColumn();
+assertSameValue(4, $ptTables, 'Professional tax deduction, challan, allocation and return tables are incomplete.');
+$ptPermissions = (int)$pdo->query("SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('finance.professional_tax.view','finance.professional_tax.manage','finance.professional_tax.file')")->fetchColumn();
+assertSameValue(3, $ptPermissions, 'Professional tax compliance permissions are incomplete.');
+$ptFk = (int)$pdo->query("SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='fin_professional_tax_allocations' AND referenced_table_name IS NOT NULL")->fetchColumn();
+assertSameValue(3, $ptFk, 'Professional tax allocation foreign keys are incomplete.');
 
 $allocationTable = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='inv_supplier_payment_allocations'")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['inv_supplier_payment_allocations'], $allocationTable, 'Supplier invoice payment allocation table is missing.');

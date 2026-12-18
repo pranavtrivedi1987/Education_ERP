@@ -26,6 +26,7 @@ use EducationERP\Core\Finance\GstComplianceController;
 use EducationERP\Core\Finance\TdsComplianceController;
 use EducationERP\Core\Finance\PfComplianceController;
 use EducationERP\Core\Finance\EsiComplianceController;
+use EducationERP\Core\Finance\ProfessionalTaxController;
 use EducationERP\Core\Library\LibraryController;
 use EducationERP\Core\Inventory\InventoryController;
 use EducationERP\Core\Inventory\SupplierGstReportController;
@@ -193,6 +194,7 @@ return static function (Router $router): void {
     $tdsCompliance = static fn (): TdsComplianceController => new TdsComplianceController(Connection::connect());
     $pfCompliance = static fn (): PfComplianceController => new PfComplianceController(Connection::connect());
     $esiCompliance = static fn (): EsiComplianceController => new EsiComplianceController(Connection::connect());
+    $professionalTax = static fn (): ProfessionalTaxController => new ProfessionalTaxController(Connection::connect());
     $router->get('/finance/gst', static fn (Request $request): Response => $gstCompliance()->index($request));
     $router->post('/finance/gst/create', static fn (Request $request): Response => $gstCompliance()->create($request));
     $router->post('/finance/gst/line', static fn (Request $request): Response => $gstCompliance()->addLine($request));
@@ -220,6 +222,13 @@ return static function (Router $router): void {
     $router->post('/finance/esi/return', static fn (Request $request): Response => $esiCompliance()->createReturn($request));
     $router->post('/finance/esi/review', static fn (Request $request): Response => $esiCompliance()->review($request));
     $router->post('/finance/esi/file', static fn (Request $request): Response => $esiCompliance()->fileReturn($request));
+    $router->get('/finance/professional-tax', static fn (Request $request): Response => $professionalTax()->index($request));
+    $router->post('/finance/professional-tax/deduction', static fn (Request $request): Response => $professionalTax()->deduction($request));
+    $router->post('/finance/professional-tax/challan', static fn (Request $request): Response => $professionalTax()->challan($request));
+    $router->post('/finance/professional-tax/allocate', static fn (Request $request): Response => $professionalTax()->allocate($request));
+    $router->post('/finance/professional-tax/return', static fn (Request $request): Response => $professionalTax()->createReturn($request));
+    $router->post('/finance/professional-tax/review', static fn (Request $request): Response => $professionalTax()->review($request));
+    $router->post('/finance/professional-tax/file', static fn (Request $request): Response => $professionalTax()->fileReturn($request));
 
     $staff = static fn (): StaffController => new StaffController(Connection::connect());
     $router->get('/staff', static fn (Request $request): Response => $staff()->index($request));

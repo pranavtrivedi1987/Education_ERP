@@ -1685,5 +1685,23 @@ $test('ESI compliance enforces institution scope, challan balances, monthly retu
     $assert(str_contains($migration,'ON DELETE RESTRICT'),'ESI compliance evidence must be retained.');
 });
 
+
+$test('professional tax compliance enforces state scope, payroll linkage, allocation balances and monthly filing evidence', static function () use ($assert): void {
+    $controller=file_get_contents(__DIR__.'/../app/Core/Finance/ProfessionalTaxController.php');
+    $migration=file_get_contents(__DIR__.'/../database/migrations/070_professional_tax_deductions_challans_returns.sql');
+    $routes=file_get_contents(__DIR__.'/../routes/web.php');
+    $assert(is_string($controller)&&is_string($migration)&&is_string($routes),'Professional tax sources must be readable.');
+    foreach(['finance.professional_tax.view','finance.professional_tax.manage','finance.professional_tax.file'] as $permission)$assert(str_contains($migration,$permission),'Missing professional tax permission: '.$permission);
+    $assert(str_contains($controller,'CsrfTokenManager::isValid'),'Professional tax mutations must validate CSRF.');
+    $assert(str_contains($controller,'FOR UPDATE'),'Professional tax allocation and return transitions must lock rows.');
+    $assert(str_contains($controller,'tax_amount')&&str_contains($controller,'allocated_amount'),'Professional tax allocations must be bounded by challan and deduction balances.');
+    $assert(str_contains($controller,'sys_audit_logs'),'Professional tax actions must be audited.');
+    foreach(["'/finance/professional-tax'","'/finance/professional-tax/deduction'","'/finance/professional-tax/challan'","'/finance/professional-tax/allocate'","'/finance/professional-tax/return'","'/finance/professional-tax/review'","'/finance/professional-tax/file'"] as $route)$assert(str_contains($routes,$route),'Missing professional tax route: '.$route);
+    foreach(['fin_professional_tax_deductions','fin_professional_tax_challans','fin_professional_tax_allocations','fin_professional_tax_returns'] as $table)$assert(str_contains($migration,'CREATE TABLE '.$table),'Missing professional tax table: '.$table);
+    $assert(str_contains($migration,'uq_fin_pt_payroll'),'Duplicate payroll professional tax deductions must be prevented.');
+    $assert(str_contains($migration,'uq_fin_pt_return_period'),'Only one monthly return may exist per institution, state and month.');
+    $assert(str_contains($migration,'ON DELETE RESTRICT'),'Professional tax evidence must be retained.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);

@@ -571,3 +571,10 @@ The general ledger presents an institution-scoped income statement for a selecte
 - Adds ESIC challan evidence and controlled allocations. Row locks and balance checks prevent over-allocation against either the challan or individual contribution.
 - Adds monthly return workpapers with draft → reviewed → filed evidence states and separate view, manage and filing permissions.
 - This is an evidence and preparation register. It does not determine statutory coverage, calculate legal contribution rates, generate an ESIC upload file or submit to ESIC; confirm eligibility and amounts with the institution's ESI professional.
+
+### 070 — Professional tax deductions, challans and monthly returns
+
+- Adds state-wise professional tax deduction records linked to finalized payroll items, including state code, wage month, gross salary and manually reviewed tax amount.
+- Adds state challan evidence and controlled allocations. Row locks and balance checks prevent allocations beyond either the challan or deduction balance; state and wage month must match.
+- Adds monthly return workpapers with draft → reviewed → filed evidence transitions and separate view, manage and filing permissions.
+- This is a preparation and evidence register, not a statutory slab calculator or state portal integration. State-specific eligibility, exemptions, slabs, due dates and amounts require professional review.
