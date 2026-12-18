@@ -1336,5 +1336,29 @@ $test('notification provider adapters build correct requests for Resend, SendGri
 });
 
 
+
+$test('student and parent portal access is scoped to active account links and institution membership', static function () use ($assert): void {
+    $portal = file_get_contents(__DIR__.'/../app/Core/Portal/PortalController.php');
+    $routes = file_get_contents(__DIR__.'/../routes/web.php');
+    $assert(is_string($portal) && is_string($routes), 'Portal controller and routes must be readable.');
+
+    $assert(str_contains($portal, "l.tenant_id=? AND l.institution_id=? AND l.user_id=? AND l.status='active'"), 'Portal home must only return active links owned by the authenticated user in the selected tenant and institution.');
+    $assert(str_contains($portal, "active_e.tenant_id=l.tenant_id AND active_e.institution_id=l.institution_id AND active_e.student_id=l.student_id AND active_e.status='active'"), 'Portal home must require an active enrollment in the selected institution.');
+    $assert(str_contains($portal, "ui.institution_id=? AND ui.status='active' AND u.status='active' AND u.deleted_at IS NULL"), 'Portal link creation must require an active account membership and active user.');
+    $assert(str_contains($portal, "WHERE tenant_id=? AND institution_id=? AND student_id=? AND status='active'"), 'Portal link creation must require an active enrollment in the selected institution.');
+    $assert(str_contains($portal, "WHERE tenant_id=? AND student_id=? AND guardian_id=?"), 'Guardian portal links must match an actual guardian relationship for that student.');
+    $assert(str_contains($portal, "WHERE tenant_id=? AND institution_id=? AND portal_account_link_id=? AND status='active'"), 'Portal link revocation must be tenant-, institution-, and active-link-scoped.');
+    $assert(str_contains($portal, "CsrfTokenManager::isValid"), 'Portal mutations must validate CSRF tokens.');
+    $assert(str_contains($portal, "AuthorizationService"), 'Portal link administration must enforce its dedicated permission.');
+    foreach ([
+        "'/portal'",
+        "'/admin/portal-links'",
+        "'/admin/portal-links/create'",
+        "'/admin/portal-links/revoke'",
+    ] as $route) {
+        $assert(str_contains($routes, $route), 'Expected portal route must remain registered: '.$route);
+    }
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
