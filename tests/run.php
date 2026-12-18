@@ -1530,25 +1530,25 @@ $test('hostel roll-call and curfew workflow is scoped, audited and routed', stat
 
 
 $test('hostel inspection policy validates locations, dates, conditions and checklist completion', static function () use ($assert): void {
-    EducationERP\\Core\\Hostel\\HostelInspectionPolicy::validateInspection('room',12,'2026-12-18','routine','good','Routine inspection.');
-    EducationERP\\Core\\Hostel\\HostelInspectionPolicy::validateInspection('bed',5,'2026-12-18','safety','fair','Safety follow-up.');
+    EducationERP\Core\Hostel\HostelInspectionPolicy::validateInspection('room',12,'2026-12-18','routine','good','Routine inspection.');
+    EducationERP\Core\Hostel\HostelInspectionPolicy::validateInspection('bed',5,'2026-12-18','safety','fair','Safety follow-up.');
     foreach ([['floor',1,'2026-12-18','routine','good',''],['room',0,'2026-12-18','routine','good',''],['room',1,'2026-02-30','routine','good',''],['room',1,'2026-12-18','invalid','good',''],['room',1,'2026-12-18','routine','unsafe-ish','']] as $fields) {
-        $rejected=false; try { EducationERP\\Core\\Hostel\\HostelInspectionPolicy::validateInspection(...$fields); } catch (InvalidArgumentException) { $rejected=true; }
+        $rejected=false; try { EducationERP\Core\Hostel\HostelInspectionPolicy::validateInspection(...$fields); } catch (InvalidArgumentException) { $rejected=true; }
         $assert($rejected,'Invalid hostel inspections must be rejected.');
     }
-    EducationERP\\Core\\Hostel\\HostelInspectionPolicy::validateItem('pass','');
-    EducationERP\\Core\\Hostel\\HostelInspectionPolicy::validateItem('fail','Broken window latch.');
-    EducationERP\\Core\\Hostel\\HostelInspectionPolicy::validateItem('not_applicable','');
+    EducationERP\Core\Hostel\HostelInspectionPolicy::validateItem('pass','');
+    EducationERP\Core\Hostel\HostelInspectionPolicy::validateItem('fail','Broken window latch.');
+    EducationERP\Core\Hostel\HostelInspectionPolicy::validateItem('not_applicable','');
     foreach ([['pending',''],['fail',''],['unknown','note']] as $fields) {
-        $rejected=false; try { EducationERP\\Core\\Hostel\\HostelInspectionPolicy::validateItem(...$fields); } catch (InvalidArgumentException) { $rejected=true; }
+        $rejected=false; try { EducationERP\Core\Hostel\HostelInspectionPolicy::validateItem(...$fields); } catch (InvalidArgumentException) { $rejected=true; }
         $assert($rejected,'Invalid checklist results must be rejected.');
     }
-    EducationERP\\Core\\Hostel\\HostelInspectionPolicy::validateCompletion(7,0);
+    EducationERP\Core\Hostel\HostelInspectionPolicy::validateCompletion(7,0);
     foreach ([[0,0],[7,1]] as [$total,$pending]) {
-        $rejected=false; try { EducationERP\\Core\\Hostel\\HostelInspectionPolicy::validateCompletion($total,$pending); } catch (InvalidArgumentException) { $rejected=true; }
+        $rejected=false; try { EducationERP\Core\Hostel\HostelInspectionPolicy::validateCompletion($total,$pending); } catch (InvalidArgumentException) { $rejected=true; }
         $assert($rejected,'Inspections must have checklist items and no pending results before completion.');
     }
-    $assert(count(EducationERP\\Core\\Hostel\\HostelInspectionPolicy::CHECKLIST) >= 7,'The standard room inspection checklist must cover key safety and condition areas.');
+    $assert(count(EducationERP\Core\Hostel\HostelInspectionPolicy::CHECKLIST) >= 7,'The standard room inspection checklist must cover key safety and condition areas.');
 });
 
 $test('hostel inspection workflow is institution-scoped, CSRF-protected, audited and routed', static function () use ($assert): void {
