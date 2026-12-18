@@ -1781,5 +1781,16 @@ $test('student and parent portal lists receipt numbers for posted academic fee p
     $assert(str_contains($portal,'<th>Receipts</th>'),'Fee history must include a receipt column.');
 });
 
+$test('student and parent portal lists certificates for the exact linked enrollment and marks revoked records', static function () use ($assert): void {
+    $portal=file_get_contents(__DIR__.'/../app/Core/Portal/PortalController.php');
+    $assert(is_string($portal),'Portal controller must be readable.');
+    $assert(str_contains($portal,'FROM stu_student_certificates WHERE tenant_id=? AND institution_id=? AND student_id=? AND enrollment_id=?'),'Portal certificates must be scoped to the linked tenant, institution, student and enrollment.');
+    $assert(str_contains($portal,'$certificate[\'revoked_at\']===null?\'Valid\':\'Revoked\''),'Revoked certificates must be clearly marked instead of appearing valid.');
+    $assert(str_contains($portal,'$this->e($certificate[\'certificate_number\'])'),'Certificate numbers must be escaped before display.');
+    $assert(str_contains($portal,'$this->e($certificate[\'purpose\'])'),'Certificate purposes must be escaped before display.');
+    $assert(str_contains($portal,'No certificates have been issued for this enrollment.'),'The portal must explain when no certificates exist.');
+    $assert(str_contains($portal,'<h3>Issued certificates</h3>'),'The student portal must expose an issued-certificate history section.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
