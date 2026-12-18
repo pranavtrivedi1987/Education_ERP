@@ -74,6 +74,7 @@ EXPECTED_TABLES = {
     "059_canteen_refunds_and_reconciliation.sql": 0,
     "060_hostel_resident_outpasses.sql": 1,
     "061_hostel_incident_register.sql": 1,
+    "062_hostel_roll_call_and_curfew.sql": 2,
 }
 
 
