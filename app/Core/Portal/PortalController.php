@@ -72,14 +72,16 @@ final class PortalController
                 if($attendanceHistory===[]) $body.='<tr><td colspan="4">No finalized attendance records are available.</td></tr>';
                 $body.='</table>';
                 $feeRows=$this->rows("SELECT d.demand_number,d.demand_date,d.due_date,d.currency_code,d.net_amount,d.status,
-                    COALESCE(SUM(CASE WHEN p.payment_id IS NOT NULL THEN pa.allocated_amount ELSE 0 END),0) AS paid_amount
+                    COALESCE(SUM(CASE WHEN p.payment_id IS NOT NULL THEN pa.allocated_amount ELSE 0 END),0) AS paid_amount,
+                    GROUP_CONCAT(DISTINCT CASE WHEN p.payment_id IS NOT NULL THEN r.receipt_number END ORDER BY r.issued_at SEPARATOR ', ') AS receipt_numbers
                     FROM fin_fee_demands d
                     LEFT JOIN fin_payment_allocations pa ON pa.tenant_id=d.tenant_id AND pa.institution_id=d.institution_id AND pa.fee_demand_id=d.fee_demand_id
                     LEFT JOIN fin_payments p ON p.tenant_id=pa.tenant_id AND p.institution_id=pa.institution_id AND p.payment_id=pa.payment_id AND p.status='posted'
+                    LEFT JOIN fin_receipts r ON r.tenant_id=p.tenant_id AND r.institution_id=p.institution_id AND r.payment_id=p.payment_id
                     WHERE d.tenant_id=? AND d.institution_id=? AND d.enrollment_id=?
                     GROUP BY d.fee_demand_id,d.demand_number,d.demand_date,d.due_date,d.currency_code,d.net_amount,d.status
                     ORDER BY d.demand_date DESC,d.fee_demand_id DESC LIMIT 100",[$tenant,$institution,$enrollmentId]);
-                $body.='<h3>Fee demands and payment history</h3><table><tr><th>Demand</th><th>Date</th><th>Due date</th><th>Amount</th><th>Paid</th><th>Balance</th><th>Status</th></tr>';
+                $body.='<h3>Fee demands and payment history</h3><table><tr><th>Demand</th><th>Date</th><th>Due date</th><th>Amount</th><th>Paid</th><th>Balance</th><th>Status</th><th>Receipts</th></tr>';
                 $feeBalanceCents=0;
                 foreach($feeRows as $fee) {
                     $amountCents=AccountingPolicy::signedAmountToCents((string)$fee['net_amount']);
@@ -87,9 +89,9 @@ final class PortalController
                     $outstandingCents=max(0,$amountCents-$paidCents);
                     $feeBalanceCents+=$outstandingCents;
                     $currency=$this->e($fee['currency_code']);
-                    $body.='<tr><td>'.$this->e($fee['demand_number']).'</td><td>'.$this->e($fee['demand_date']).'</td><td>'.$this->e((string)($fee['due_date']??'—')).'</td><td>'.$currency.' '.$this->e(AccountingPolicy::formatCents($amountCents)).'</td><td>'.$currency.' '.$this->e(AccountingPolicy::formatCents($paidCents)).'</td><td>'.$currency.' '.$this->e(AccountingPolicy::formatCents($outstandingCents)).'</td><td>'.$this->e(ucfirst($fee['status'])).'</td></tr>';
+                    $body.='<tr><td>'.$this->e($fee['demand_number']).'</td><td>'.$this->e($fee['demand_date']).'</td><td>'.$this->e((string)($fee['due_date']??'—')).'</td><td>'.$currency.' '.$this->e(AccountingPolicy::formatCents($amountCents)).'</td><td>'.$currency.' '.$this->e(AccountingPolicy::formatCents($paidCents)).'</td><td>'.$currency.' '.$this->e(AccountingPolicy::formatCents($outstandingCents)).'</td><td>'.$this->e(ucfirst($fee['status'])).'</td><td>'.$this->e((string)($fee['receipt_numbers']??'—')).'</td></tr>';
                 }
-                if($feeRows===[]) $body.='<tr><td colspan="7">No fee demands are available.</td></tr>';
+                if($feeRows===[]) $body.='<tr><td colspan="8">No fee demands are available.</td></tr>';
                 $body.='</table>';
                 if($feeRows!==[]) $body.='<p><strong>Total outstanding:</strong> '.$this->e($feeRows[0]['currency_code']).' '.$this->e(AccountingPolicy::formatCents($feeBalanceCents)).'</p>';
                 $transport=$this->one("SELECT a.allocation_id,a.trip_type,a.start_date,a.end_date,a.pickup_authorized_name,r.route_code,r.route_name,st.stop_name,st.stop_sequence,st.pickup_time,st.dropoff_time,v.registration_number FROM trn_student_allocations a INNER JOIN trn_routes r ON r.tenant_id=a.tenant_id AND r.institution_id=a.institution_id AND r.route_id=a.route_id INNER JOIN trn_route_stops st ON st.tenant_id=a.tenant_id AND st.institution_id=a.institution_id AND st.route_id=a.route_id AND st.route_stop_id=a.route_stop_id LEFT JOIN trn_vehicles v ON v.tenant_id=a.tenant_id AND v.institution_id=a.institution_id AND v.vehicle_id=a.vehicle_id WHERE a.tenant_id=? AND a.institution_id=? AND a.enrollment_id=? AND a.student_id=? AND a.status='active' AND a.start_date<=CURRENT_DATE() AND (a.end_date IS NULL OR a.end_date>=CURRENT_DATE()) LIMIT 1",[$tenant,$institution,$enrollmentId,$studentId]);
