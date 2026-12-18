@@ -57,12 +57,12 @@ final class AttendanceController
             }
         }
         $students = $this->rows(
-            "SELECT e.enrollment_id,e.enrollment_number,s.student_id,s.student_number,s.first_name,s.middle_name,s.last_name
+            "SELECT e.enrollment_id,e.enrollment_number,s.student_id,s.student_number,s.first_name,s.middle_name,s.last_name,EXISTS (SELECT 1 FROM stu_student_leave_requests lr WHERE lr.tenant_id=e.tenant_id AND lr.institution_id=e.institution_id AND lr.enrollment_id=e.enrollment_id AND lr.status='approved' AND lr.start_date<=? AND lr.end_date>=?) AS approved_absence
              FROM stu_student_enrollments e
              INNER JOIN stu_students s ON s.tenant_id=e.tenant_id AND s.student_id=e.student_id
              WHERE e.tenant_id=? AND e.institution_id=? AND e.academic_year_id=? AND e.offering_id=? AND e.status='active' AND s.deleted_at IS NULL AND s.status='active'
              ORDER BY s.last_name,s.first_name,s.student_number",
-            [$tenant,$institution,(int)$offering['academic_year_id'],$offeringId]
+            [$date,$date,$tenant,$institution,(int)$offering['academic_year_id'],$offeringId]
         );
         $canMark = $this->allows($user,$context,'attendance.mark') && ($session['status'] ?? 'draft') !== 'finalized';
         $html = '<h1>Student attendance</h1><p>Record daily attendance for an academic offering. Each record is linked to the student’s active enrollment.</p>'
@@ -82,9 +82,9 @@ final class AttendanceController
         foreach ($students as $student) {
             $enrollmentId=(int)$student['enrollment_id'];
             $record=$records[$enrollmentId]??null;
-            $status=$record['attendance_status']??'present';
+            $status=$record['attendance_status']??((int)($student['approved_absence']??0)===1?'excused':'present');
             $name=trim($student['first_name'].' '.($student['middle_name']??'').' '.($student['last_name']??''));
-            $html.='<tr><td>'.$this->e($student['student_number']).'</td><td>'.$this->e($name).'</td><td>';
+            $html.='<tr><td>'.$this->e($student['student_number']).'</td><td>'.$this->e($name).((int)($student['approved_absence']??0)===1?'<br><small>Approved absence request</small>':'').'</td><td>';
             if ($canMark) {
                 $html.='<input type="hidden" name="enrollment_ids[]" value="'.$enrollmentId.'"><select name="status_'.$enrollmentId.'">';
                 foreach (['present'=>'Present','absent'=>'Absent','late'=>'Late','excused'=>'Excused'] as $value=>$label) $html.='<option value="'.$value.'"'.($status===$value?' selected':'').'>'.$label.'</option>';

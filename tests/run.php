@@ -22,6 +22,7 @@ $test('all route controller references have explicit namespace imports', static 
     foreach ([
         'use EducationERP\Core\Staff\StaffAttendanceController;',
         'use EducationERP\Core\Staff\StaffLeaveController;',
+        'use EducationERP\Core\Students\StudentLeaveRequestController;',
         'use EducationERP\Core\Accounting\CashFlowStatementController;',
         'use EducationERP\Core\Hostel\HostelOutpassController;',
         'use EducationERP\Core\Hostel\HostelRollCallController;',
@@ -1830,6 +1831,32 @@ $test('homework submissions enforce linked enrollment scope, private scanned att
     $assert(str_contains($scanner,"owner_module IN ('admissions','transport','homework')"),'Homework attachments must be included in the private-file scan worker.');
     $assert(str_contains($portal,'/homework/submit?institution_id='),'The linked student portal must expose the submission workflow.');
     foreach(["'/homework/submissions'","'/homework/submit'","'/homework/grade'","'/homework/submissions/download'"] as $route)$assert(str_contains($routes,$route),'Missing homework submission route: '.$route);
+});
+
+$test('student and parent absence requests are linked to the exact active enrollment and reviewed with audit and tenant scope', static function () use ($assert): void {
+    $migration=file_get_contents(__DIR__.'/../database/migrations/073_student_parent_leave_absence_requests.sql');
+    $controller=file_get_contents(__DIR__.'/../app/Core/Students/StudentLeaveRequestController.php');
+    $portal=file_get_contents(__DIR__.'/../app/Core/Portal/PortalController.php');
+    $routes=file_get_contents(__DIR__.'/../routes/web.php');
+    $assert(is_string($migration)&&is_string($controller)&&is_string($portal)&&is_string($routes),'Student absence request sources must be readable.');
+    $assert(str_contains($migration,'FOREIGN KEY (tenant_id,institution_id,enrollment_id,student_id)'),'Absence requests must reference the exact institution enrollment and student.');
+    $assert(str_contains($migration,"'student.leave.view'")&&str_contains($migration,"'student.leave.decide'"),'Student absence review permissions must be registered.');
+    $assert(str_contains($controller,'portal_account_links'),'Only explicitly linked student/parent accounts may submit absence requests.');
+    $assert(str_contains($controller,"l.user_id=? AND l.status='active'"),'Portal requests must be scoped to the signed-in active portal link.');
+    $assert(str_contains($controller,"status IN ('pending','approved')"),'Overlapping pending or approved absences must be prevented.');
+    $assert(str_contains($controller,'FOR UPDATE'),'Absence request creation and decisions must lock relevant records.');
+    $assert(str_contains($controller,'CsrfTokenManager::isValid'),'Absence request mutations must validate CSRF.');
+    $assert(str_contains($controller,'sys_audit_logs'),'Absence request and decision actions must be audited.');
+    $assert(str_contains($portal,'/portal/leave/request'),'The linked student/parent portal must expose absence requests.');
+    foreach(["'/students/leave'","'/students/leave/decision'","'/portal/leave/request'"] as $route)$assert(str_contains($routes,$route),'Missing student absence route: '.$route);
+});
+
+$test('approved student absence requests are surfaced as an excused default in the attendance roster', static function () use ($assert): void {
+    $attendance=file_get_contents(__DIR__.'/../app/Core/Attendance/AttendanceController.php');
+    $assert(is_string($attendance),'Attendance controller must be readable.');
+    $assert(str_contains($attendance,"lr.status='approved' AND lr.start_date<=? AND lr.end_date>=?"),'Only approved absence requests covering the attendance date may affect the roster.');
+    $assert(str_contains($attendance,"?'excused':'present'"),'Approved absences should default to excused until an attendance record is saved.');
+    $assert(str_contains($attendance,'Approved absence request'),'Teachers must see why an excused default is suggested.');
 });
 
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
