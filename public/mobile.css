@@ -1,0 +1,42 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+* { box-sizing: border-box; }
+html { min-width: 320px; scroll-behavior: smooth; }
+body { margin: 0; padding: clamp(12px, 3vw, 32px); color: #172536; background: #f4f7fb; line-height: 1.5; }
+main { width: min(100%, 1180px); margin: 0 auto; padding: clamp(16px, 3vw, 32px); background: #fff; border: 1px solid #dce5ef; border-radius: 14px; box-shadow: 0 8px 28px rgba(23, 50, 77, .06); }
+h1, h2, h3 { line-height: 1.2; overflow-wrap: anywhere; }
+h1 { color: #17324d; }
+a { color: #145da0; text-underline-offset: .18em; }
+button, input, select, textarea { max-width: 100%; font: inherit; }
+button, input[type="submit"] { min-height: 42px; padding: 9px 15px; border: 1px solid #17324d; border-radius: 8px; background: #17324d; color: #fff; cursor: pointer; }
+input, select, textarea { min-height: 42px; padding: 8px 10px; border: 1px solid #aebdcd; border-radius: 7px; }
+label { display: inline-flex; flex-direction: column; gap: 5px; margin: 8px 12px 8px 0; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 9px 10px; border-bottom: 1px solid #e1e8ef; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+th { background: #f1f5f9; }
+form { max-width: 100%; }
+img, svg, video, canvas { max-width: 100%; height: auto; }
+.app-connectivity-status { position: sticky; top: 8px; z-index: 1000; margin: 0 auto 12px; width: min(100%, 1180px); padding: 10px 14px; border: 1px solid #b7cce0; border-radius: 8px; background: #eaf3fb; color: #17324d; }
+.app-install-button { position: fixed; z-index: 999; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+.app-offline-page { margin-top: 8vh; }
+.app-eyebrow { color: #52677d; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+@media (max-width: 720px) {
+  body { padding: 0; background: #fff; }
+  main { width: 100%; min-height: 100vh; padding: 16px; border: 0; border-radius: 0; box-shadow: none; }
+  h1 { font-size: clamp(1.45rem, 6vw, 2rem); }
+  h2 { font-size: 1.25rem; }
+  table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  th, td { min-width: 110px; }
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { width: 100%; }
+  label { width: 100%; margin-right: 0; }
+  button, input[type="submit"] { min-height: 46px; }
+  ul { padding-left: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
