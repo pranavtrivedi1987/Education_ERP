@@ -85,6 +85,7 @@ EXPECTED_TABLES = {
     "070_professional_tax_deductions_challans_returns.sql": 4,
     "071_student_homework_assignments.sql": 1,
     "072_homework_submissions_attachments_grading.sql": 2,
+    "073_student_parent_leave_absence_requests.sql": 1,
 }
 
 
