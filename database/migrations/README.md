@@ -578,3 +578,11 @@ The general ledger presents an institution-scoped income statement for a selecte
 - Adds state challan evidence and controlled allocations. Row locks and balance checks prevent allocations beyond either the challan or deduction balance; state and wage month must match.
 - Adds monthly return workpapers with draft → reviewed → filed evidence transitions and separate view, manage and filing permissions.
 - This is a preparation and evidence register, not a statutory slab calculator or state portal integration. State-specific eligibility, exemptions, slabs, due dates and amounts require professional review.
+
+### 071 — Student homework and assignments
+
+- Adds institution-, academic-year-, offering- and subject-scoped homework assignments with due dates and draft/published/archived states.
+- Enforces that the selected subject is actually assigned to the selected academic offering using a composite foreign key.
+- Adds a dedicated homework management permission for institution administrators.
+- Published assignments appear in the linked student/parent portal only for the student's active enrollment and after the assigned date; drafts and archived work remain hidden.
+- The management workflow supports draft creation and explicit publication. Student submission tracking and attachments are not included in this migration.
