@@ -595,3 +595,11 @@ The general ledger presents an institution-scoped income statement for a selecte
 - Adds separate homework grading permission for tenant and institution administrators; linked student/parent portal accounts may submit only for their own active linked enrollment.
 - Teachers can grade with exact decimal marks, a positive maximum, and feedback, or return work for revision. Graded submissions are locked; returned submissions may be resubmitted.
 - Records submission, grading and return actions in the system audit log. Composite foreign keys enforce tenant/institution and enrollment boundaries.
+
+### 073 — Student and parent leave / absence requests
+
+- Adds an institution-scoped absence request register tied to the exact student enrollment and student identity.
+- Allows explicitly linked student and parent portal accounts to request illness, family, personal or other absences for up to 90 calendar days per request.
+- Prevents overlapping pending or approved requests for the same enrollment; records approval or rejection decisions and optional notes.
+- Adds separate view and decision permissions for institution administrators. Requests and decisions are recorded in the system audit log.
+- Approved requests are shown in the portal and review register; finalized attendance is not automatically overwritten.
