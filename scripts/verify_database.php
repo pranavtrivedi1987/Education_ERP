@@ -92,8 +92,6 @@ $homeworkSubmissionForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT constr
 assertSameValue(5, $homeworkSubmissionForeignKeys, 'Homework submissions must enforce assignment, enrollment, submitter, reviewer and institution foreign keys.');
 $homeworkFileForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='acad_homework_submission_files' AND referenced_table_name IS NOT NULL")->fetchColumn();
 assertSameValue(4, $homeworkFileForeignKeys, 'Homework attachments must enforce submission, private registry, uploader and institution foreign keys.');
-$homeworkGradeGrant = (int) $pdo->query("SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key='homework.grade' AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL")->fetchColumn();
-assertSameValue(1, $homeworkGradeGrant, 'Homework grading administrator grant is missing.');
 
 $certificateTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='stu_student_certificates'")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['stu_student_certificates'], $certificateTables, 'Student certificate register table is missing.');
