@@ -83,7 +83,6 @@ final class StaffProfileRequestController
             if($decision==='approve'){
                 $update=$this->db->prepare('UPDATE hr_staff_members SET work_email=COALESCE(?,work_email),phone=COALESCE(?,phone) WHERE tenant_id=? AND institution_id=? AND staff_id=?');
                 $update->execute([$row['requested_work_email'],$row['requested_phone'],$tenant,$institution,(int)$row['staff_id']]);
-                if($update->rowCount()!==1)throw new RuntimeException('Staff record could not be updated.');
             }
             $status=$decision==='approve'?'approved':'rejected';
             $q=$this->db->prepare('UPDATE hr_staff_profile_change_requests SET status=?,reviewed_by_user_id=?,reviewed_at=UTC_TIMESTAMP(6),decision_note=? WHERE tenant_id=? AND institution_id=? AND profile_change_request_id=? AND status=\'pending\'');
