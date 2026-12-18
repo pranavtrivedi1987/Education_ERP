@@ -130,7 +130,7 @@ final class CanteenController
     ORDER BY p.paid_at DESC,p.payment_id DESC",[$tenant,$institution,$from,$to]);
   $salesCents=0;$paidCents=0;$orderCount=0;
   $html='<h1>Canteen settlement report</h1><form method="get" action="/canteen/reports"><input type="hidden" name="institution_id" value="'.$institution.'"><label>From <input type="date" name="from_date" value="'.$this->e($from).'" required></label> <label>To <input type="date" name="to_date" value="'.$this->e($to).'" required></label> <button>Apply</button></form>';
-  $html.='<h2>Daily order summary</h2><table><tr><th>Service date</th><th>Orders</th><th>Cancelled</th><th>Order value</th><th>Posted payments</th><th>Outstanding</th></tr>';
+  $html.='<h2>Daily order summary</h2><table><tr><th>Service date</th><th>Orders</th><th>Cancelled</th><th>Order value</th><th>Net posted payments</th><th>Outstanding</th></tr>';
   foreach($daily as $day){
     $sales=AccountingPolicy::signedAmountToCents((string)$day['sales_amount']);$paid=AccountingPolicy::signedAmountToCents((string)$day['paid_amount']);
     $salesCents+=$sales;$paidCents+=$paid;$orderCount+=(int)$day['order_count'];
@@ -138,7 +138,7 @@ final class CanteenController
   }
   if($daily===[])$html.='<tr><td colspan="6">No orders in this service-date range.</td></tr>';
   $html.='<tr><th>Total</th><th>'.$orderCount.'</th><th>'.array_sum(array_map(static fn($day)=>(int)$day['cancelled_count'],$daily)).'</th><th>₹'.AccountingPolicy::formatCents($salesCents).'</th><th>₹'.AccountingPolicy::formatCents($paidCents).'</th><th>₹'.AccountingPolicy::formatCents(max(0,$salesCents-$paidCents)).'</th></tr></table>';
-  $html.='<h2>Posted payment settlements and receipts</h2><p>Order summary is grouped by service date; the settlement register is filtered independently by payment date. Only posted transactions are included.</p><table><tr><th>Paid at (UTC)</th><th>Payment number</th><th>Receipt</th><th>Receipt status</th><th>Order</th><th>Service date</th><th>Method</th><th>Gross</th><th>Refunded</th><th>Net</th></tr>';
+  $html.='<h2>Posted payment settlements and receipts</h2><p>Order summary is grouped by service date; the settlement register is filtered independently by payment date. Only posted transactions are included; settlement values are shown net of processed refunds.</p><table><tr><th>Paid at (UTC)</th><th>Payment number</th><th>Receipt</th><th>Receipt status</th><th>Order</th><th>Service date</th><th>Method</th><th>Gross</th><th>Refunded</th><th>Net</th></tr>';
   $paymentCents=0;
   foreach($payments as $payment){
     $amount=AccountingPolicy::signedAmountToCents((string)$payment['amount']);$refunded=AccountingPolicy::signedAmountToCents((string)$payment['refunded_amount']);$net=max(0,$amount-$refunded);$paymentCents+=$net;
