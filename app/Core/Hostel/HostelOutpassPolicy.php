@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Hostel;
+namespace EducationERP\Core\Hostel;
 
 use InvalidArgumentException;
 
@@ -27,9 +27,9 @@ final class HostelOutpassPolicy
         if($approval!=='approved'||!in_array([$current,$next],[['not_departed','departed'],['departed','returned']],true))throw new InvalidArgumentException('Only approved outpasses can be used; departure must precede return.');
     }
 
-    private static function parseDateTime(string $value):?\\DateTimeImmutable
+    private static function parseDateTime(string $value):?\DateTimeImmutable
     {
-        $date=\\DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i',$value);
-        return $date&&$date->format('Y-m-d\\TH:i')===$value?$date:null;
+        $date=\DateTimeImmutable::createFromFormat('!Y-m-d\TH:i',$value);
+        return $date&&$date->format('Y-m-d\TH:i')===$value?$date:null;
     }
 }
