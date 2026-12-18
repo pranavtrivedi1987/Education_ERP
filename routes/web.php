@@ -19,6 +19,7 @@ use EducationERP\Core\Students\StudentController;
 use EducationERP\Core\Attendance\AttendanceController;
 use EducationERP\Core\Examinations\ExaminationController;
 use EducationERP\Core\Timetable\TimetableController;
+use EducationERP\Core\Academics\HomeworkController;
 use EducationERP\Core\Portal\PortalController;
 use EducationERP\Core\Communications\CommunicationController;
 use EducationERP\Core\Finance\StudentFinanceController;
@@ -170,6 +171,11 @@ return static function (Router $router): void {
     $router->get('/notifications', static fn (Request $request): Response => $communications()->inbox($request));
     $router->post('/notifications/read', static fn (Request $request): Response => $communications()->markRead($request));
     $router->post('/notifications/preferences', static fn (Request $request): Response => $communications()->updatePreferences($request));
+
+    $homework = static fn (): HomeworkController => new HomeworkController(Connection::connect());
+    $router->get('/homework', static fn (Request $request): Response => $homework()->index($request));
+    $router->post('/homework/create', static fn (Request $request): Response => $homework()->create($request));
+    $router->post('/homework/publish', static fn (Request $request): Response => $homework()->publish($request));
 
     $portal = static fn (): PortalController => new PortalController(Connection::connect());
     $router->get('/portal', static fn (Request $request): Response => $portal()->home($request));
