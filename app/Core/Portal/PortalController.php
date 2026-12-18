@@ -141,6 +141,11 @@ final class PortalController
                 }
                 if($certificates===[]) $body.='<tr><td colspan="5">No certificates have been issued for this enrollment.</td></tr>';
                 $body.='</table>';
+                $homework=$this->rows("SELECT h.title,h.instructions,h.assigned_date,h.due_date,s.subject_name FROM acad_homework_assignments h INNER JOIN acad_subjects s ON s.tenant_id=h.tenant_id AND s.institution_id=h.institution_id AND s.subject_id=h.subject_id WHERE h.tenant_id=? AND h.institution_id=? AND h.academic_year_id=? AND h.offering_id=? AND h.status='published' AND h.assigned_date<=CURRENT_DATE() ORDER BY h.due_date ASC,h.homework_assignment_id DESC LIMIT 100",[$tenant,$institution,(int)$link['academic_year_id'],(int)$link['offering_id']]);
+                $body.='<h3>Homework and assignments</h3><table><tr><th>Subject</th><th>Assignment</th><th>Instructions</th><th>Assigned</th><th>Due date</th></tr>';
+                foreach($homework as $assignment) $body.='<tr><td>'.$this->e($assignment['subject_name']).'</td><td>'.$this->e($assignment['title']).'</td><td>'.nl2br($this->e($assignment['instructions'])).'</td><td>'.$this->e($assignment['assigned_date']).'</td><td>'.$this->e($assignment['due_date']).'</td></tr>';
+                if($homework===[]) $body.='<tr><td colspan="5">No published homework is available for this enrollment.</td></tr>';
+                $body.='</table>';
             } else $body.='<p>No active enrollment is recorded for this student at this institution.</p>';
             $body.='</section>';
         }
