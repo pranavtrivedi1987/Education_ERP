@@ -442,6 +442,12 @@ $test('admission finance rejects malformed stored monetary values', static funct
     $assert($rejected, 'Amounts with more than two decimal places must be rejected.');
 });
 
+$test('admission refund workflows are restricted to admission fee payments', static function () use ($assert): void {
+    $source = file_get_contents(__DIR__ . '/../app/Core/Admissions/AdmissionRefundController.php');
+    $assert(is_string($source), 'Admission refund controller source must be readable.');
+    $assert(substr_count($source, 'EXISTS (SELECT 1 FROM fin_payment_allocations') >= 4, 'Payment selection, refund listing, request, and processing must all require an admission fee allocation.');
+});
+
 $test('admission refunds convert decimal amounts to exact integer cents', static function () use ($assert): void {
     $controller = (new ReflectionClass(EducationERP\Core\Admissions\AdmissionRefundController::class))->newInstanceWithoutConstructor();
     $method = new ReflectionMethod(EducationERP\Core\Admissions\AdmissionRefundController::class, 'cents');
