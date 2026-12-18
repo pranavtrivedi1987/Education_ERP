@@ -1773,6 +1773,7 @@ $test('student and parent portal lists receipt numbers for posted academic fee p
     $portal=file_get_contents(__DIR__.'/../app/Core/Portal/PortalController.php');
     $assert(is_string($portal),'Portal controller must be readable.');
     $assert(str_contains($portal,'LEFT JOIN fin_receipts r'),'Portal fee history must join issued payment receipts.');
+    $assert(str_contains($portal,"r.status='issued'"),'Cancelled receipts must not be shown in portal fee history.');
     $assert(str_contains($portal,'r.payment_id=p.payment_id'),'Receipts must be linked to the exact posted payment.');
     $assert(str_contains($portal,'GROUP_CONCAT(DISTINCT CASE WHEN p.payment_id IS NOT NULL THEN r.receipt_number END'),'Only receipts for posted payments may be displayed.');
     $assert(str_contains($portal,'$fee[\'receipt_numbers\']??\'—\''),'Portal fee history must display available receipt numbers.');
