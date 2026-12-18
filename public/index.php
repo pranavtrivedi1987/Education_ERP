@@ -22,7 +22,10 @@ try {
     $html = (string) ob_get_clean();
     $head = stripos($html, '</head>');
     if ($head !== false && stripos($html, '<html') !== false) {
-        $mobileAssets = '<meta name="theme-color" content="#17324d">'
+        $viewport = stripos($html, 'name="viewport"') === false
+            ? '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            : '';
+        $mobileAssets = $viewport . '<meta name="theme-color" content="#17324d">'
             . '<meta name="apple-mobile-web-app-capable" content="yes">'
             . '<meta name="apple-mobile-web-app-status-bar-style" content="default">'
             . '<link rel="manifest" href="/manifest.webmanifest">'
