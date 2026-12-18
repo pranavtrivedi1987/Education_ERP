@@ -1762,9 +1762,9 @@ $test('student and parent portal shows published examination marks, passing thre
     $assert(str_contains($portal,"a.status='published'"),'Only published examinations may be exposed in the portal.');
     $assert(str_contains($portal,'sub.passing_marks'),'Published results must include configured passing marks.');
     $assert(str_contains($portal,'Below passing marks'),'Portal must identify marks below the configured passing threshold.');
-    $assert(str_contains($portal,"$result['passing_marks']!==null"),'A missing passing threshold must not be treated as zero.');
-    $assert(str_contains($portal,"$result['remarks']??'—'"),'Portal must include teacher remarks when available.');
-    $assert(str_contains($portal,"$this->e((string)($result['remarks']??'—'))"),'Teacher remarks must be escaped before display.');
+    $assert(str_contains($portal,'$result[\'passing_marks\']!==null'),'A missing passing threshold must not be treated as zero.');
+    $assert(str_contains($portal,'$result[\'remarks\']??\'—\''),'Portal must include teacher remarks when available.');
+    $assert(str_contains($portal,'$this->e((string)($result[\'remarks\']??\'—\'))'),'Teacher remarks must be escaped before display.');
     $assert(str_contains($portal,'number_format((float)$result[\'marks_obtained\'],2)'),'Published marks must be formatted consistently.');
 });
 
