@@ -1649,5 +1649,23 @@ $test('TDS compliance enforces scope, challan balances, staged filing and audit'
     $assert(str_contains($migration,'uq_fin_tds_return_period'),'Duplicate quarterly returns must be prevented.');
     $assert(str_contains($migration,'ON DELETE RESTRICT'),'TDS evidence must be retained.');
 });
+
+$test('PF compliance enforces institution scope, challan balances, ECR review and filing evidence', static function () use ($assert): void {
+    $controller=file_get_contents(__DIR__.'/../app/Core/Finance/PfComplianceController.php');
+    $migration=file_get_contents(__DIR__.'/../database/migrations/068_pf_contributions_challans_ecr.sql');
+    $routes=file_get_contents(__DIR__.'/../routes/web.php');
+    $assert(is_string($controller)&&is_string($migration)&&is_string($routes),'PF compliance sources must be readable.');
+    foreach(['finance.pf.view','finance.pf.manage','finance.pf.file'] as $permission)$assert(str_contains($migration,$permission),'Missing PF permission: '.$permission);
+    $assert(str_contains($controller,'CsrfTokenManager::isValid'),'PF mutations must validate CSRF.');
+    $assert(str_contains($controller,'FOR UPDATE'),'PF allocation and ECR transitions must lock parent rows.');
+    $assert(str_contains($controller,'total_contribution')&&str_contains($controller,'allocated_amount'),'PF allocations must be bounded by challan and member contribution balances.');
+    $assert(str_contains($controller,'sys_audit_logs'),'PF compliance actions must be audited.');
+    foreach(["'/finance/pf'","'/finance/pf/contribution'","'/finance/pf/challan'","'/finance/pf/allocate'","'/finance/pf/ecr'","'/finance/pf/review'","'/finance/pf/file'"] as $route)$assert(str_contains($routes,$route),'Missing PF route: '.$route);
+    foreach(['fin_pf_contributions','fin_pf_challans','fin_pf_challan_allocations','fin_pf_ecr_returns'] as $table)$assert(str_contains($migration,'CREATE TABLE '.$table),'Missing PF table: '.$table);
+    $assert(str_contains($migration,'uq_fin_pf_payroll_item'),'Duplicate payroll PF contributions must be prevented.');
+    $assert(str_contains($migration,'uq_fin_pf_ecr_month'),'Only one ECR workpaper may exist per institution and wage month.');
+    $assert(str_contains($migration,'ON DELETE RESTRICT'),'PF compliance evidence must be retained.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
