@@ -1714,5 +1714,19 @@ $test('student and parent portal displays current institution announcements and 
     $assert(str_contains($portal,'nl2br($this->e($announcement[\'body\']))'),'Announcement text must be escaped before rendering line breaks.');
 });
 
+
+$test('staff self-service payroll and payslip totals use exact cents without floating point', static function () use ($assert): void {
+    $portal=file_get_contents(__DIR__.'/../app/Core/Staff/StaffSelfServiceController.php');
+    $policy=file_get_contents(__DIR__.'/../app/Core/Staff/StaffPayrollMoneyPolicy.php');
+    $assert(is_string($portal)&&is_string($policy),'Staff self-service payroll sources must be readable.');
+    $assert(str_contains($portal,"StaffPayrollMoneyPolicy::toCents((string)$v['net_amount'])"),'Payslip net must be converted to integer cents.');
+    $assert(str_contains($portal,"StaffPayrollMoneyPolicy::toCents((string)$v['paid_total'])"),'Paid payroll totals must be converted to integer cents.');
+    $assert(str_contains($portal,"StaffPayrollMoneyPolicy::toCents((string)$p['amount'])"),'Payslip payment history must sum integer cents.');
+    $assert(str_contains($portal,'StaffPayrollMoneyPolicy::formatCents(max(0,$net-$paid))'),'Outstanding payroll must be calculated and formatted in cents.');
+    $assert(str_contains($portal,'StaffPayrollMoneyPolicy::formatCents($paidCents)'),'Payslip payment totals must be formatted from cents.');
+    $assert(str_contains($portal,'StaffPayrollMoneyPolicy::formatCents(StaffPayrollMoneyPolicy::toCents($amount),true)'),'Every displayed staff portal amount must use exact decimal conversion and formatting.');
+    $assert(!str_contains($portal,'(float)$v[\'net_amount\']')&&!str_contains($portal,'(float)$v[\'paid_total\']')&&!str_contains($portal,'(float)$p[\'amount\']'),'Staff self-service must not use binary floating point for payroll totals.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
