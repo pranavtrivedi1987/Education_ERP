@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(208, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(209, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(74, $migrationCount, 'The migration registry and all seventy-three numbered migrations must be recorded.');
+assertSameValue(75, $migrationCount, 'The migration registry and all seventy-four numbered migrations must be recorded.');
 
 $tdsTables = $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('fin_tds_deductions','fin_tds_challans','fin_tds_challan_allocations','fin_tds_returns')")->fetchColumn();
 assertSameValue(4, (int)$tdsTables, 'TDS deduction, challan, allocation and return tables are incomplete.');
@@ -99,6 +99,13 @@ $studentLeavePermissions = $pdo->query("SELECT permission_key FROM auth_permissi
 assertSameValue(['student.leave.decide','student.leave.view'], $studentLeavePermissions, 'Student leave permissions are incomplete.');
 $studentLeaveForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='stu_student_leave_requests' AND referenced_table_name IS NOT NULL")->fetchColumn();
 assertSameValue(4, $studentLeaveForeignKeys, 'Student leave requests must enforce enrollment, requester, reviewer and institution foreign keys.');
+
+$staffProfileTable = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='hr_staff_profile_change_requests'")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['hr_staff_profile_change_requests'], $staffProfileTable, 'Staff profile change request table is missing.');
+$staffProfilePermission = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key='staff.profile.review'")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['staff.profile.review'], $staffProfilePermission, 'Staff profile review permission is missing.');
+$staffProfileForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='hr_staff_profile_change_requests' AND referenced_table_name IS NOT NULL")->fetchColumn();
+assertSameValue(4, $staffProfileForeignKeys, 'Staff profile requests must enforce staff, requester, reviewer and institution foreign keys.');
 
 $certificateTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='stu_student_certificates'")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['stu_student_certificates'], $certificateTables, 'Student certificate register table is missing.');
