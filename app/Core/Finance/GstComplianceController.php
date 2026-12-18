@@ -143,6 +143,7 @@ final class GstComplianceController
         catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('GST filing record failed: '.$e->getMessage());return Response::html('Unable to record the GST filing acknowledgement.',409);}
     }
 
+    private function csrf(Request $r):bool{return CsrfTokenManager::isValid($this->input($r,'csrf_token'));}
     private function scope(Request $r,string $permission):array|Response
     {
         $u=(new AuthenticationGuard($this->db))->user();if(!$u)return Response::redirect('/login');$i=$this->id($r,'institution_id');if($i<1)return Response::html('Choose an institution first.',400);
