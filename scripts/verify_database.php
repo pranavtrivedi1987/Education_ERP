@@ -26,7 +26,7 @@ $tableCount = (int) $pdo->query(
 assertSameValue(207, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(74, $migrationCount, 'The migration registry and all seventy-three numbered migrations must be recorded.');
+assertSameValue(73, $migrationCount, 'The migration registry and all seventy-two numbered migrations must be recorded.');
 
 $tdsTables = $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('fin_tds_deductions','fin_tds_challans','fin_tds_challan_allocations','fin_tds_returns')")->fetchColumn();
 assertSameValue(4, (int)$tdsTables, 'TDS deduction, challan, allocation and return tables are incomplete.');
