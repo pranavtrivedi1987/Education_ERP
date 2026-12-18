@@ -19,6 +19,13 @@ final class StudentCertificatePolicy
         return ['certificate_type'=>$type,'purpose'=>$purpose,'issue_date'=>$issueDate];
     }
 
+    public static function validateRevocationReason(string $reason): string
+    {
+        $reason=trim($reason);
+        if($reason===''||mb_strlen($reason)>500) throw new InvalidArgumentException('Provide a revocation reason (up to 500 characters).');
+        return $reason;
+    }
+
     public static function certificateNumber(string $date,string $random): string
     {
         if(!preg_match('/^\d{4}-\d{2}-\d{2}$/',$date)||!preg_match('/^[A-Fa-f0-9]{12}$/',$random)) {
