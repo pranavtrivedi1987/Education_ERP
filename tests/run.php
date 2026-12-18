@@ -1775,8 +1775,8 @@ $test('student and parent portal lists receipt numbers for posted academic fee p
     $assert(str_contains($portal,'LEFT JOIN fin_receipts r'),'Portal fee history must join issued payment receipts.');
     $assert(str_contains($portal,'r.payment_id=p.payment_id'),'Receipts must be linked to the exact posted payment.');
     $assert(str_contains($portal,'GROUP_CONCAT(DISTINCT CASE WHEN p.payment_id IS NOT NULL THEN r.receipt_number END'),'Only receipts for posted payments may be displayed.');
-    $assert(str_contains($portal,"$fee['receipt_numbers']??'—'"),'Portal fee history must display available receipt numbers.');
-    $assert(str_contains($portal,"$this->e((string)($fee['receipt_numbers']??'—'))"),'Receipt numbers must be escaped before display.');
+    $assert(str_contains($portal,'$fee[\'receipt_numbers\']??\'—\''),'Portal fee history must display available receipt numbers.');
+    $assert(str_contains($portal,'$this->e((string)($fee[\'receipt_numbers\']??\'—\'))'),'Receipt numbers must be escaped before display.');
     $assert(str_contains($portal,'<th>Receipts</th>'),'Fee history must include a receipt column.');
 });
 
