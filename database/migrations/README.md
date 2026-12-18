@@ -480,3 +480,13 @@ The general ledger presents an institution-scoped income statement for a selecte
 - Adds a CSRF-protected revocation action scoped to the authenticated tenant, selected institution, student, and certificate. The certificate row is locked and can be revoked only once.
 - Requires a non-empty revocation reason (maximum 500 characters) and records UTC revocation time, revoking user, and reason in the existing append-only certificate register. Revoked certificates remain printable with a prominent VOID/REVOKED mark.
 - Does not delete or rewrite issued certificate records.
+
+
+### 059 — Canteen refunds and settlement reconciliation
+
+- Adds separate view, request, approve, and process permissions for canteen refunds; tenant and institution administrators receive the grants.
+- Refund selection and every mutation are constrained to posted payments linked to a canteen order allocation. Refund reservations cannot exceed the allocated payment amount.
+- Request and processing operations lock the payment row to serialize concurrent reservations and processing. Decisions and processing are retained in the shared append-only refund history; processing also writes a system audit event.
+- Processing records an idempotent `canteen_refund` accounting source event. Configure its mapping to debit the appropriate income/expense account and credit the cash/bank asset account.
+- Canteen order balances and settlement reports deduct processed refunds; the payment register shows gross, refunded, and net amounts. Requested or approved refunds do not reduce balances until marked processed.
+- No historical refunds are fabricated or automatically backfilled.

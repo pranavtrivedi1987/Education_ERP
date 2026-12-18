@@ -22,7 +22,7 @@ final class CanteenController
   $items=$this->rows("SELECT i.*,c.category_name FROM can_items i LEFT JOIN can_categories c ON c.tenant_id=i.tenant_id AND c.institution_id=i.institution_id AND c.category_id=i.category_id WHERE i.tenant_id=? AND i.institution_id=? ORDER BY i.status,i.item_name",[$t,$i]);
   $sessions=$this->rows("SELECT * FROM can_meal_sessions WHERE tenant_id=? AND institution_id=? ORDER BY service_date DESC,starts_at DESC LIMIT 100",[$t,$i]);
   $sales=$this->one("SELECT COUNT(*) orders_count,COALESCE(SUM(total_amount),0) sales_total FROM can_orders WHERE tenant_id=? AND institution_id=? AND order_status<>'cancelled'",[$t,$i]);
-  $html='<h1>Canteen &amp; mess management</h1><p>Manage the menu, meal service windows and order sales. <a href="/canteen/reports?institution_id='.$i.'">Date-wise settlement and receipt report</a></p><h2>Sales summary</h2><p>Orders: '.(int)($sales['orders_count']??0).' · Sales: ₹'.number_format((float)($sales['sales_total']??0),2).'</p>';
+  $html='<h1>Canteen &amp; mess management</h1><p>Manage the menu, meal service windows and order sales. <a href="/canteen/reports?institution_id='.$i.'">Date-wise settlement and receipt report</a> · <a href="/canteen/refunds?institution_id='.$i.'">Refunds &amp; reconciliation</a></p><h2>Sales summary</h2><p>Orders: '.(int)($sales['orders_count']??0).' · Sales: ₹'.number_format((float)($sales['sales_total']??0),2).'</p>';
   if($this->allows($u,$c,'canteen.catalog.manage')) {
    $html.='<h2>Add category</h2><form method="post" action="/canteen/category">'.$this->hidden($c).'<label>Category <input name="category_name" maxlength="120" required></label><button>Add category</button></form><h2>Add menu item</h2><form method="post" action="/canteen/item">'.$this->hidden($c).'<label>Item name <input name="item_name" maxlength="160" required></label><label>Description <input name="description" maxlength="500"></label><label>Price <input name="unit_price" type="number" min="0" step="0.01" required></label><button>Add item</button></form>';
   }
@@ -45,7 +45,7 @@ final class CanteenController
     foreach($items as $v)if($v['status']==='active')$html.='<option value="'.(int)$v['item_id'].'">'.$this->e($v['item_name'].' — ₹'.$v['unit_price']).'</option>';
     $html.='</select></label><label>Quantity <input type="number" name="quantity" min="1" max="500" value="1" required></label><button>Place order</button></form>';}
   }
-  $orders=$this->rows("SELECT o.order_id,o.order_number,o.customer_label,o.order_status,o.total_amount,o.created_at,s.session_name,COALESCE(SUM(CASE WHEN p.status='posted' THEN a.allocated_amount ELSE 0 END),0) AS paid_amount FROM can_orders o INNER JOIN can_meal_sessions s ON s.tenant_id=o.tenant_id AND s.institution_id=o.institution_id AND s.session_id=o.session_id LEFT JOIN can_order_payment_allocations a ON a.tenant_id=o.tenant_id AND a.institution_id=o.institution_id AND a.order_id=o.order_id LEFT JOIN fin_payments p ON p.tenant_id=a.tenant_id AND p.institution_id=a.institution_id AND p.payment_id=a.payment_id WHERE o.tenant_id=? AND o.institution_id=? GROUP BY o.order_id,o.order_number,o.customer_label,o.order_status,o.total_amount,o.created_at,s.session_name ORDER BY o.order_id DESC LIMIT 200",[$t,$i]);
+  $orders=$this->rows("SELECT o.order_id,o.order_number,o.customer_label,o.order_status,o.total_amount,o.created_at,s.session_name,COALESCE(SUM(CASE WHEN p.status='posted' THEN a.allocated_amount-COALESCE((SELECT SUM(rf.amount) FROM fin_refunds rf WHERE rf.tenant_id=a.tenant_id AND rf.institution_id=a.institution_id AND rf.payment_id=a.payment_id AND rf.status='processed'),0) ELSE 0 END),0) AS paid_amount FROM can_orders o INNER JOIN can_meal_sessions s ON s.tenant_id=o.tenant_id AND s.institution_id=o.institution_id AND s.session_id=o.session_id LEFT JOIN can_order_payment_allocations a ON a.tenant_id=o.tenant_id AND a.institution_id=o.institution_id AND a.order_id=o.order_id LEFT JOIN fin_payments p ON p.tenant_id=a.tenant_id AND p.institution_id=a.institution_id AND p.payment_id=a.payment_id WHERE o.tenant_id=? AND o.institution_id=? GROUP BY o.order_id,o.order_number,o.customer_label,o.order_status,o.total_amount,o.created_at,s.session_name ORDER BY o.order_id DESC LIMIT 200",[$t,$i]);
   $methods=$this->allows($u,$c,'canteen.orders.manage')?$this->rows('SELECT payment_method_id,method_name,requires_reference FROM fin_payment_methods WHERE tenant_id=? AND institution_id=? AND is_active=1 ORDER BY method_name',[$t,$i]):[];
   $html.='<h2>Recent orders &amp; sales</h2><table><tr><th>Order</th><th>Session</th><th>Customer</th><th>Status</th><th>Total</th><th>Paid</th><th>Balance</th><th>Payment</th></tr>';
   foreach($orders as $o){
@@ -113,12 +113,12 @@ final class CanteenController
       COALESCE(SUM(CASE WHEN o.order_status<>'cancelled' THEN COALESCE(paid.paid_amount,0) ELSE 0 END),0) AS paid_amount
     FROM can_meal_sessions sess
     INNER JOIN can_orders o ON o.tenant_id=sess.tenant_id AND o.institution_id=sess.institution_id AND o.session_id=sess.session_id
-    LEFT JOIN (SELECT a.tenant_id,a.institution_id,a.order_id,SUM(a.allocated_amount) AS paid_amount
+    LEFT JOIN (SELECT a.tenant_id,a.institution_id,a.order_id,SUM(a.allocated_amount-COALESCE((SELECT SUM(rf.amount) FROM fin_refunds rf WHERE rf.tenant_id=a.tenant_id AND rf.institution_id=a.institution_id AND rf.payment_id=a.payment_id AND rf.status='processed'),0)) AS paid_amount
       FROM can_order_payment_allocations a INNER JOIN fin_payments p ON p.tenant_id=a.tenant_id AND p.institution_id=a.institution_id AND p.payment_id=a.payment_id AND p.status='posted'
       GROUP BY a.tenant_id,a.institution_id,a.order_id) paid ON paid.tenant_id=o.tenant_id AND paid.institution_id=o.institution_id AND paid.order_id=o.order_id
     WHERE sess.tenant_id=? AND sess.institution_id=? AND sess.service_date BETWEEN ? AND ?
     GROUP BY sess.service_date ORDER BY sess.service_date",[$tenant,$institution,$from,$to]);
-  $payments=$this->rows("SELECT p.paid_at,p.payment_number,p.amount,m.method_name,r.receipt_number,r.status AS receipt_status,
+  $payments=$this->rows("SELECT p.paid_at,p.payment_number,p.amount,COALESCE((SELECT SUM(rf.amount) FROM fin_refunds rf WHERE rf.tenant_id=p.tenant_id AND rf.institution_id=p.institution_id AND rf.payment_id=p.payment_id AND rf.status='processed'),0.00) AS refunded_amount,m.method_name,r.receipt_number,r.status AS receipt_status,
       o.order_number,sess.service_date
     FROM can_order_payment_allocations a
     INNER JOIN fin_payments p ON p.tenant_id=a.tenant_id AND p.institution_id=a.institution_id AND p.payment_id=a.payment_id AND p.status='posted'
@@ -130,7 +130,7 @@ final class CanteenController
     ORDER BY p.paid_at DESC,p.payment_id DESC",[$tenant,$institution,$from,$to]);
   $salesCents=0;$paidCents=0;$orderCount=0;
   $html='<h1>Canteen settlement report</h1><form method="get" action="/canteen/reports"><input type="hidden" name="institution_id" value="'.$institution.'"><label>From <input type="date" name="from_date" value="'.$this->e($from).'" required></label> <label>To <input type="date" name="to_date" value="'.$this->e($to).'" required></label> <button>Apply</button></form>';
-  $html.='<h2>Daily order summary</h2><table><tr><th>Service date</th><th>Orders</th><th>Cancelled</th><th>Order value</th><th>Posted payments</th><th>Outstanding</th></tr>';
+  $html.='<h2>Daily order summary</h2><table><tr><th>Service date</th><th>Orders</th><th>Cancelled</th><th>Order value</th><th>Net posted payments</th><th>Outstanding</th></tr>';
   foreach($daily as $day){
     $sales=AccountingPolicy::signedAmountToCents((string)$day['sales_amount']);$paid=AccountingPolicy::signedAmountToCents((string)$day['paid_amount']);
     $salesCents+=$sales;$paidCents+=$paid;$orderCount+=(int)$day['order_count'];
@@ -138,14 +138,14 @@ final class CanteenController
   }
   if($daily===[])$html.='<tr><td colspan="6">No orders in this service-date range.</td></tr>';
   $html.='<tr><th>Total</th><th>'.$orderCount.'</th><th>'.array_sum(array_map(static fn($day)=>(int)$day['cancelled_count'],$daily)).'</th><th>₹'.AccountingPolicy::formatCents($salesCents).'</th><th>₹'.AccountingPolicy::formatCents($paidCents).'</th><th>₹'.AccountingPolicy::formatCents(max(0,$salesCents-$paidCents)).'</th></tr></table>';
-  $html.='<h2>Posted payment settlements and receipts</h2><p>Order summary is grouped by service date; the settlement register is filtered independently by payment date. Only posted transactions are included.</p><table><tr><th>Paid at (UTC)</th><th>Payment number</th><th>Receipt</th><th>Receipt status</th><th>Order</th><th>Service date</th><th>Method</th><th>Amount</th></tr>';
+  $html.='<h2>Posted payment settlements and receipts</h2><p>Order summary is grouped by service date; the settlement register is filtered independently by payment date. Only posted transactions are included; settlement values are shown net of processed refunds.</p><table><tr><th>Paid at (UTC)</th><th>Payment number</th><th>Receipt</th><th>Receipt status</th><th>Order</th><th>Service date</th><th>Method</th><th>Gross</th><th>Refunded</th><th>Net</th></tr>';
   $paymentCents=0;
   foreach($payments as $payment){
-    $amount=AccountingPolicy::signedAmountToCents((string)$payment['amount']);$paymentCents+=$amount;
-    $html.='<tr><td>'.$this->e($payment['paid_at']).'</td><td>'.$this->e($payment['payment_number']).'</td><td>'.$this->e((string)($payment['receipt_number']??'—')).'</td><td>'.$this->e((string)($payment['receipt_status']??'missing')).'</td><td>'.$this->e($payment['order_number']).'</td><td>'.$this->e($payment['service_date']).'</td><td>'.$this->e($payment['method_name']).'</td><td>₹'.$this->e(AccountingPolicy::formatCents($amount)).'</td></tr>';
+    $amount=AccountingPolicy::signedAmountToCents((string)$payment['amount']);$refunded=AccountingPolicy::signedAmountToCents((string)$payment['refunded_amount']);$net=max(0,$amount-$refunded);$paymentCents+=$net;
+    $html.='<tr><td>'.$this->e($payment['paid_at']).'</td><td>'.$this->e($payment['payment_number']).'</td><td>'.$this->e((string)($payment['receipt_number']??'—')).'</td><td>'.$this->e((string)($payment['receipt_status']??'missing')).'</td><td>'.$this->e($payment['order_number']).'</td><td>'.$this->e($payment['service_date']).'</td><td>'.$this->e($payment['method_name']).'</td><td>₹'.$this->e(AccountingPolicy::formatCents($amount)).'</td><td>₹'.$this->e(AccountingPolicy::formatCents($refunded)).'</td><td>₹'.$this->e(AccountingPolicy::formatCents($net)).'</td></tr>';
   }
-  if($payments===[])$html.='<tr><td colspan="8">No posted payments in this payment-date range.</td></tr>';
-  $html.='<tr><th colspan="7">Posted payment total</th><th>₹'.AccountingPolicy::formatCents($paymentCents).'</th></tr></table>';
+  if($payments===[])$html.='<tr><td colspan="10">No posted payments in this payment-date range.</td></tr>';
+  $html.='<tr><th colspan="9">Posted payment net total</th><th>₹'.AccountingPolicy::formatCents($paymentCents).'</th></tr></table>';
   $html.='<p><a href="/canteen?institution_id='.$institution.'">Back to canteen</a></p>';
   return $this->page($html,$c);
  }
@@ -208,7 +208,7 @@ final class CanteenController
    $this->db->beginTransaction();
    $order=$this->one("SELECT order_id,order_number,total_amount,order_status FROM can_orders WHERE tenant_id=? AND institution_id=? AND order_id=? FOR UPDATE",[$u->tenantId,$c->institutionId,$orderId]);
    if(!$order||$order['order_status']==='cancelled')throw new InvalidArgumentException('Active canteen order not found.');
-   $paid=$this->one("SELECT COALESCE(SUM(a.allocated_amount),0) AS total FROM can_order_payment_allocations a INNER JOIN fin_payments p ON p.tenant_id=a.tenant_id AND p.institution_id=a.institution_id AND p.payment_id=a.payment_id WHERE a.tenant_id=? AND a.institution_id=? AND a.order_id=? AND p.status='posted'",[$u->tenantId,$c->institutionId,$orderId]);
+   $paid=$this->one("SELECT COALESCE(SUM(a.allocated_amount-COALESCE((SELECT SUM(rf.amount) FROM fin_refunds rf WHERE rf.tenant_id=a.tenant_id AND rf.institution_id=a.institution_id AND rf.payment_id=a.payment_id AND rf.status='processed'),0)),0) AS total FROM can_order_payment_allocations a INNER JOIN fin_payments p ON p.tenant_id=a.tenant_id AND p.institution_id=a.institution_id AND p.payment_id=a.payment_id WHERE a.tenant_id=? AND a.institution_id=? AND a.order_id=? AND p.status='posted'",[$u->tenantId,$c->institutionId,$orderId]);
    $outstanding=(int)round((float)$order['total_amount']*100)-(int)round((float)$paid['total']*100);
    $amount=CanteenPaymentPolicy::validateAmount($amountRaw,$outstanding);
    $method=$this->one('SELECT payment_method_id,requires_reference FROM fin_payment_methods WHERE tenant_id=? AND institution_id=? AND payment_method_id=? AND is_active=1',[$u->tenantId,$c->institutionId,$methodId]);

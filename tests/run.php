@@ -120,6 +120,23 @@ $test('canteen payment amounts enforce exact cents and outstanding balances', st
     $assert($rejected,'Payments exceeding the outstanding balance must be rejected.');
 });
 
+$test('canteen refunds use dedicated accounting and permission boundaries', static function () use ($assert): void {
+    $assert(EducationERP\Core\Accounting\AccountingSourcePolicy::supports('canteen_refund'), 'Canteen refund accounting source must be supported.');
+    $assert(EducationERP\Core\Accounting\AccountingSourcePolicy::validMapping('canteen_refund','expense','asset'), 'Canteen refund must debit an income/expense account and credit cash/bank.');
+    $assert(!EducationERP\Core\Accounting\AccountingSourcePolicy::validMapping('canteen_refund','asset','income'), 'Canteen refund must reject collection-style mappings.');
+    $controller = file_get_contents(__DIR__.'/../app/Core/Canteen/CanteenRefundController.php');
+    $canteen = file_get_contents(__DIR__.'/../app/Core/Canteen/CanteenController.php');
+    $routes = file_get_contents(__DIR__.'/../routes/web.php');
+    $migration = file_get_contents(__DIR__.'/../database/migrations/059_canteen_refunds_and_reconciliation.sql');
+    $assert(is_string($controller) && is_string($canteen) && is_string($routes) && is_string($migration), 'Canteen refund sources must be readable.');
+    foreach (['canteen.refund.view','canteen.refund.request','canteen.refund.approve','canteen.refund.process'] as $permission) $assert(str_contains($migration,$permission), 'Missing canteen refund permission: '.$permission);
+    $assert(str_contains($controller,'can_order_payment_allocations'), 'Refund workflow must be scoped to canteen order allocations.');
+    $assert(str_contains($controller,'FOR UPDATE'), 'Refund request and processing must lock payment rows.');
+    $assert(str_contains($controller,"'canteen_refund'"), 'Processed refunds must create a dedicated accounting source event.');
+    $assert(str_contains($canteen,"rf.status='processed'"), 'Canteen balances and reports must deduct processed refunds.');
+    foreach (["'/canteen/refunds'","'/canteen/refunds/request'","'/canteen/refunds/decision'","'/canteen/refunds/process'"] as $route) $assert(str_contains($routes,$route), 'Missing canteen refund route: '.$route);
+});
+
 $test('canteen order payment settlement requires asset-to-asset accounting', static function () use ($assert): void {
     $assert(EducationERP\Core\Accounting\AccountingSourcePolicy::supports('canteen_order_payment'), 'Canteen order payment source must be supported.');
     $assert(EducationERP\Core\Accounting\AccountingSourcePolicy::validMapping('canteen_order_payment','asset','asset'), 'Settlement must debit cash/bank and credit receivables.');

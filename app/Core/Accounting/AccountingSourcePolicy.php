@@ -10,7 +10,7 @@ final class AccountingSourcePolicy
     {
         return in_array($sourceKey, [
             'student_fee_collection','transport_fee_collection','payroll_payment','fee_refund',
-            'hostel_fee_collection','canteen_order_sale','canteen_order_payment','inventory_receipt','inventory_issue','inventory_supplier_payment','inventory_input_gst_credit',
+            'hostel_fee_collection','canteen_order_sale','canteen_order_payment','canteen_refund','inventory_receipt','inventory_issue','inventory_supplier_payment','inventory_input_gst_credit',
         ], true);
     }
 
@@ -25,7 +25,7 @@ final class AccountingSourcePolicy
             'inventory_input_gst_credit' => $debitType === 'asset' && $creditType === 'asset',
             'inventory_issue' => $debitType === 'expense' && $creditType === 'asset',
             'payroll_payment' => $debitType === 'liability' && $creditType === 'asset',
-            'fee_refund' => in_array($debitType, ['income','expense'], true) && $creditType === 'asset',
+            'fee_refund','canteen_refund' => in_array($debitType, ['income','expense'], true) && $creditType === 'asset',
             default => false,
         };
     }
