@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(207, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(208, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(73, $migrationCount, 'The migration registry and all seventy-two numbered migrations must be recorded.');
+assertSameValue(74, $migrationCount, 'The migration registry and all seventy-three numbered migrations must be recorded.');
 
 $tdsTables = $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('fin_tds_deductions','fin_tds_challans','fin_tds_challan_allocations','fin_tds_returns')")->fetchColumn();
 assertSameValue(4, (int)$tdsTables, 'TDS deduction, challan, allocation and return tables are incomplete.');
@@ -92,6 +92,13 @@ $homeworkSubmissionForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT constr
 assertSameValue(5, $homeworkSubmissionForeignKeys, 'Homework submissions must enforce assignment, enrollment, submitter, reviewer and institution foreign keys.');
 $homeworkFileForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='acad_homework_submission_files' AND referenced_table_name IS NOT NULL")->fetchColumn();
 assertSameValue(4, $homeworkFileForeignKeys, 'Homework attachments must enforce submission, private registry, uploader and institution foreign keys.');
+
+$studentLeaveTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='stu_student_leave_requests'")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['stu_student_leave_requests'], $studentLeaveTables, 'Student leave request table is missing.');
+$studentLeavePermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key IN ('student.leave.decide','student.leave.view') ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
+assertSameValue(['student.leave.decide','student.leave.view'], $studentLeavePermissions, 'Student leave permissions are incomplete.');
+$studentLeaveForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='stu_student_leave_requests' AND referenced_table_name IS NOT NULL")->fetchColumn();
+assertSameValue(4, $studentLeaveForeignKeys, 'Student leave requests must enforce enrollment, requester, reviewer and institution foreign keys.');
 
 $certificateTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='stu_student_certificates'")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['stu_student_certificates'], $certificateTables, 'Student certificate register table is missing.');
@@ -433,7 +440,7 @@ try {
 }
 
 printf(
-    "MariaDB verification passed: %d tables, %d migrations, en/gu/hi seeds, finance, student and staff attendance, staff holiday calendar, staff leave entitlements, staff payroll, and examination permissions, attendance and examination schemas, central student identity linkage, cross-tenant FK rejection, and main-campus uniqueness.\n",
+    "MariaDB verification passed: %d tables, %d migrations, en/gu/hi seeds, finance, student and staff attendance, staff holiday calendar, staff leave entitlements, staff payroll, and examination permissions, attendance and examination schemas, student/parent absence requests, central student identity linkage, cross-tenant FK rejection, and main-campus uniqueness.\n",
     $tableCount,
     $migrationCount
 );
