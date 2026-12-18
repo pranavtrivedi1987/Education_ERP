@@ -1599,5 +1599,19 @@ $test('hostel maintenance workflow is tenant-scoped, CSRF-protected, audited and
     $assert(class_exists('EducationERP\Core\Hostel\HostelMaintenanceController'),'Maintenance controller must autoload.');
 });
 
+$test('failed hostel inspection checklist items create one linked maintenance request', static function () use ($assert): void {
+    $controller=file_get_contents(__DIR__.'/../app/Core/Hostel/HostelInspectionController.php');
+    $migration=file_get_contents(__DIR__.'/../database/migrations/065_hostel_inspection_maintenance_links.sql');
+    $assert(is_string($controller)&&is_string($migration),'Inspection maintenance linkage sources must be readable.');
+    $assert(str_contains($controller, "\$result==='fail'"),'Failed checklist results must trigger maintenance conversion.');
+    $assert(str_contains($controller,'hostel.maintenance.create'),'Automatic repair requests must require maintenance-create permission.');
+    $assert(str_contains($controller,'SELECT maintenance_request_id FROM hst_inspection_maintenance_links'),'Existing item links must be checked before creating a duplicate work order.');
+    $assert(str_contains($controller,'INSERT INTO hst_maintenance_requests'),'Failed checklist items must create maintenance work orders.');
+    $assert(str_contains($controller,'INSERT INTO hst_inspection_maintenance_links'),'Created work orders must be linked back to their inspection item.');
+    $assert(str_contains($controller,'hostel.inspection.maintenance_linked'),'Inspection-to-maintenance linkage must be audited.');
+    $assert(str_contains($migration,'UNIQUE KEY uq_hst_inspection_maintenance_item'),'The database must enforce one repair link per checklist item.');
+    $assert(str_contains($migration,'ON DELETE RESTRICT'),'Inspection repair history must not be cascade-deleted.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
