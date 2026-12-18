@@ -120,12 +120,15 @@ final class PortalController
                     $body.='</table>';
                 }
                 $results=$this->rows("SELECT a.exam_name,sub.exam_date,s.subject_name,r.result_status,r.marks_obtained,sub.maximum_marks,sub.passing_marks,r.remarks FROM exam_student_results r INNER JOIN exam_assessment_subjects sub ON sub.tenant_id=r.tenant_id AND sub.institution_id=r.institution_id AND sub.academic_year_id=r.academic_year_id AND sub.offering_id=r.offering_id AND sub.exam_assessment_subject_id=r.exam_assessment_subject_id INNER JOIN exam_assessments a ON a.tenant_id=sub.tenant_id AND a.institution_id=sub.institution_id AND a.academic_year_id=sub.academic_year_id AND a.offering_id=sub.offering_id AND a.exam_assessment_id=sub.exam_assessment_id INNER JOIN acad_subjects s ON s.tenant_id=sub.tenant_id AND s.institution_id=sub.institution_id AND s.subject_id=sub.subject_id WHERE r.tenant_id=? AND r.institution_id=? AND r.enrollment_id=? AND a.status='published' ORDER BY sub.exam_date DESC,a.exam_name,s.subject_name",[$tenant,$institution,$enrollmentId]);
-                $body.='<h3>Published examination results</h3><table><tr><th>Examination</th><th>Date</th><th>Subject</th><th>Result</th><th>Marks</th></tr>';
+                $body.='<h3>Published examination results</h3><table><tr><th>Examination</th><th>Date</th><th>Subject</th><th>Result</th><th>Marks</th><th>Passing marks</th><th>Outcome</th><th>Teacher remarks</th></tr>';
                 foreach($results as $result) {
-                    $marks=$result['result_status']==='present'?$result['marks_obtained'].' / '.$result['maximum_marks']:$result['result_status'];
-                    $body.='<tr><td>'.$this->e($result['exam_name']).'</td><td>'.$this->e($result['exam_date']).'</td><td>'.$this->e($result['subject_name']).'</td><td>'.$this->e(ucfirst($result['result_status'])).'</td><td>'.$this->e((string)$marks).'</td></tr>';
+                    $present=$result['result_status']==='present'&&$result['marks_obtained']!==null;
+                    $marks=$present?number_format((float)$result['marks_obtained'],2).' / '.number_format((float)$result['maximum_marks'],2):ucfirst($result['result_status']);
+                    $passing=$result['passing_marks']!==null?number_format((float)$result['passing_marks'],2):'—';
+                    $outcome=$present?((float)$result['marks_obtained']>=(float)$result['passing_marks']?'Pass':'Below passing marks'):'—';
+                    $body.='<tr><td>'.$this->e($result['exam_name']).'</td><td>'.$this->e($result['exam_date']).'</td><td>'.$this->e($result['subject_name']).'</td><td>'.$this->e(ucfirst($result['result_status'])).'</td><td>'.$this->e($marks).'</td><td>'.$this->e($passing).'</td><td>'.$this->e($outcome).'</td><td>'.$this->e((string)($result['remarks']??'—')).'</td></tr>';
                 }
-                if($results===[]) $body.='<tr><td colspan="5">No published results are available.</td></tr>';
+                if($results===[]) $body.='<tr><td colspan="8">No published results are available.</td></tr>';
                 $body.='</table>';
             } else $body.='<p>No active enrollment is recorded for this student at this institution.</p>';
             $body.='</section>';
