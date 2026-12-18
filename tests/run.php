@@ -1667,5 +1667,23 @@ $test('PF compliance enforces institution scope, challan balances, ECR review an
     $assert(str_contains($migration,'ON DELETE RESTRICT'),'PF compliance evidence must be retained.');
 });
 
+
+$test('ESI compliance enforces institution scope, challan balances, monthly return review and filing evidence', static function () use ($assert): void {
+    $controller=file_get_contents(__DIR__.'/../app/Core/Finance/EsiComplianceController.php');
+    $migration=file_get_contents(__DIR__.'/../database/migrations/069_esi_contributions_challans_returns.sql');
+    $routes=file_get_contents(__DIR__.'/../routes/web.php');
+    $assert(is_string($controller)&&is_string($migration)&&is_string($routes),'ESI compliance sources must be readable.');
+    foreach(['finance.esi.view','finance.esi.manage','finance.esi.file'] as $permission)$assert(str_contains($migration,$permission),'Missing ESI permission: '.$permission);
+    $assert(str_contains($controller,'CsrfTokenManager::isValid'),'ESI mutations must validate CSRF.');
+    $assert(str_contains($controller,'FOR UPDATE'),'ESI allocations and return transitions must lock parent rows.');
+    $assert(str_contains($controller,'total_contribution')&&str_contains($controller,'allocated_amount'),'ESI allocations must be bounded by challan and member contribution balances.');
+    $assert(str_contains($controller,'sys_audit_logs'),'ESI compliance actions must be audited.');
+    foreach(["'/finance/esi'","'/finance/esi/contribution'","'/finance/esi/challan'","'/finance/esi/allocate'","'/finance/esi/return'","'/finance/esi/review'","'/finance/esi/file'"] as $route)$assert(str_contains($routes,$route),'Missing ESI route: '.$route);
+    foreach(['fin_esi_contributions','fin_esi_challans','fin_esi_challan_allocations','fin_esi_returns'] as $table)$assert(str_contains($migration,'CREATE TABLE '.$table),'Missing ESI table: '.$table);
+    $assert(str_contains($migration,'uq_fin_esi_payroll_item'),'Duplicate payroll ESI contributions must be prevented.');
+    $assert(str_contains($migration,'uq_fin_esi_return_month'),'Only one monthly ESI return may exist per institution and wage month.');
+    $assert(str_contains($migration,'ON DELETE RESTRICT'),'ESI compliance evidence must be retained.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
