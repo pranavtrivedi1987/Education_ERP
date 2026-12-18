@@ -107,7 +107,8 @@ final class CanteenController
   $fromDate=\DateTimeImmutable::createFromFormat('!Y-m-d',$from);$toDate=\DateTimeImmutable::createFromFormat('!Y-m-d',$to);
   if(!$fromDate||$fromDate->format('Y-m-d')!==$from||!$toDate||$toDate->format('Y-m-d')!==$to||$to<$from)return Response::html('Enter a valid date range.',422);
   $tenant=$u->tenantId;$institution=(int)$c->institutionId;
-  $daily=$this->rows("SELECT sess.service_date,COUNT(o.order_id) AS order_count,
+  $daily=$this->rows("SELECT sess.service_date,SUM(CASE WHEN o.order_status<>'cancelled' THEN 1 ELSE 0 END) AS order_count,
+      SUM(CASE WHEN o.order_status='cancelled' THEN 1 ELSE 0 END) AS cancelled_count,
       COALESCE(SUM(CASE WHEN o.order_status<>'cancelled' THEN o.total_amount ELSE 0 END),0) AS sales_amount,
       COALESCE(SUM(CASE WHEN o.order_status<>'cancelled' THEN COALESCE(paid.paid_amount,0) ELSE 0 END),0) AS paid_amount
     FROM can_meal_sessions sess
@@ -129,15 +130,15 @@ final class CanteenController
     ORDER BY p.paid_at DESC,p.payment_id DESC",[$tenant,$institution,$from,$to]);
   $salesCents=0;$paidCents=0;$orderCount=0;
   $html='<h1>Canteen settlement report</h1><form method="get" action="/canteen/reports"><input type="hidden" name="institution_id" value="'.$institution.'"><label>From <input type="date" name="from_date" value="'.$this->e($from).'" required></label> <label>To <input type="date" name="to_date" value="'.$this->e($to).'" required></label> <button>Apply</button></form>';
-  $html.='<h2>Daily order summary</h2><table><tr><th>Service date</th><th>Orders</th><th>Order value</th><th>Posted payments</th><th>Outstanding</th></tr>';
+  $html.='<h2>Daily order summary</h2><table><tr><th>Service date</th><th>Orders</th><th>Cancelled</th><th>Order value</th><th>Posted payments</th><th>Outstanding</th></tr>';
   foreach($daily as $day){
     $sales=AccountingPolicy::signedAmountToCents((string)$day['sales_amount']);$paid=AccountingPolicy::signedAmountToCents((string)$day['paid_amount']);
     $salesCents+=$sales;$paidCents+=$paid;$orderCount+=(int)$day['order_count'];
-    $html.='<tr><td>'.$this->e($day['service_date']).'</td><td>'.(int)$day['order_count'].'</td><td>₹'.$this->e(AccountingPolicy::formatCents($sales)).'</td><td>₹'.$this->e(AccountingPolicy::formatCents($paid)).'</td><td>₹'.$this->e(AccountingPolicy::formatCents(max(0,$sales-$paid))).'</td></tr>';
+    $html.='<tr><td>'.$this->e($day['service_date']).'</td><td>'.(int)$day['order_count'].'</td><td>'.(int)$day['cancelled_count'].'</td><td>₹'.$this->e(AccountingPolicy::formatCents($sales)).'</td><td>₹'.$this->e(AccountingPolicy::formatCents($paid)).'</td><td>₹'.$this->e(AccountingPolicy::formatCents(max(0,$sales-$paid))).'</td></tr>';
   }
-  if($daily===[])$html.='<tr><td colspan="5">No orders in this service-date range.</td></tr>';
-  $html.='<tr><th>Total</th><th>'.$orderCount.'</th><th>₹'.AccountingPolicy::formatCents($salesCents).'</th><th>₹'.AccountingPolicy::formatCents($paidCents).'</th><th>₹'.AccountingPolicy::formatCents(max(0,$salesCents-$paidCents)).'</th></tr></table>';
-  $html.='<h2>Posted payment settlements and receipts</h2><p>Payments are filtered by payment date; only posted transactions are included.</p><table><tr><th>Paid at (UTC)</th><th>Payment number</th><th>Receipt</th><th>Receipt status</th><th>Order</th><th>Service date</th><th>Method</th><th>Amount</th></tr>';
+  if($daily===[])$html.='<tr><td colspan="6">No orders in this service-date range.</td></tr>';
+  $html.='<tr><th>Total</th><th>'.$orderCount.'</th><th>'.array_sum(array_map(static fn($day)=>(int)$day['cancelled_count'],$daily)).'</th><th>₹'.AccountingPolicy::formatCents($salesCents).'</th><th>₹'.AccountingPolicy::formatCents($paidCents).'</th><th>₹'.AccountingPolicy::formatCents(max(0,$salesCents-$paidCents)).'</th></tr></table>';
+  $html.='<h2>Posted payment settlements and receipts</h2><p>Order summary is grouped by service date; the settlement register is filtered independently by payment date. Only posted transactions are included.</p><table><tr><th>Paid at (UTC)</th><th>Payment number</th><th>Receipt</th><th>Receipt status</th><th>Order</th><th>Service date</th><th>Method</th><th>Amount</th></tr>';
   $paymentCents=0;
   foreach($payments as $payment){
     $amount=AccountingPolicy::signedAmountToCents((string)$payment['amount']);$paymentCents+=$amount;
