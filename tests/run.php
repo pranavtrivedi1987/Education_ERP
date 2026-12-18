@@ -820,6 +820,20 @@ $test('hostel resident outpass policy validates guardian details, schedules and 
     }
 });
 
+$test('hostel outpass controller enforces active stays, CSRF, audit and locked state transitions', static function () use ($assert): void {
+    $source=file_get_contents(__DIR__.'/../app/Core/Hostel/HostelOutpassController.php');
+    $routes=file_get_contents(__DIR__.'/../routes/web.php');
+    $migration=file_get_contents(__DIR__.'/../database/migrations/060_hostel_resident_outpasses.sql');
+    $assert(is_string($source)&&is_string($routes)&&is_string($migration),'Outpass source files must be readable.');
+    $assert(str_contains($source,"CsrfTokenManager::isValid"),'Outpass mutations must validate CSRF tokens.');
+    $assert(substr_count($source,"a.status='checked_in'")>=3,'Request, approval and gate actions must require a current checked-in resident.');
+    $assert(substr_count($source,'FOR UPDATE')>=3,'Outpass request, approval and gate transitions must lock their rows.');
+    $assert(str_contains($source,'sys_audit_logs'),'Outpass lifecycle changes must create audit events.');
+    $assert(str_contains($source,"approval_status IN ('pending','approved')"),'Duplicate active outpass requests must be prevented.');
+    foreach (["'/hostel/outpasses'","'/hostel/outpasses/create'","'/hostel/outpasses/decision'","'/hostel/outpasses/gate'"] as $route) $assert(str_contains($routes,$route),'Missing resident outpass route: '.$route);
+    foreach (['hostel.outpasses.view','hostel.outpasses.create','hostel.outpasses.approve','hostel.outpasses.gate'] as $permission) $assert(str_contains($migration,$permission),'Missing resident outpass permission: '.$permission);
+});
+
 $test('hostel visitor policy validates visitor identity fields and scheduling', static function () use ($assert): void {
     EducationERP\Core\Hostel\HostelVisitorPolicy::validateRequest('Asha Patel','9876543210','Parent','Family visit');
     EducationERP\Core\Hostel\HostelVisitorPolicy::validateSchedule('2026-12-16T10:00','2026-12-16T12:00');
