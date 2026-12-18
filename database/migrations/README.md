@@ -78,7 +78,8 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | \`060_hostel_resident_outpasses.sql\` | 1 | Resident outpass requests, warden approval/rejection, and audited gate departure/return records | CI-verified; not production-deployed |
 | `061_hostel_incident_register.sql` | 1 | Institution-scoped resident safety incidents, severity tracking, warden investigation, resolution and closure audit records | CI-verified; not production-deployed |
 | `062_hostel_roll_call_and_curfew.sql` | 2 | Institution-scoped resident roll-call sessions, curfew checks, resident attendance outcomes and closure audit | CI-verified; not production-deployed |
-| **Total** | **182** | Initial platform, academic, student, admission, finance, HR, library, transport, inventory, hostel, canteen, accounting, certificate, communications, refund, and operational workflows | **CI-verified; not production-deployed** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, transport management, inventory purchasing, supplier invoices and settlement, hostel facilities, student stays, hostel billing, announcements and in-app notifications, canteen order settlement, payroll accrual accounting, and year-end closing | **CI-verified; not production-deployed** |
+| `063_hostel_maintenance_register.sql` | 1 | Institution-scoped room/bed repair requests, priority queue, work status, resolution and closure audit | CI-verified; not production-deployed |
+| **Total** | **183** | Initial platform, academic, student, admission, finance, HR, library, transport, inventory, hostel, canteen, accounting, certificate, communications, refund, and operational workflows | **CI-verified; not production-deployed** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, transport management, inventory purchasing, supplier invoices and settlement, hostel facilities, student stays, hostel billing, announcements and in-app notifications, canteen order settlement, payroll accrual accounting, and year-end closing | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -491,6 +492,13 @@ The general ledger presents an institution-scoped income statement for a selecte
 - Requires a non-empty revocation reason (maximum 500 characters) and records UTC revocation time, revoking user, and reason in the existing append-only certificate register. Revoked certificates remain printable with a prominent VOID/REVOKED mark.
 - Does not delete or rewrite issued certificate records.
 
+
+### 063 — Hostel maintenance register
+
+- Adds institution-scoped maintenance requests linked to exactly one room or bed, with a database check constraint and tenant/institution foreign keys.
+- Supports low, medium, high and urgent priorities and controlled open → in-progress → resolved → closed transitions.
+- Requires resolution and closure notes and records the responsible users and UTC timestamps; every mutation is audited.
+- Separates view, create, manage and resolve permissions and grants them to tenant and institution administrators.
 
 ### 062 — Hostel roll-call and curfew
 
