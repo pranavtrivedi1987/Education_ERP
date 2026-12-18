@@ -1851,6 +1851,14 @@ $test('student and parent absence requests are linked to the exact active enroll
     foreach(["'/students/leave'","'/students/leave/decision'","'/portal/leave/request'"] as $route)$assert(str_contains($routes,$route),'Missing student absence route: '.$route);
 });
 
+$test('approved student absence requests are surfaced as an excused default in the attendance roster', static function () use ($assert): void {
+    $attendance=file_get_contents(__DIR__.'/../app/Core/Attendance/AttendanceController.php');
+    $assert(is_string($attendance),'Attendance controller must be readable.');
+    $assert(str_contains($attendance,"lr.status='approved' AND lr.start_date<=? AND lr.end_date>=?"),'Only approved absence requests covering the attendance date may affect the roster.');
+    $assert(str_contains($attendance,"?'excused':'present'"),'Approved absences should default to excused until an attendance record is saved.');
+    $assert(str_contains($attendance,'Approved absence request'),'Teachers must see why an excused default is suggested.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
 
