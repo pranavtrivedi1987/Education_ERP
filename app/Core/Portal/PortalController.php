@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace EducationERP\Core\Portal;
 
+use EducationERP\Core\Accounting\AccountingPolicy;
+
 use EducationERP\Core\Auth\AuthenticatedUser;
 use EducationERP\Core\Auth\AuthenticationGuard;
 use EducationERP\Core\Auth\AuthorizationException;
@@ -62,16 +64,16 @@ final class PortalController
                 $body.='<h3>Fee demands and payment history</h3><table><tr><th>Demand</th><th>Date</th><th>Due date</th><th>Amount</th><th>Paid</th><th>Balance</th><th>Status</th></tr>';
                 $feeBalanceCents=0;
                 foreach($feeRows as $fee) {
-                    $amountCents=(int)round((float)$fee['net_amount']*100);
-                    $paidCents=(int)round((float)$fee['paid_amount']*100);
+                    $amountCents=AccountingPolicy::signedAmountToCents((string)$fee['net_amount']);
+                    $paidCents=AccountingPolicy::signedAmountToCents((string)$fee['paid_amount']);
                     $outstandingCents=max(0,$amountCents-$paidCents);
                     $feeBalanceCents+=$outstandingCents;
                     $currency=$this->e($fee['currency_code']);
-                    $body.='<tr><td>'.$this->e($fee['demand_number']).'</td><td>'.$this->e($fee['demand_date']).'</td><td>'.$this->e((string)($fee['due_date']??'—')).'</td><td>'.$currency.' '.$this->e(number_format($amountCents/100,2,'.','')).'</td><td>'.$currency.' '.$this->e(number_format($paidCents/100,2,'.','')).'</td><td>'.$currency.' '.$this->e(number_format($outstandingCents/100,2,'.','')).'</td><td>'.$this->e(ucfirst($fee['status'])).'</td></tr>';
+                    $body.='<tr><td>'.$this->e($fee['demand_number']).'</td><td>'.$this->e($fee['demand_date']).'</td><td>'.$this->e((string)($fee['due_date']??'—')).'</td><td>'.$currency.' '.$this->e(AccountingPolicy::formatCents($amountCents)).'</td><td>'.$currency.' '.$this->e(AccountingPolicy::formatCents($paidCents)).'</td><td>'.$currency.' '.$this->e(AccountingPolicy::formatCents($outstandingCents)).'</td><td>'.$this->e(ucfirst($fee['status'])).'</td></tr>';
                 }
                 if($feeRows===[]) $body.='<tr><td colspan="7">No fee demands are available.</td></tr>';
                 $body.='</table>';
-                if($feeRows!==[]) $body.='<p><strong>Total outstanding:</strong> '.$this->e($feeRows[0]['currency_code']).' '.$this->e(number_format($feeBalanceCents/100,2,'.','')).'</p>';
+                if($feeRows!==[]) $body.='<p><strong>Total outstanding:</strong> '.$this->e($feeRows[0]['currency_code']).' '.$this->e(AccountingPolicy::formatCents($feeBalanceCents)).'</p>';
                 $slots=$this->rows("SELECT weekday,period_number,start_time,end_time,room_label FROM acad_timetable_entries WHERE tenant_id=? AND institution_id=? AND academic_year_id=? AND offering_id=? AND status='active' ORDER BY weekday,period_number",[$tenant,$institution,(int)$link['academic_year_id'],(int)$link['offering_id']]);
                 if($slots!==[]) {
                     $days=[1=>'Monday',2=>'Tuesday',3=>'Wednesday',4=>'Thursday',5=>'Friday',6=>'Saturday',7=>'Sunday'];
