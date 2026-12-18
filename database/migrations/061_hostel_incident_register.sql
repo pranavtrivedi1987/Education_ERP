@@ -17,6 +17,7 @@ CREATE TABLE hst_incidents (
     status ENUM('open','investigating','resolved','closed') NOT NULL DEFAULT 'open',
     occurred_at DATETIME NOT NULL,
     resolution_notes TEXT NULL,
+    closure_notes TEXT NULL,
     reported_by_user_id BIGINT UNSIGNED NOT NULL,
     assigned_to_user_id BIGINT UNSIGNED NULL,
     resolved_by_user_id BIGINT UNSIGNED NULL,
