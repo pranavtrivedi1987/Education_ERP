@@ -1632,5 +1632,22 @@ $test('GST return workpapers enforce tenant scope, staged filing, tax split and 
     $assert(str_contains($migration,'ON DELETE RESTRICT'),'GST return workpapers must retain filing history.');
 });
 
+
+$test('TDS compliance enforces scope, challan balances, staged filing and audit', static function () use ($assert): void {
+    $controller=file_get_contents(__DIR__.'/../app/Core/Finance/TdsComplianceController.php');
+    $migration=file_get_contents(__DIR__.'/../database/migrations/067_tds_deductions_challans_returns.sql');
+    $routes=file_get_contents(__DIR__.'/../routes/web.php');
+    $assert(is_string($controller)&&is_string($migration)&&is_string($routes),'TDS sources must be readable.');
+    foreach(['finance.tds.view','finance.tds.manage','finance.tds.file'] as $permission)$assert(str_contains($migration,$permission),'Missing TDS permission: '.$permission);
+    $assert(str_contains($controller,'CsrfTokenManager::isValid'),'TDS mutations must validate CSRF.');
+    $assert(str_contains($controller,'FOR UPDATE'),'TDS allocations and return transitions must lock parent rows.');
+    $assert(str_contains($controller,'total_deducted')&&str_contains($controller,'tax_amount'),'TDS allocations must be bounded by deduction and challan balances.');
+    $assert(str_contains($controller,'sys_audit_logs'),'TDS changes must be audited.');
+    foreach(["'/finance/tds'","'/finance/tds/deduction'","'/finance/tds/challan'","'/finance/tds/allocate'","'/finance/tds/return'","'/finance/tds/review'","'/finance/tds/file'"] as $route)$assert(str_contains($routes,$route),'Missing TDS route: '.$route);
+    foreach(['fin_tds_deductions','fin_tds_challans','fin_tds_challan_allocations','fin_tds_returns'] as $table)$assert(str_contains($migration,'CREATE TABLE '.$table),'Missing TDS table: '.$table);
+    $assert(str_contains($migration,'uq_fin_tds_payroll_item'),'Duplicate salary TDS rows must be prevented.');
+    $assert(str_contains($migration,'uq_fin_tds_return_period'),'Duplicate quarterly returns must be prevented.');
+    $assert(str_contains($migration,'ON DELETE RESTRICT'),'TDS evidence must be retained.');
+});
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
