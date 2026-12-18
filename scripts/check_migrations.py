@@ -68,6 +68,10 @@ EXPECTED_TABLES = {
     "053_external_notification_delivery.sql": 2,
     "054_inventory_supplier_invoice_payment_allocations.sql": 1,
     "055_accounting_cash_flow_classifications.sql": 1,
+    "056_audited_payroll_payment_reversals.sql": 1,
+    "057_payroll_reversal_source_event_state.sql": 0,
+    "058_student_certificate_revocation_permission.sql": 0,
+    "059_canteen_refunds_and_reconciliation.sql": 0,
 }
 
 
