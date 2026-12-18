@@ -27,7 +27,7 @@ final class StaffProfileRequestController
         $institution=$this->id($request,'institution_id');if($institution<1)return Response::html('Choose an institution first.',400);
         try{$context=(new TenantContextResolver($this->db))->forInstitution($user,$institution);}catch(AuthorizationException){return Response::html('Not authorized for this institution.',403);}
         $tenant=$user->tenantId;
-        $staff=$this->one("SELECT staff_id FROM hr_staff_members WHERE tenant_id=? AND institution_id=? AND user_id=? AND status IN ('active','on_leave') FOR UPDATE",[$tenant,$institution,$user->userId]);
+        $staff=$this->one("SELECT staff_id FROM hr_staff_members WHERE tenant_id=? AND institution_id=? AND user_id=? AND status IN ('active','on_leave')",[$tenant,$institution,$user->userId]);
         if(!$staff)return Response::html('No active staff profile is linked to this account.',403);
         $email=$this->input($request,'work_email');$phone=$this->input($request,'phone');$reason=$this->input($request,'reason');
         if($email===''&&$phone==='')return Response::html('Enter at least one contact detail to change.',422);
