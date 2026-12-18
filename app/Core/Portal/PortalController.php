@@ -132,6 +132,15 @@ final class PortalController
                 }
                 if($results===[]) $body.='<tr><td colspan="8">No published results are available.</td></tr>';
                 $body.='</table>';
+                $certificates=$this->rows("SELECT certificate_number,certificate_type,purpose,issue_date,revoked_at FROM stu_student_certificates WHERE tenant_id=? AND institution_id=? AND student_id=? AND enrollment_id=? ORDER BY issue_date DESC,certificate_id DESC",[$tenant,$institution,$studentId,$enrollmentId]);
+                $body.='<h3>Issued certificates</h3><table><tr><th>Certificate number</th><th>Type</th><th>Purpose</th><th>Issue date</th><th>Status</th></tr>';
+                foreach($certificates as $certificate) {
+                    $type=ucfirst(str_replace('_',' ',$certificate['certificate_type']));
+                    $status=$certificate['revoked_at']===null?'Valid':'Revoked';
+                    $body.='<tr><td>'.$this->e($certificate['certificate_number']).'</td><td>'.$this->e($type).'</td><td>'.$this->e($certificate['purpose']).'</td><td>'.$this->e($certificate['issue_date']).'</td><td>'.$this->e($status).'</td></tr>';
+                }
+                if($certificates===[]) $body.='<tr><td colspan="5">No certificates have been issued for this enrollment.</td></tr>';
+                $body.='</table>';
             } else $body.='<p>No active enrollment is recorded for this student at this institution.</p>';
             $body.='</section>';
         }
