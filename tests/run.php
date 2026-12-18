@@ -22,6 +22,7 @@ $test('all route controller references have explicit namespace imports', static 
     foreach ([
         'use EducationERP\Core\Staff\StaffAttendanceController;',
         'use EducationERP\Core\Staff\StaffLeaveController;',
+        'use EducationERP\Core\Staff\StaffProfileRequestController;',
         'use EducationERP\Core\Students\StudentLeaveRequestController;',
         'use EducationERP\Core\Accounting\CashFlowStatementController;',
         'use EducationERP\Core\Hostel\HostelOutpassController;',
@@ -33,6 +34,7 @@ $test('all route controller references have explicit namespace imports', static 
     foreach ([
         'EducationERP\Core\Staff\StaffAttendanceController',
         'EducationERP\Core\Staff\StaffLeaveController',
+        'EducationERP\Core\Staff\StaffProfileRequestController',
         'EducationERP\Core\Accounting\CashFlowStatementController',
         'EducationERP\Core\Hostel\HostelOutpassController',
         'EducationERP\Core\Hostel\HostelRollCallController',
