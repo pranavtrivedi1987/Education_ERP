@@ -1703,6 +1703,17 @@ $test('professional tax compliance enforces state scope, payroll linkage, alloca
     $assert(str_contains($migration,'ON DELETE RESTRICT'),'Professional tax evidence must be retained.');
 });
 
+$test('student and parent portal exposes recent finalized attendance records safely', static function () use ($assert): void {
+    $portal=file_get_contents(__DIR__.'/../app/Core/Portal/PortalController.php');
+    $assert(is_string($portal),'Portal controller must be readable.');
+    $assert(str_contains($portal,'$attendanceHistory=$this->rows('),'Portal must load recent attendance history.');
+    $assert(str_contains($portal,"a.enrollment_id=? AND a.student_id=?"),'Attendance history must be restricted to the linked student enrollment.');
+    $assert(str_contains($portal,"x.status='finalized'"),'Draft attendance sessions must never be visible in the portal.');
+    $assert(str_contains($portal,'ORDER BY x.attendance_date DESC,x.attendance_session_id DESC LIMIT 20'),'Attendance history must be recent and bounded.');
+    $assert(str_contains($portal,"$this->e((string)($record['note']??'—'))"),'Teacher notes must be escaped before rendering.');
+    $assert(str_contains($portal,'Recent attendance history'),'The portal must label the attendance history section.');
+});
+
 $test('student and parent portal displays current institution announcements and notification status', static function () use ($assert): void {
     $portal=file_get_contents(__DIR__.'/../app/Core/Portal/PortalController.php');
     $assert(is_string($portal),'Portal controller must be readable.');
