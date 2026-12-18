@@ -1494,5 +1494,37 @@ $test('hostel incident workflow enforces tenant scope, CSRF, row locks, audit ev
     foreach (['hostel.incidents.view','hostel.incidents.create','hostel.incidents.manage','hostel.incidents.resolve'] as $permission) $assert(str_contains($migration,$permission),'Missing incident permission: '.$permission);
 });
 
+
+$test('hostel roll-call policy validates session dates, types and resident marks', static function () use ($assert): void {
+    EducationERP\Core\Hostel\HostelRollCallPolicy::validateSession('roll_call','2026-12-18','Evening roll-call','2026-12-18T20:00');
+    EducationERP\Core\Hostel\HostelRollCallPolicy::validateSession('curfew','2026-12-18','Night curfew','2026-12-18T22:00');
+    foreach ([['invalid','2026-12-18','Label','2026-12-18T20:00'],['roll_call','2026-02-30','Label','2026-02-30T20:00'],['curfew','2026-12-18','','2026-12-18T22:00'],['curfew','2026-12-18','Label','2026-12-19T22:00']] as $fields) {
+        $rejected=false; try { EducationERP\Core\Hostel\HostelRollCallPolicy::validateSession(...$fields); } catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid roll-call or curfew sessions must be rejected.');
+    }
+    foreach (['present','absent','late'] as $mark) EducationERP\Core\Hostel\HostelRollCallPolicy::validateMark('pending',$mark,'');
+    EducationERP\Core\Hostel\HostelRollCallPolicy::validateMark('pending','excused','Guardian confirmed leave.');
+    foreach ([['pending','unknown',''],['pending','excused',''],['present','absent',''],['pending','present',str_repeat('x',501)]] as $fields) {
+        $rejected=false; try { EducationERP\Core\Hostel\HostelRollCallPolicy::validateMark(...$fields); } catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid or overwritten resident marks must be rejected.');
+    }
+});
+
+$test('hostel roll-call and curfew workflow is scoped, audited and routed', static function () use ($assert): void {
+    $controller=file_get_contents(__DIR__.'/../app/Core/Hostel/HostelRollCallController.php');
+    $migration=file_get_contents(__DIR__.'/../database/migrations/062_hostel_roll_call_and_curfew.sql');
+    $routes=file_get_contents(__DIR__.'/../routes/web.php');
+    $hostel=file_get_contents(__DIR__.'/../app/Core/Hostel/HostelController.php');
+    $assert(is_string($controller)&&is_string($migration)&&is_string($routes)&&is_string($hostel),'Hostel roll-call source files must be readable.');
+    $assert(str_contains($controller,'CsrfTokenManager::isValid'),'Roll-call mutations must validate CSRF tokens.');
+    $assert(str_contains($controller,'FOR UPDATE'),'Roll-call mutations must lock rows.');
+    $assert(str_contains($controller,'sys_audit_logs'),'Roll-call actions must be audited.');
+    $assert(str_contains($controller,'tenant_id=? AND institution_id=? AND session_id=?'),'Roll-call entries must be institution-scoped.');
+    foreach (["'/hostel/roll-call'","'/hostel/roll-call/create'","'/hostel/roll-call/mark'","'/hostel/roll-call/close'"] as $route) $assert(str_contains($routes,$route),'Missing hostel roll-call route: '.$route);
+    $assert(str_contains($hostel,'/hostel/roll-call?institution_id='),'Hostel dashboard must link to roll-call.');
+    foreach (['hostel.rollcall.view','hostel.rollcall.manage','hostel.curfew.view','hostel.curfew.manage'] as $permission) $assert(str_contains($migration,$permission),'Missing roll-call permission: '.$permission);
+    $assert(class_exists('EducationERP\Core\Hostel\HostelRollCallController'),'Roll-call controller must autoload.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
