@@ -27,6 +27,8 @@ final class HostelInspectionController
         foreach ($rows as $row) if ((int)$row['inspection_id'] === $selected) $current = $row;
         if (!$current && $rows) $current = $rows[0];
         $items = $current ? $this->rows('SELECT * FROM hst_inspection_items WHERE tenant_id=? AND institution_id=? AND inspection_id=? ORDER BY inspection_item_id',[$u->tenantId,$c->institutionId,$current['inspection_id']]) : [];
+        $linksByItem = [];
+        if ($current) foreach ($this->rows('SELECT inspection_item_id,maintenance_request_id FROM hst_inspection_maintenance_links WHERE tenant_id=? AND institution_id=? AND inspection_item_id IN (SELECT inspection_item_id FROM hst_inspection_items WHERE tenant_id=? AND institution_id=? AND inspection_id=?)',[$u->tenantId,$c->institutionId,$u->tenantId,$c->institutionId,$current['inspection_id']]) as $link) $linksByItem[(int)$link['inspection_item_id']] = (int)$link['maintenance_request_id'];
         $canCreate = $this->allows($u,$c,'hostel.inspections.create'); $canManage = $this->allows($u,$c,'hostel.inspections.manage');
         $base='/hostel/inspections?institution_id='.(int)$c->institutionId;
         $h='<h1>Hostel room inspections</h1><p>Record routine, arrival, departure, follow-up and safety inspections. Completed checklists are retained as inspection history.</p>';
@@ -46,6 +48,7 @@ final class HostelInspectionController
             $h.='<h2>Checklist — '.$this->e($current['inspection_date'].' / '.($current['room_code']??'').' '.($current['bed_code']??'')).'</h2><table><tr><th>Check</th><th>Result</th><th>Notes</th><th>Action</th></tr>';
             foreach($items as $item){
                 $h.='<tr><td>'.$this->e($item['item_label']).'</td><td>'.$this->e($item['result']).'</td><td>'.$this->e((string)$item['notes']).'</td><td>';
+                if(isset($linksByItem[(int)$item['inspection_item_id']])) $h.='<p><a href="/hostel/maintenance?institution_id='.(int)$c->institutionId.'">Repair request #'.$linksByItem[(int)$item['inspection_item_id']].'</a></p>';
                 if($current['status']==='open'&&$canManage)$h.='<form method="post" action="/hostel/inspections/item">'.$this->hidden($c).'<input type="hidden" name="inspection_id" value="'.(int)$current['inspection_id'].'"><input type="hidden" name="item_id" value="'.(int)$item['inspection_item_id'].'"><select name="result"><option value="pass">Pass</option><option value="fail">Fail</option><option value="not_applicable">Not applicable</option></select><input name="notes" maxlength="1000" placeholder="Required for failed items"><button>Save result</button></form>';
                 $h.='</td></tr>';
             }
@@ -86,11 +89,29 @@ final class HostelInspectionController
         try{
             $id=$this->id($r,'inspection_id');$itemId=$this->id($r,'item_id');$result=$this->input($r,'result');$notes=$this->optional($r,'notes',1000);HostelInspectionPolicy::validateItem($result,$notes);
             $this->db->beginTransaction();
-            $inspection=$this->one('SELECT status FROM hst_inspections WHERE tenant_id=? AND institution_id=? AND inspection_id=? FOR UPDATE',[$u->tenantId,$c->institutionId,$id]);
+            $inspection=$this->one('SELECT status,room_id,bed_id FROM hst_inspections WHERE tenant_id=? AND institution_id=? AND inspection_id=? FOR UPDATE',[$u->tenantId,$c->institutionId,$id]);
             if(!$inspection||$inspection['status']!=='open')throw new InvalidArgumentException('Only an open inspection can be edited.');
+            $checkItem=$this->one('SELECT item_key,item_label FROM hst_inspection_items WHERE tenant_id=? AND institution_id=? AND inspection_id=? AND inspection_item_id=? FOR UPDATE',[$u->tenantId,$c->institutionId,$id,$itemId]);
+            if(!$checkItem)throw new InvalidArgumentException('Checklist item not found.');
             $q=$this->db->prepare('UPDATE hst_inspection_items SET result=?,notes=?,checked_by_user_id=?,checked_at=UTC_TIMESTAMP(6) WHERE tenant_id=? AND institution_id=? AND inspection_id=? AND inspection_item_id=?');
             $q->execute([$result,$notes?:null,$u->userId,$u->tenantId,$c->institutionId,$id,$itemId]);
-            if($q->rowCount()!==1)throw new InvalidArgumentException('Checklist item not found.');
+            if($result==='fail'){
+                if(!$this->allows($u,$c,'hostel.maintenance.create'))throw new InvalidArgumentException('Maintenance-create permission is required to convert a failed inspection item into a repair request.');
+                $existingLink=$this->one('SELECT maintenance_request_id FROM hst_inspection_maintenance_links WHERE tenant_id=? AND institution_id=? AND inspection_item_id=? FOR UPDATE',[$u->tenantId,$c->institutionId,$itemId]);
+                if(!$existingLink){
+                    $priority=in_array($checkItem['item_key'],['fire_safety','electrical'],true)?'high':'medium';
+                    $category='Inspection: '.$checkItem['item_label'];
+                    $title='Inspection defect: '.$checkItem['item_label'];
+                    $description='Created from hostel inspection #'.$id.'. Defect recorded: '.$notes;
+                    $q=$this->db->prepare('INSERT INTO hst_maintenance_requests (tenant_id,institution_id,room_id,bed_id,category,title,description,priority,reported_by_user_id) VALUES (?,?,?,?,?,?,?,?,?)');
+                    $q->execute([$u->tenantId,$c->institutionId,$inspection['room_id'],$inspection['bed_id'],$category,$title,$description,$priority,$u->userId]);
+                    $maintenanceId=(int)$this->db->lastInsertId();
+                    $q=$this->db->prepare('INSERT INTO hst_inspection_maintenance_links (tenant_id,institution_id,inspection_item_id,maintenance_request_id,created_by_user_id) VALUES (?,?,?,?,?)');
+                    $q->execute([$u->tenantId,$c->institutionId,$itemId,$maintenanceId,$u->userId]);
+                    $this->audit($u->tenantId,$c->institutionId,$u->userId,'hostel.maintenance.created_from_inspection',$maintenanceId);
+                    $this->audit($u->tenantId,$c->institutionId,$u->userId,'hostel.inspection.maintenance_linked',$itemId);
+                }
+            }
             $this->audit($u->tenantId,$c->institutionId,$u->userId,'hostel.inspection.item_saved',$itemId);$this->db->commit();
             return Response::redirect('/hostel/inspections?institution_id='.$c->institutionId.'&inspection_id='.$id);
         }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}

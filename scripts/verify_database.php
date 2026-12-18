@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(185, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(186, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(65, $migrationCount, 'The migration registry and all sixty-four numbered migrations must be recorded.');
+assertSameValue(66, $migrationCount, 'The migration registry and all sixty-five numbered migrations must be recorded.');
 
 $allocationTable = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='inv_supplier_payment_allocations'")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['inv_supplier_payment_allocations'], $allocationTable, 'Supplier invoice payment allocation table is missing.');
@@ -84,13 +84,15 @@ assertSameValue(['transport.compliance.download','transport.compliance.manage','
 $transportReportPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key IN ('transport.reports.view','transport.reports.export') ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 $hostelTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'hst_%' ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
 sort($hostelTables, SORT_STRING);
-assertSameValue(['hst_allocations','hst_beds','hst_buildings','hst_fee_demands','hst_fee_payment_allocations','hst_fee_plans','hst_incidents','hst_inspection_items','hst_inspections','hst_maintenance_requests','hst_outpasses','hst_roll_call_entries','hst_roll_call_sessions','hst_rooms','hst_visitors'], $hostelTables, 'Hostel management, visitor and resident outpass tables are incomplete.');
+assertSameValue(['hst_allocations','hst_beds','hst_buildings','hst_fee_demands','hst_fee_payment_allocations','hst_fee_plans','hst_incidents','hst_inspection_items','hst_inspection_maintenance_links','hst_inspections','hst_maintenance_requests','hst_outpasses','hst_roll_call_entries','hst_roll_call_sessions','hst_rooms','hst_visitors'], $hostelTables, 'Hostel management, visitor and resident outpass tables are incomplete.');
 $hostelPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key LIKE 'hostel.%' ORDER BY permission_key")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['hostel.allocations.manage','hostel.allocations.view','hostel.curfew.manage','hostel.curfew.view','hostel.facilities.manage','hostel.fees.collect','hostel.fees.manage','hostel.fees.view','hostel.incidents.create','hostel.incidents.manage','hostel.incidents.resolve','hostel.incidents.view','hostel.inspections.create','hostel.inspections.manage','hostel.inspections.view','hostel.maintenance.create','hostel.maintenance.manage','hostel.maintenance.resolve','hostel.maintenance.view','hostel.outpasses.approve','hostel.outpasses.create','hostel.outpasses.gate','hostel.outpasses.view','hostel.rollcall.manage','hostel.rollcall.view','hostel.view','hostel.visitors.approve','hostel.visitors.checkin','hostel.visitors.create','hostel.visitors.view'], $hostelPermissions, 'Hostel permission catalogue, including resident outpasses, is incomplete.');
 $hostelInspectionForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='hst_inspections' AND REFERENCED_TABLE_NAME IS NOT NULL")->fetchColumn();
 assertSameValue(5, $hostelInspectionForeignKeys, 'Hostel inspections must enforce institution, room/bed and inspector/completer foreign keys.');
 $hostelInspectionItemForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='hst_inspection_items' AND REFERENCED_TABLE_NAME IS NOT NULL")->fetchColumn();
 assertSameValue(2, $hostelInspectionItemForeignKeys, 'Inspection checklist items must enforce parent and actor foreign keys.');
+$hostelInspectionMaintenanceForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='hst_inspection_maintenance_links' AND REFERENCED_TABLE_NAME IS NOT NULL")->fetchColumn();
+assertSameValue(3, $hostelInspectionMaintenanceForeignKeys, 'Inspection repair links must enforce checklist item, maintenance request and actor references.');
 $hostelMaintenanceForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='hst_maintenance_requests' AND REFERENCED_TABLE_NAME IS NOT NULL")->fetchColumn();
 assertSameValue(6, $hostelMaintenanceForeignKeys, 'Hostel maintenance requests must enforce institution, room/bed and actor foreign keys.');
 $hostelRollCallSessionForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT CONSTRAINT_NAME) FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='hst_roll_call_sessions' AND REFERENCED_TABLE_NAME IS NOT NULL")->fetchColumn();
