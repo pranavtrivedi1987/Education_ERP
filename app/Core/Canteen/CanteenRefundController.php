@@ -25,7 +25,7 @@ final class CanteenRefundController
         if ($scope instanceof Response) return $scope;
         [$u, $c] = $scope;
         $t = $u->tenantId; $i = (int) $c->institutionId;
-        $payments = $this->rows("SELECT p.payment_id,p.payment_number,p.amount,p.currency_code,o.order_number,
+        $payments = $this->rows("SELECT p.payment_id,p.payment_number,a.allocated_amount,p.currency_code,o.order_number,
             COALESCE((SELECT SUM(x.amount) FROM fin_refunds x WHERE x.tenant_id=p.tenant_id AND x.institution_id=p.institution_id AND x.payment_id=p.payment_id AND x.status IN ('requested','approved','processed')),0.00) reserved
             FROM fin_payments p INNER JOIN can_order_payment_allocations a ON a.tenant_id=p.tenant_id AND a.institution_id=p.institution_id AND a.payment_id=p.payment_id
             INNER JOIN can_orders o ON o.tenant_id=a.tenant_id AND o.institution_id=a.institution_id AND o.order_id=a.order_id
@@ -45,7 +45,7 @@ final class CanteenRefundController
         $html='<h1>Canteen refunds</h1><p>Refunds are restricted to posted canteen order payments. Requests require approval; mark processed only after funds have actually been returned.</p>';
         if($this->allows($u,$c,'canteen.refund.request')){
             $html.='<h2>Request refund</h2><form method="post" action="/canteen/refunds/request">'.$this->hidden($c).'<label>Payment<select name="payment_id" required><option value="">Select payment</option>';
-            foreach($payments as $p){$available=$this->cents((string)$p['amount'])-$this->cents((string)$p['reserved']);if($available<1)continue;$html.='<option value="'.(int)$p['payment_id'].'">'.$this->e($p['payment_number'].' / '.$p['order_number'].' / '.$p['currency_code'].' '.$this->money($available)).'</option>';}
+            foreach($payments as $p){$available=$this->cents((string)$p['allocated_amount'])-$this->cents((string)$p['reserved']);if($available<1)continue;$html.='<option value="'.(int)$p['payment_id'].'">'.$this->e($p['payment_number'].' / '.$p['order_number'].' / '.$p['currency_code'].' '.$this->money($available)).'</option>';}
             $html.='</select></label><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Reason<textarea name="reason" maxlength="2000" required></textarea></label><button>Submit refund request</button></form>';
         }
         $html.='<h2>Refund register</h2><table><tr><th>Refund</th><th>Payment / order</th><th>Amount</th><th>Reason</th><th>Status</th><th>Actions</th><th>History</th></tr>';
