@@ -1209,7 +1209,7 @@ $test('communication delivery monitoring records provider attempts and protects 
     foreach(['notifications.delivery.view','notifications.delivery.retry'] as $permission)$assert(str_contains($migration,$permission),'Missing delivery permission: '.$permission);
     $assert(str_contains($worker,'startAttempt')&&str_contains($worker,'finishAttempt'),'The worker must record each provider attempt outcome.');
     $assert(str_contains($controller,'notifications.delivery.view')&&str_contains($controller,'notifications.delivery.retry'),'Monitoring and retries must require dedicated permissions.');
-    $assert(str_contains($controller,"$row['status']!=='failed'"),'Manual retry must be restricted to failed deliveries.');
+    $assert(str_contains($controller, "\$row['status']!=='failed'"),'Manual retry must be restricted to failed deliveries.');
     $assert(str_contains($controller,'n.institution_id=?')&&str_contains($controller,'$user->tenantId'),'Delivery queries and retry actions must be tenant/institution scoped.');
     $assert(str_contains($controller,'notification.delivery.retried')&&str_contains($controller,'sys_audit_logs'),'Manual retries must be audited.');
     foreach(["'/communications/deliveries'","'/communications/deliveries/history'","'/communications/deliveries/retry'"] as $route)$assert(str_contains($routes,$route),'Missing delivery monitoring route: '.$route);
