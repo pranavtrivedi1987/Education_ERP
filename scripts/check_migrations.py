@@ -87,6 +87,7 @@ EXPECTED_TABLES = {
     "072_homework_submissions_attachments_grading.sql": 2,
     "073_student_parent_leave_absence_requests.sql": 1,
     "074_staff_profile_change_requests.sql": 1,
+    "075_communication_delivery_monitoring.sql": 1,
 }
 
 
