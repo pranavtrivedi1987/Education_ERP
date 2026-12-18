@@ -1755,5 +1755,18 @@ $test('student and parent portal shows only the linked enrollment current transp
     $assert(str_contains($portal,'$this->e($transport[\'pickup_authorized_name\'])'),'Pickup-authorised person must be escaped before display.');
 });
 
+
+$test('student and parent portal shows published examination marks, passing thresholds, outcomes and escaped teacher remarks', static function () use ($assert): void {
+    $portal=file_get_contents(__DIR__.'/../app/Core/Portal/PortalController.php');
+    $assert(is_string($portal),'Portal controller must be readable.');
+    $assert(str_contains($portal,"a.status='published'"),'Only published examinations may be exposed in the portal.');
+    $assert(str_contains($portal,'sub.passing_marks'),'Published results must include configured passing marks.');
+    $assert(str_contains($portal,'Below passing marks'),'Portal must identify marks below the configured passing threshold.');
+    $assert(str_contains($portal,'$result[\'passing_marks\']!==null'),'A missing passing threshold must not be treated as zero.');
+    $assert(str_contains($portal,'$result[\'remarks\']??\'—\''),'Portal must include teacher remarks when available.');
+    $assert(str_contains($portal,'$this->e((string)($result[\'remarks\']??\'—\'))'),'Teacher remarks must be escaped before display.');
+    $assert(str_contains($portal,'number_format((float)$result[\'marks_obtained\'],2)'),'Published marks must be formatted consistently.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
