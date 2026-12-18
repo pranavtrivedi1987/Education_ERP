@@ -85,7 +85,7 @@ assertSameValue(['acad_homework_assignments'], $homeworkTables, 'Homework assign
 $homeworkPermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key='homework.manage'")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['homework.manage'], $homeworkPermissions, 'Homework management permission is missing.');
 $homeworkSubmissionTables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('acad_homework_submissions','acad_homework_submission_files') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
-assertSameValue(['acad_homework_submission_files','acad_homework_submissions'], $homeworkSubmissionTables, 'Homework submissions and attachment tables are incomplete.');
+assertSameValue(['acad_homework_submissions','acad_homework_submission_files'], $homeworkSubmissionTables, 'Homework submissions and attachment tables are incomplete.');
 $homeworkGradePermissions = $pdo->query("SELECT permission_key FROM auth_permissions WHERE permission_key='homework.grade'")->fetchAll(PDO::FETCH_COLUMN);
 assertSameValue(['homework.grade'], $homeworkGradePermissions, 'Homework grading permission is missing.');
 $homeworkSubmissionForeignKeys = (int) $pdo->query("SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='acad_homework_submissions' AND referenced_table_name IS NOT NULL")->fetchColumn();
