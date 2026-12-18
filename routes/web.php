@@ -26,6 +26,7 @@ use EducationERP\Core\Finance\GstComplianceController;
 use EducationERP\Core\Finance\TdsComplianceController;
 use EducationERP\Core\Finance\PfComplianceController;
 use EducationERP\Core\Finance\EsiComplianceController;
+use EducationERP\Core\Finance\ProfessionalTaxController;
 use EducationERP\Core\Library\LibraryController;
 use EducationERP\Core\Inventory\InventoryController;
 use EducationERP\Core\Inventory\SupplierGstReportController;
