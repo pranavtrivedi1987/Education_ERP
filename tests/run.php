@@ -1703,5 +1703,16 @@ $test('professional tax compliance enforces state scope, payroll linkage, alloca
     $assert(str_contains($migration,'ON DELETE RESTRICT'),'Professional tax evidence must be retained.');
 });
 
+$test('student and parent portal displays current institution announcements and notification status', static function () use ($assert): void {
+    $portal=file_get_contents(__DIR__.'/../app/Core/Portal/PortalController.php');
+    $assert(is_string($portal),'Portal controller must be readable.');
+    $assert(str_contains($portal,"FROM sys_announcements WHERE tenant_id=? AND institution_id=? AND status='published'"),'Portal announcements must be limited to published notices in the active institution.');
+    $assert(str_contains($portal,'expires_at IS NULL OR expires_at>UTC_TIMESTAMP(6)'),'Expired announcements must not appear in the portal.');
+    $assert(str_contains($portal,"ORDER BY CASE priority WHEN 'urgent' THEN 0 WHEN 'important' THEN 1 ELSE 2 END"),'Urgent and important announcements must be prioritized.');
+    $assert(str_contains($portal,'FROM sys_notifications WHERE tenant_id=? AND institution_id=? AND user_id=?'),'Portal unread notification counts must be scoped to the signed-in user and institution.');
+    $assert(str_contains($portal,'/notifications?institution_id='),'Portal must link to the authenticated notification inbox.');
+    $assert(str_contains($portal,'nl2br($this->e($announcement[\'body\']))'),'Announcement text must be escaped before rendering line breaks.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
