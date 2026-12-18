@@ -24,6 +24,7 @@ $test('all route controller references have explicit namespace imports', static 
         'use EducationERP\Core\Staff\StaffLeaveController;',
         'use EducationERP\Core\Accounting\CashFlowStatementController;',
         'use EducationERP\Core\Hostel\HostelOutpassController;',
+        'use EducationERP\Core\Hostel\HostelRollCallController;',
     ] as $import) {
         $assert(str_contains($routes, $import), 'Missing route controller import: ' . $import);
     }
@@ -32,6 +33,7 @@ $test('all route controller references have explicit namespace imports', static 
         'EducationERP\Core\Staff\StaffLeaveController',
         'EducationERP\Core\Accounting\CashFlowStatementController',
         'EducationERP\Core\Hostel\HostelOutpassController',
+        'EducationERP\Core\Hostel\HostelRollCallController',
     ] as $class) {
         $assert(class_exists($class), 'Route controller must autoload: ' . $class);
     }
