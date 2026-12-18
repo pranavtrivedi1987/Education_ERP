@@ -1447,5 +1447,52 @@ $test('canteen settlement report is tenant-scoped, date-filtered, and includes p
     $assert(str_contains($controller, "if(\$daily===[])"), 'Empty date ranges must be handled without warnings.');
 });
 
+$test('hostel incident policy validates reports, severity and audited lifecycle transitions', static function () use ($assert): void {
+    EducationERP\Core\Hostel\HostelIncidentPolicy::validateReport('Safety','Slip near stairs','Resident slipped near the stairwell.','high','2026-12-20T08:30');
+    foreach ([
+        ['', 'Slip near stairs', 'Description', 'high', '2026-12-20T08:30'],
+        ['Safety', '', 'Description', 'high', '2026-12-20T08:30'],
+        ['Safety', 'Title', '', 'high', '2026-12-20T08:30'],
+        ['Safety', 'Title', 'Description', 'urgent', '2026-12-20T08:30'],
+        ['Safety', 'Title', 'Description', 'high', '2026-02-30T08:30'],
+    ] as $fields) {
+        $rejected=false;
+        try { EducationERP\Core\Hostel\HostelIncidentPolicy::validateReport(...$fields); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid incident reports must be rejected.');
+    }
+    EducationERP\Core\Hostel\HostelIncidentPolicy::validateTransition('open','investigating','Investigation started.');
+    EducationERP\Core\Hostel\HostelIncidentPolicy::validateTransition('investigating','resolved','Repaired and resident safe.');
+    EducationERP\Core\Hostel\HostelIncidentPolicy::validateTransition('resolved','closed','Follow-up completed.');
+    foreach ([
+        ['open','closed','Closure note'],
+        ['investigating','closed','Closure note'],
+        ['resolved','resolved','Duplicate resolution'],
+        ['closed','resolved','Reopen'],
+        ['open','resolved',''],
+        ['resolved','closed',''],
+    ] as [$current,$next,$notes]) {
+        $rejected=false;
+        try { EducationERP\Core\Hostel\HostelIncidentPolicy::validateTransition($current,$next,$notes); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid incident transition or missing mandatory notes must be rejected.');
+    }
+});
+
+$test('hostel incident workflow enforces tenant scope, CSRF, row locks, audit events and routes', static function () use ($assert): void {
+    $controller=file_get_contents(__DIR__.'/../app/Core/Hostel/HostelIncidentController.php');
+    $migration=file_get_contents(__DIR__.'/../database/migrations/061_hostel_incident_register.sql');
+    $routes=file_get_contents(__DIR__.'/../routes/web.php');
+    $hostel=file_get_contents(__DIR__.'/../app/Core/Hostel/HostelController.php');
+    $assert(is_string($controller)&&is_string($migration)&&is_string($routes)&&is_string($hostel),'Hostel incident source files must be readable.');
+    $assert(str_contains($controller,'CsrfTokenManager::isValid'),'Incident mutations must validate CSRF tokens.');
+    $assert(str_contains($controller,'FOR UPDATE'),'Incident transitions must lock their row.');
+    $assert(str_contains($controller,'sys_audit_logs'),'Incident reports and transitions must be audited.');
+    $assert(str_contains($controller,'tenant_id=? AND institution_id=? AND incident_id=?'),'Incident updates must be tenant- and institution-scoped.');
+    foreach (["'/hostel/incidents'","'/hostel/incidents/create'","'/hostel/incidents/transition'"] as $route) $assert(str_contains($routes,$route),'Missing hostel incident route: '.$route);
+    $assert(str_contains($hostel,'/hostel/incidents?institution_id='),'Hostel dashboard must link to the incident register.');
+    foreach (['hostel.incidents.view','hostel.incidents.create','hostel.incidents.manage','hostel.incidents.resolve'] as $permission) $assert(str_contains($migration,$permission),'Missing incident permission: '.$permission);
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
