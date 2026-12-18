@@ -62,7 +62,7 @@ final class CanteenRefundController
     public function request(Request $r): Response
     {
         return $this->mutate($r,'canteen.refund.request',function($u,$c)use($r):void{
-            $paymentId=$this->positiveInt($r,'payment_id');$amount=$this->moneyInput($this->input($r,'amount'));$reason=$this->required($r,'reason',2000);
+            $paymentId=$this->positiveInt($r,'payment_id');$amount=$this->moneyInput($this->input($r,'amount'));if($this->cents($amount)<1)throw new InvalidArgumentException('Refund amount must be greater than zero.');$reason=$this->required($r,'reason',2000);
             $t=$u->tenantId;$i=(int)$c->institutionId;$this->db->beginTransaction();
             $p=$this->one("SELECT p.amount,p.status,a.allocated_amount FROM fin_payments p INNER JOIN can_order_payment_allocations a ON a.tenant_id=p.tenant_id AND a.institution_id=p.institution_id AND a.payment_id=p.payment_id WHERE p.tenant_id=? AND p.institution_id=? AND p.payment_id=? FOR UPDATE",[$t,$i,$paymentId]);
             if(!$p||$p['status']!=='posted')throw new InvalidArgumentException('Select a posted canteen order payment in this institution.');
