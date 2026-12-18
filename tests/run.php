@@ -1768,5 +1768,17 @@ $test('student and parent portal shows published examination marks, passing thre
     $assert(str_contains($portal,'number_format((float)$result[\'marks_obtained\'],2)'),'Published marks must be formatted consistently.');
 });
 
+
+$test('student and parent portal lists receipt numbers for posted academic fee payments', static function () use ($assert): void {
+    $portal=file_get_contents(__DIR__.'/../app/Core/Portal/PortalController.php');
+    $assert(is_string($portal),'Portal controller must be readable.');
+    $assert(str_contains($portal,'LEFT JOIN fin_receipts r'),'Portal fee history must join issued payment receipts.');
+    $assert(str_contains($portal,'r.payment_id=p.payment_id'),'Receipts must be linked to the exact posted payment.');
+    $assert(str_contains($portal,'GROUP_CONCAT(DISTINCT CASE WHEN p.payment_id IS NOT NULL THEN r.receipt_number END'),'Only receipts for posted payments may be displayed.');
+    $assert(str_contains($portal,"$fee['receipt_numbers']??'—'"),'Portal fee history must display available receipt numbers.');
+    $assert(str_contains($portal,"$this->e((string)($fee['receipt_numbers']??'—'))"),'Receipt numbers must be escaped before display.');
+    $assert(str_contains($portal,'<th>Receipts</th>'),'Fee history must include a receipt column.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
