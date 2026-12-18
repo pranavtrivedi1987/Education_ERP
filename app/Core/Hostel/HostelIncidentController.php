@@ -52,14 +52,15 @@ final class HostelIncidentController
         try{
             $allocation=$this->id($r,'allocation_id');$category=$this->required($r,'category',80);$title=$this->required($r,'title',180);$description=$this->required($r,'description',10000);$severity=$this->input($r,'severity');$occurred=$this->required($r,'occurred_at',16);
             HostelIncidentPolicy::validateReport($category,$title,$description,$severity,$occurred);
-            $stay=$this->one("SELECT allocation_id FROM hst_allocations WHERE tenant_id=? AND institution_id=? AND allocation_id=? AND status='checked_in'",[$u->tenantId,$c->institutionId,$allocation]);
+            $this->db->beginTransaction();
+            $stay=$this->one("SELECT allocation_id FROM hst_allocations WHERE tenant_id=? AND institution_id=? AND allocation_id=? AND status='checked_in' FOR UPDATE",[$u->tenantId,$c->institutionId,$allocation]);
             if(!$stay)throw new InvalidArgumentException('Select a currently checked-in hostel resident.');
             $q=$this->db->prepare('INSERT INTO hst_incidents (tenant_id,institution_id,allocation_id,category,title,description,severity,occurred_at,reported_by_user_id) VALUES (?,?,?,?,?,?,?,?,?)');
             $q->execute([$u->tenantId,$c->institutionId,$allocation,$category,$title,$description,$severity,str_replace('T',' ',$occurred).':00',$u->userId]);
-            $id=(int)$this->db->lastInsertId();$this->audit($u->tenantId,$c->institutionId,$u->userId,'hostel.incident.reported',$id);
+            $id=(int)$this->db->lastInsertId();$this->audit($u->tenantId,$c->institutionId,$u->userId,'hostel.incident.reported',$id);$this->db->commit();
             return Response::redirect('/hostel/incidents?institution_id='.$c->institutionId);
-        }catch(InvalidArgumentException $e){return Response::html($this->e($e->getMessage()),422);}
-        catch(Throwable $e){error_log('Hostel incident report failed: '.$e->getMessage());return Response::html('Unable to submit incident report.',409);}
+        }catch(InvalidArgumentException $e){if($this->db->inTransaction())$this->db->rollBack();return Response::html($this->e($e->getMessage()),422);}
+        catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();error_log('Hostel incident report failed: '.$e->getMessage());return Response::html('Unable to submit incident report.',409);}
     }
 
     public function transition(Request $r):Response
