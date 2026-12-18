@@ -55,7 +55,7 @@ final class HostelOutpassController
             $this->db->beginTransaction();
             $stay=$this->one("SELECT allocation_id FROM hst_allocations WHERE tenant_id=? AND institution_id=? AND allocation_id=? AND status='checked_in' FOR UPDATE",[$u->tenantId,$c->institutionId,$allocation]);
             if(!$stay)throw new InvalidArgumentException('Select a currently checked-in hostel resident.');
-            $active=$this->one("SELECT outpass_id FROM hst_outpasses WHERE tenant_id=? AND institution_id=? AND allocation_id=? AND approval_status='approved' AND movement_status='departed' LIMIT 1 FOR UPDATE",[$u->tenantId,$c->institutionId,$allocation]);
+            $active=$this->one("SELECT outpass_id FROM hst_outpasses WHERE tenant_id=? AND institution_id=? AND allocation_id=? AND approval_status IN ('pending','approved') AND movement_status<>'returned' LIMIT 1 FOR UPDATE",[$u->tenantId,$c->institutionId,$allocation]);
             if($active)throw new InvalidArgumentException('This resident already has an approved outpass recorded as departed.');
             $q=$this->db->prepare("INSERT INTO hst_outpasses (tenant_id,institution_id,allocation_id,reason,destination,guardian_name,guardian_phone,expected_departure,expected_return,created_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,?)");
             $q->execute([$u->tenantId,$c->institutionId,$allocation,$reason,$destination,$guardian,$phone,str_replace('T',' ',$departure).':00',str_replace('T',' ',$return).':00',$u->userId]);
