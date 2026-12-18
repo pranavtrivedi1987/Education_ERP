@@ -1710,7 +1710,7 @@ $test('student and parent portal exposes recent finalized attendance records saf
     $assert(str_contains($portal,"a.enrollment_id=? AND a.student_id=?"),'Attendance history must be restricted to the linked student enrollment.');
     $assert(str_contains($portal,"x.status='finalized'"),'Draft attendance sessions must never be visible in the portal.');
     $assert(str_contains($portal,'ORDER BY x.attendance_date DESC,x.attendance_session_id DESC LIMIT 20'),'Attendance history must be recent and bounded.');
-    $assert(str_contains($portal,"$this->e((string)($record['note']??'—'))"),'Teacher notes must be escaped before rendering.');
+    $assert(str_contains($portal,"\$this->e((string)(\$record['note']??'—'))"),'Teacher notes must be escaped before rendering.');
     $assert(str_contains($portal,'Recent attendance history'),'The portal must label the attendance history section.');
 });
 
