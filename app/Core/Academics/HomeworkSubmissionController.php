@@ -103,7 +103,7 @@ final class HomeworkSubmissionController
             $body .= '<section><h3>Reviewed submission</h3><p>Marks: ' . $this->e((string) $submission['marks_obtained']) . ' / ' . $this->e((string) $submission['max_marks']) . '</p><p>Feedback: ' . nl2br($this->e((string) ($submission['feedback'] ?? '—'))) . '</p></section>';
         } else {
             $body .= '<form method="post" enctype="multipart/form-data" action="/homework/submit">'
-                . $this->hidden($context) . '<input type="hidden" name="homework_assignment_id" value="' . (int) $assignment['homework_assignment_id'] . '"><input type="hidden" name="student_id" value="' . (int) $enrollment['student_id'] . '">
+                . $this->hidden($context) . '<input type="hidden" name="homework_assignment_id" value="' . (int) $assignment['homework_assignment_id'] . '"><input type="hidden" name="student_id" value="' . (int) $enrollment['student_id'] . '">'
                 . '<label>Your answer / notes<textarea name="submission_text" maxlength="12000" rows="6">' . $this->e((string) ($submission['submission_text'] ?? '')) . '</textarea></label>'
                 . '<label>Attachment (PDF, JPEG, PNG or WEBP; max 10 MB each)<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"></label>'
                 . '<p>Up to three attachments are allowed. You may update a submission until it is graded; returned work can be resubmitted.</p><button type="submit">Submit homework</button></form>';
