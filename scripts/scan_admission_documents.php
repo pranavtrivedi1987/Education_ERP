@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use EducationERP\Core\Admissions\AdmissionDocumentStorage;
+use EducationERP\Core\Academics\HomeworkSubmissionStorage;
 use EducationERP\Core\Transport\TransportComplianceStorage;
 use EducationERP\Infrastructure\Database\Connection;
 
