@@ -1811,3 +1811,27 @@ $test('homework assignments are institution scoped, subject-bound, draft by defa
 
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
+
+
+$test('homework submissions enforce linked enrollment scope, private scanned attachments and controlled grading', static function () use ($assert): void {
+    $migration=file_get_contents(__DIR__.'/../database/migrations/072_homework_submissions_attachments_grading.sql');
+    $controller=file_get_contents(__DIR__.'/../app/Core/Academics/HomeworkSubmissionController.php');
+    $storage=file_get_contents(__DIR__.'/../app/Core/Academics/HomeworkSubmissionStorage.php');
+    $scanner=file_get_contents(__DIR__.'/../scripts/scan_admission_documents.php');
+    $portal=file_get_contents(__DIR__.'/../app/Core/Portal/PortalController.php');
+    $routes=file_get_contents(__DIR__.'/../routes/web.php');
+    $assert(is_string($migration)&&is_string($controller)&&is_string($storage)&&is_string($scanner)&&is_string($portal)&&is_string($routes),'Homework submission sources must be readable.');
+    $assert(str_contains($migration,'FOREIGN KEY (tenant_id,institution_id,enrollment_id,student_id)'),'Submissions must reference the exact institution enrollment and student.');
+    $assert(str_contains($migration,'UNIQUE KEY uq_acad_homework_student_assignment'),'A student enrollment must have one current submission per assignment.');
+    $assert(str_contains($migration,'FOREIGN KEY (tenant_id,storage_key)'),'Attachment records must reference the private file registry.');
+    $assert(str_contains($migration,"'homework.grade'"),'Homework grading permission must be registered.');
+    $assert(str_contains($controller,'l.student_id=?'),'Student submissions must be restricted to the explicitly linked student.');
+    $assert(str_contains($controller,'CsrfTokenManager::isValid'),'Submission and grading mutations must validate CSRF.');
+    $assert(str_contains($controller,'FOR UPDATE'),'Submission and grading state changes must lock the submission row.');
+    $assert(str_contains($controller,'decimalHundredths'),'Marks must be validated as exact decimal hundredths.');
+    $assert(str_contains($controller,"r.scan_status='clean'"),'Attachment downloads must require a clean malware scan.');
+    $assert(str_contains($storage,'InstallerPreflight::isPrivateStorageLocation'),'Homework attachments must be stored outside the public web root.');
+    $assert(str_contains($scanner,"owner_module IN ('admissions','transport','homework')"),'Homework attachments must be included in the private-file scan worker.');
+    $assert(str_contains($portal,'/homework/submit?institution_id='),'The linked student portal must expose the submission workflow.');
+    foreach(["'/homework/submissions'","'/homework/submit'","'/homework/grade'","'/homework/submissions/download'"] as $route)$assert(str_contains($routes,$route),'Missing homework submission route: '.$route);
+});
