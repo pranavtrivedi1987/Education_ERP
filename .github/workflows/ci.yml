@@ -1,7 +1,7 @@
 name: PHP and MariaDB CI
 on:
   push:
-    branches: [main, 'phase-0a/**', 'phase-0b/**', 'phase-1/**', 'phase-2a/**', 'phase-2b/**', 'phase-3b/**', 'phase-3c/**', 'phase-3d/**', 'phase-3e/**', 'phase-3f/**', 'phase-3g/**', 'phase-4a/**', 'phase-4b/**', 'phase-4c/**', 'phase-4d/**', 'phase-4e/**', 'phase-4f/**', 'phase-4g/**', 'phase-4k3/**', 'phase-4k4/**', 'phase-4k5/**', 'phase-4k6/**', 'phase-4k7/**']
+    branches: [main, 'phase-0a/**', 'phase-0b/**', 'phase-1/**', 'phase-2a/**', 'phase-2b/**', 'phase-3b/**', 'phase-3c/**', 'phase-3d/**', 'phase-3e/**', 'phase-3f/**', 'phase-3g/**', 'phase-4a/**', 'phase-4b/**', 'phase-4c/**', 'phase-4d/**', 'phase-4e/**', 'phase-4f/**', 'phase-4g/**', 'phase-4k3/**', 'phase-4k4/**', 'phase-4k5/**', 'phase-4k6/**', 'phase-4k7/**', 'feat/**']
     paths: ['**.php', '.github/workflows/ci.yml', 'database/migrations/**', 'scripts/**']
   pull_request:
     branches: [main, 'phase-0a/**', 'phase-0b/**', 'phase-1/**', 'phase-2a/**', 'phase-2b/**', 'phase-3g/**', 'phase-4b/**', 'phase-4c/**', 'phase-4d/**', 'phase-4e/**', 'phase-4f/**', 'phase-4k7/**']
