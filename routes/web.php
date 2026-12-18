@@ -19,6 +19,7 @@ use EducationERP\Core\Students\StudentController;
 use EducationERP\Core\Attendance\AttendanceController;
 use EducationERP\Core\Examinations\ExaminationController;
 use EducationERP\Core\Timetable\TimetableController;
+use EducationERP\Core\Academics\HomeworkController;
 use EducationERP\Core\Portal\PortalController;
 use EducationERP\Core\Communications\CommunicationController;
 use EducationERP\Core\Finance\StudentFinanceController;
