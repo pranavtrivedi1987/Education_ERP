@@ -54,6 +54,7 @@ use EducationERP\Core\Transport\VehicleComplianceController;
 use EducationERP\Core\Transport\TransportReportController;
 use EducationERP\Core\Staff\StaffController;
 use EducationERP\Core\Staff\StaffSelfServiceController;
+use EducationERP\Core\Staff\StaffProfileRequestController;
 use EducationERP\Core\Staff\StaffHolidayController;
 use EducationERP\Core\Staff\StaffPayrollController;
 use EducationERP\Core\Staff\StaffAttendanceController;
@@ -257,6 +258,10 @@ return static function (Router $router): void {
     $staffSelfService = static fn (): StaffSelfServiceController => new StaffSelfServiceController(Connection::connect());
     $router->get('/staff/self-service', static fn (Request $request): Response => $staffSelfService()->home($request));
     $router->post('/staff/self-service/leave', static fn (Request $request): Response => $staffSelfService()->requestLeave($request));
+    $staffProfileRequests = static fn (): StaffProfileRequestController => new StaffProfileRequestController(Connection::connect());
+    $router->post('/staff/self-service/profile-change', static fn (Request $request): Response => $staffProfileRequests()->submit($request));
+    $router->get('/staff/profile-requests', static fn (Request $request): Response => $staffProfileRequests()->index($request));
+    $router->post('/staff/profile-requests/decision', static fn (Request $request): Response => $staffProfileRequests()->decide($request));
     $router->get('/staff/self-service/payslip', static fn (Request $request): Response => $staffSelfService()->payslip($request));
 
     $staffAttendance = static fn (): StaffAttendanceController => new StaffAttendanceController(Connection::connect());
