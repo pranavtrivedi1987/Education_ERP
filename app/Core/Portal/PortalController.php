@@ -64,6 +64,13 @@ final class PortalController
                 $percent=$total>0?number_format(($attended/$total)*100,1).'%':'—';
                 $body.='<p>Current class/offering: '.$this->e((string)$link['offering_name']).' · Academic year: '.$this->e((string)$link['year_name'])
                     .' · Attendance: '.$attended.'/'.$total.' ('.$percent.')</p>';
+                $attendanceHistory=$this->rows("SELECT x.attendance_date,x.session_label,a.attendance_status,a.note FROM att_student_attendance a INNER JOIN att_attendance_sessions x ON x.tenant_id=a.tenant_id AND x.institution_id=a.institution_id AND x.attendance_session_id=a.attendance_session_id WHERE a.tenant_id=? AND a.institution_id=? AND a.enrollment_id=? AND a.student_id=? AND x.academic_year_id=? AND x.offering_id=? AND x.status='finalized' ORDER BY x.attendance_date DESC,x.attendance_session_id DESC LIMIT 20",[$tenant,$institution,$enrollmentId,$studentId,(int)$link['academic_year_id'],(int)$link['offering_id']]);
+                $body.='<h3>Recent attendance history</h3><table><tr><th>Date</th><th>Session</th><th>Status</th><th>Teacher note</th></tr>';
+                foreach($attendanceHistory as $record) {
+                    $body.='<tr><td>'.$this->e($record['attendance_date']).'</td><td>'.$this->e($record['session_label']).'</td><td>'.$this->e(ucfirst($record['attendance_status'])).'</td><td>'.$this->e((string)($record['note']??'—')).'</td></tr>';
+                }
+                if($attendanceHistory===[]) $body.='<tr><td colspan="4">No finalized attendance records are available.</td></tr>';
+                $body.='</table>';
                 $feeRows=$this->rows("SELECT d.demand_number,d.demand_date,d.due_date,d.currency_code,d.net_amount,d.status,
                     COALESCE(SUM(CASE WHEN p.payment_id IS NOT NULL THEN pa.allocated_amount ELSE 0 END),0) AS paid_amount
                     FROM fin_fee_demands d
