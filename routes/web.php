@@ -186,12 +186,12 @@ return static function (Router $router): void {
     $router->post('/students/fees/demand', static fn (Request $request): Response => $studentFinance()->createDemand($request));
     $router->post('/students/fees/payment', static fn (Request $request): Response => $studentFinance()->recordPayment($request));
 
-    $gstCompliance = static fn (): GstComplianceController => new GstComplianceController(Connection::connect());
+    $gstCompliance = static fn (): GstComplianceController => new GstComplianceController(Connection::connect());\n    $tdsCompliance = static fn (): TdsComplianceController => new TdsComplianceController(Connection::connect());
     $router->get('/finance/gst', static fn (Request $request): Response => $gstCompliance()->index($request));
     $router->post('/finance/gst/create', static fn (Request $request): Response => $gstCompliance()->create($request));
     $router->post('/finance/gst/line', static fn (Request $request): Response => $gstCompliance()->addLine($request));
     $router->post('/finance/gst/review', static fn (Request $request): Response => $gstCompliance()->review($request));
-    $router->post('/finance/gst/file', static fn (Request $request): Response => $gstCompliance()->file($request));
+    $router->post('/finance/gst/file', static fn (Request $request): Response => $gstCompliance()->file($request));\n    $router->get('/finance/tds', static fn (Request $request): Response => $tdsCompliance()->index($request));\n    $router->post('/finance/tds/deduction', static fn (Request $request): Response => $tdsCompliance()->deduction($request));\n    $router->post('/finance/tds/challan', static fn (Request $request): Response => $tdsCompliance()->challan($request));\n    $router->post('/finance/tds/allocate', static fn (Request $request): Response => $tdsCompliance()->allocate($request));\n    $router->post('/finance/tds/return', static fn (Request $request): Response => $tdsCompliance()->createReturn($request));\n    $router->post('/finance/tds/review', static fn (Request $request): Response => $tdsCompliance()->review($request));\n    $router->post('/finance/tds/file', static fn (Request $request): Response => $tdsCompliance()->fileReturn($request));
 
     $staff = static fn (): StaffController => new StaffController(Connection::connect());
     $router->get('/staff', static fn (Request $request): Response => $staff()->index($request));
