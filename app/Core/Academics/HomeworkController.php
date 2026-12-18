@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Academics;
+namespace EducationERP\Core\Academics;
 
-use EducationERP\\Core\\Auth\\AuthenticationGuard;
-use EducationERP\\Core\\Auth\\AuthorizationException;
-use EducationERP\\Core\\Auth\\AuthorizationService;
-use EducationERP\\Core\\Http\\Request;
-use EducationERP\\Core\\Http\\Response;
-use EducationERP\\Core\\MultiTenancy\\TenantContextResolver;
-use EducationERP\\Core\\Security\\CsrfTokenManager;
+use EducationERP\Core\Auth\AuthenticationGuard;
+use EducationERP\Core\Auth\AuthorizationException;
+use EducationERP\Core\Auth\AuthorizationService;
+use EducationERP\Core\Http\Request;
+use EducationERP\Core\Http\Response;
+use EducationERP\Core\MultiTenancy\TenantContextResolver;
+use EducationERP\Core\Security\CsrfTokenManager;
 use PDO;
 
 final class HomeworkController
@@ -91,6 +91,6 @@ final class HomeworkController
     private function page(string $body,int $institution):string{return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Homework assignments</title></head><body><main><nav><a href="/dashboard">Dashboard</a> · <a href="/homework?institution_id='.$institution.'">Homework</a> · <a href="/portal?institution_id='.$institution.'">Student portal</a></nav>'.$body.'</main></body></html>';}
     private function id(Request $r,string $k):int{$v=$r->input($k,0);return is_scalar($v)&&ctype_digit((string)$v)?(int)$v:0;}
     private function input(Request $r,string $k):string{$v=$r->input($k,'');return is_scalar($v)?trim((string)$v):'';}
-    private function validDate(string $v):bool{$d=\\DateTimeImmutable::createFromFormat('!Y-m-d',$v);return $d!==false&&$d->format('Y-m-d')===$v;}
+    private function validDate(string $v):bool{$d=\DateTimeImmutable::createFromFormat('!Y-m-d',$v);return $d!==false&&$d->format('Y-m-d')===$v;}
     private function e(string $v):string{return htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
 }
