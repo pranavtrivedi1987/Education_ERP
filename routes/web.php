@@ -171,6 +171,11 @@ return static function (Router $router): void {
     $router->post('/notifications/read', static fn (Request $request): Response => $communications()->markRead($request));
     $router->post('/notifications/preferences', static fn (Request $request): Response => $communications()->updatePreferences($request));
 
+    $homework = static fn (): HomeworkController => new HomeworkController(Connection::connect());
+    $router->get('/homework', static fn (Request $request): Response => $homework()->index($request));
+    $router->post('/homework/create', static fn (Request $request): Response => $homework()->create($request));
+    $router->post('/homework/publish', static fn (Request $request): Response => $homework()->publish($request));
+
     $portal = static fn (): PortalController => new PortalController(Connection::connect());
     $router->get('/portal', static fn (Request $request): Response => $portal()->home($request));
     $router->get('/admin/portal-links', static fn (Request $request): Response => $portal()->links($request));
