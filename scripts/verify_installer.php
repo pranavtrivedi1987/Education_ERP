@@ -99,8 +99,8 @@ try {
             throw new RuntimeException(sprintf('%s expected %d but found %d.', $label, $expected, $actual));
         }    };
 
-    $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 196, 'Migrated table count');
-    $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 69, 'Migration registry count (registry plus 68 numbered migrations)');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 200, 'Migrated table count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 70, 'Migration registry count (registry plus 69 numbered migrations)');
     $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='hr_payroll_payment_reversals'", 1, 'Audited payroll payment reversal table');
     $assertCount($pdo, "SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='hr_payroll_payment_reversals' AND referenced_table_name IS NOT NULL", 3, 'Payroll payment reversal foreign keys');
     $sourceEventStatus = $pdo->query("SHOW COLUMNS FROM acc_source_events LIKE 'status'")->fetch(PDO::FETCH_ASSOC);
@@ -272,7 +272,10 @@ try {
     $assertCount($pdo, "SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key IN ('student.certificates.issue','student.certificates.view') AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL", 2, 'Student certificate administrator grants');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key LIKE 'accounting.%'", 11, 'Accounting permissions');
     $assertCount($pdo, "SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key LIKE 'accounting.%' AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL", 11, 'Accounting administrator grants');
-    fwrite(STDOUT, "Installer integration verification passed: fresh install, 196 tables, migration registry plus 68 numbered migrations, library circulation, student transport allocations, transport management, hostel management, inventory, staff payroll, staff leave entitlements, staff holiday calendar, staff attendance, staff, student fee, installment, student-record, attendance, and examination permissions, provisioning, private files, lock, repeat-install block, and non-empty database protection.\n");
+    $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('fin_esi_contributions','fin_esi_challans','fin_esi_challan_allocations','fin_esi_returns')", 4, 'ESI compliance tables');
+    $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('finance.esi.view','finance.esi.manage','finance.esi.file')", 3, 'ESI compliance permissions');
+    $assertCount($pdo, "SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key IN ('finance.esi.view','finance.esi.manage','finance.esi.file') AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL", 3, 'ESI administrator grants');
+    fwrite(STDOUT, "Installer integration verification passed: fresh install, 200 tables, migration registry plus 69 numbered migrations, library circulation, student transport allocations, transport management, hostel management, inventory, staff payroll, staff leave entitlements, staff holiday calendar, staff attendance, staff, student fee, installment, student-record, attendance, and examination permissions, provisioning, private files, lock, repeat-install block, and non-empty database protection.\n");
 } finally {
     if ($createdEnv && is_file($envPath)) {
         unlink($envPath);

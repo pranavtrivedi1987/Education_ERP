@@ -84,7 +84,7 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `066_gst_return_workpapers.sql` | 2 | Institution-scoped GSTR-1/GSTR-3B monthly workpapers, outward supply tax summaries, review and filing acknowledgement metadata, and permission grants | CI-verified; not production-deployed |
 | `067_tds_deductions_challans_returns.sql` | 4 | Institution-scoped salary TDS deductions, challans, allocations and quarterly return workpapers | CI-verified; not production-deployed |
 | `068_pf_contributions_challans_ecr.sql` | 4 | Institution-scoped PF member contributions, EPFO challan allocations and monthly ECR filing workpapers | CI-verified; not production-deployed |
-| **Total** | **196** | Initial platform, academic, student, admission, finance, HR, library, transport, inventory, hostel, canteen, accounting, certificate, communications, refund, and operational workflows | **CI-verified; not production-deployed** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, transport management, inventory purchasing, supplier invoices and settlement, hostel facilities, student stays, hostel billing, announcements and in-app notifications, canteen order settlement, payroll accrual accounting, and year-end closing | **CI-verified; not production-deployed** |
+| **Total** | **200** | Initial platform, academic, student, admission, finance, HR, library, transport, inventory, hostel, canteen, accounting, certificate, communications, refund, and operational workflows | **CI-verified; not production-deployed** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, transport management, inventory purchasing, supplier invoices and settlement, hostel facilities, student stays, hostel billing, announcements and in-app notifications, canteen order settlement, payroll accrual accounting, and year-end closing | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -563,3 +563,11 @@ The general ledger presents an institution-scoped income statement for a selecte
 - Adds quarterly 24Q, 26Q, 27Q and 27EQ return workpapers with draft → reviewed → filed transitions and acknowledgement evidence.
 - Adds separate view, manage and filing permissions for finance administrators.
 - This is a preparation and evidence register. It does not calculate statutory TDS liability or submit challans/returns to government systems; amounts and tax treatment require review by the institution's tax professional.
+
+
+### 069 — ESI contributions, challans and monthly returns
+
+- Adds institution-scoped employee insurance records linked to finalized payroll items, with wage month, insurance number, wage base and manually reviewed employee/employer contribution amounts.
+- Adds ESIC challan evidence and controlled allocations. Row locks and balance checks prevent over-allocation against either the challan or individual contribution.
+- Adds monthly return workpapers with draft → reviewed → filed evidence states and separate view, manage and filing permissions.
+- This is an evidence and preparation register. It does not determine statutory coverage, calculate legal contribution rates, generate an ESIC upload file or submit to ESIC; confirm eligibility and amounts with the institution's ESI professional.

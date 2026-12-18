@@ -23,10 +23,10 @@ function assertSameValue(mixed $expected, mixed $actual, string $message): void
 $tableCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
 )->fetchColumn();
-assertSameValue(196, $tableCount, 'Unexpected number of migrated tables.');
+assertSameValue(200, $tableCount, 'Unexpected number of migrated tables.');
 
 $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM sys_migrations')->fetchColumn();
-assertSameValue(69, $migrationCount, 'The migration registry and all sixty-eight numbered migrations must be recorded.');
+assertSameValue(70, $migrationCount, 'The migration registry and all sixty-nine numbered migrations must be recorded.');
 
 $tdsTables = $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('fin_tds_deductions','fin_tds_challans','fin_tds_challan_allocations','fin_tds_returns')")->fetchColumn();
 assertSameValue(4, (int)$tdsTables, 'TDS deduction, challan, allocation and return tables are incomplete.');
@@ -41,6 +41,12 @@ $pfPermissions = (int)$pdo->query("SELECT COUNT(*) FROM auth_permissions WHERE p
 assertSameValue(3, $pfPermissions, 'PF compliance permissions are incomplete.');
 $pfFk = (int)$pdo->query("SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='fin_pf_challan_allocations' AND referenced_table_name IS NOT NULL")->fetchColumn();
 assertSameValue(3, $pfFk, 'PF challan allocation foreign keys are incomplete.');
+$esiTables = (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('fin_esi_contributions','fin_esi_challans','fin_esi_challan_allocations','fin_esi_returns')")->fetchColumn();
+assertSameValue(4, $esiTables, 'ESI contribution, challan, allocation and return tables are incomplete.');
+$esiPermissions = (int)$pdo->query("SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('finance.esi.view','finance.esi.manage','finance.esi.file')")->fetchColumn();
+assertSameValue(3, $esiPermissions, 'ESI compliance permissions are incomplete.');
+$esiFk = (int)$pdo->query("SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='fin_esi_challan_allocations' AND referenced_table_name IS NOT NULL")->fetchColumn();
+assertSameValue(3, $esiFk, 'ESI challan allocation foreign keys are incomplete.');
 
 
 $allocationTable = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='inv_supplier_payment_allocations'")->fetchAll(PDO::FETCH_COLUMN);
