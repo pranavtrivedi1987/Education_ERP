@@ -23,6 +23,7 @@ $test('all route controller references have explicit namespace imports', static 
         'use EducationERP\Core\Staff\StaffAttendanceController;',
         'use EducationERP\Core\Staff\StaffLeaveController;',
         'use EducationERP\Core\Accounting\CashFlowStatementController;',
+        'use EducationERP\Core\Hostel\HostelOutpassController;',
     ] as $import) {
         $assert(str_contains($routes, $import), 'Missing route controller import: ' . $import);
     }
@@ -30,6 +31,7 @@ $test('all route controller references have explicit namespace imports', static 
         'EducationERP\Core\Staff\StaffAttendanceController',
         'EducationERP\Core\Staff\StaffLeaveController',
         'EducationERP\Core\Accounting\CashFlowStatementController',
+        'EducationERP\Core\Hostel\HostelOutpassController',
     ] as $class) {
         $assert(class_exists($class), 'Route controller must autoload: ' . $class);
     }
@@ -783,6 +785,53 @@ $test('inventory receipt and return quantities cannot exceed outstanding quantit
     try { EducationERP\Core\Inventory\InventoryPolicy::validateReturnQuantity('3','2.000'); }
     catch (InvalidArgumentException) { $rejected=true; }
     $assert($rejected, 'Returned quantity cannot exceed previous issue quantity.');
+});
+
+$test('hostel resident outpass policy validates guardian details, schedules and state transitions', static function () use ($assert): void {
+    EducationERP\Core\Hostel\HostelOutpassPolicy::validateRequest('Family emergency','Rajkot','Ramesh Patel','9876543210','2026-12-20T08:00','2026-12-20T20:00');
+    foreach ([
+        ['', 'Rajkot', 'Ramesh Patel', '9876543210', '2026-12-20T08:00', '2026-12-20T20:00'],
+        ['Family emergency', '', 'Ramesh Patel', '9876543210', '2026-12-20T08:00', '2026-12-20T20:00'],
+        ['Family emergency', 'Rajkot', '', '9876543210', '2026-12-20T08:00', '2026-12-20T20:00'],
+        ['Family emergency', 'Rajkot', 'Ramesh Patel', 'bad-phone', '2026-12-20T08:00', '2026-12-20T20:00'],
+        ['Family emergency', 'Rajkot', 'Ramesh Patel', '9876543210', '2026-12-20T20:00', '2026-12-20T08:00'],
+        ['Family emergency', 'Rajkot', 'Ramesh Patel', '9876543210', '2026-02-30T08:00', '2026-03-01T08:00'],
+    ] as $fields) {
+        $rejected=false;
+        try { EducationERP\Core\Hostel\HostelOutpassPolicy::validateRequest(...$fields); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid resident outpass details must be rejected.');
+    }
+    EducationERP\Core\Hostel\HostelOutpassPolicy::validateDecision('pending','approved');
+    EducationERP\Core\Hostel\HostelOutpassPolicy::validateDecision('pending','rejected');
+    foreach ([['approved','approved'],['rejected','approved'],['pending','cancelled']] as [$current,$next]) {
+        $rejected=false;
+        try { EducationERP\Core\Hostel\HostelOutpassPolicy::validateDecision($current,$next); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid outpass approval transition must be rejected.');
+    }
+    EducationERP\Core\Hostel\HostelOutpassPolicy::validateMovement('approved','not_departed','departed');
+    EducationERP\Core\Hostel\HostelOutpassPolicy::validateMovement('approved','departed','returned');
+    foreach ([['pending','not_departed','departed'],['approved','returned','departed'],['rejected','not_departed','departed'],['approved','not_departed','returned']] as [$approval,$current,$next]) {
+        $rejected=false;
+        try { EducationERP\Core\Hostel\HostelOutpassPolicy::validateMovement($approval,$current,$next); }
+        catch (InvalidArgumentException) { $rejected=true; }
+        $assert($rejected,'Invalid outpass gate transition must be rejected.');
+    }
+});
+
+$test('hostel outpass controller enforces active stays, CSRF, audit and locked state transitions', static function () use ($assert): void {
+    $source=file_get_contents(__DIR__.'/../app/Core/Hostel/HostelOutpassController.php');
+    $routes=file_get_contents(__DIR__.'/../routes/web.php');
+    $migration=file_get_contents(__DIR__.'/../database/migrations/060_hostel_resident_outpasses.sql');
+    $assert(is_string($source)&&is_string($routes)&&is_string($migration),'Outpass source files must be readable.');
+    $assert(str_contains($source,"CsrfTokenManager::isValid"),'Outpass mutations must validate CSRF tokens.');
+    $assert(substr_count($source,"a.status='checked_in'")>=3,'Request, approval and gate actions must require a current checked-in resident.');
+    $assert(substr_count($source,'FOR UPDATE')>=3,'Outpass request, approval and gate transitions must lock their rows.');
+    $assert(str_contains($source,'sys_audit_logs'),'Outpass lifecycle changes must create audit events.');
+    $assert(str_contains($source,"approval_status IN ('pending','approved')"),'Duplicate active outpass requests must be prevented.');
+    foreach (["'/hostel/outpasses'","'/hostel/outpasses/create'","'/hostel/outpasses/decision'","'/hostel/outpasses/gate'"] as $route) $assert(str_contains($routes,$route),'Missing resident outpass route: '.$route);
+    foreach (['hostel.outpasses.view','hostel.outpasses.create','hostel.outpasses.approve','hostel.outpasses.gate'] as $permission) $assert(str_contains($migration,$permission),'Missing resident outpass permission: '.$permission);
 });
 
 $test('hostel visitor policy validates visitor identity fields and scheduling', static function () use ($assert): void {

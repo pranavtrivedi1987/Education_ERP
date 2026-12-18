@@ -68,7 +68,15 @@ MariaDB DDL statements cause implicit commits; the migrations are not wrapped in
 | `050_student_certificate_register.sql` | 1 | Institution-scoped, append-only student certificate register and issue/view permissions | CI-verified; not production-deployed |
 | `051_canteen_meal_subscriptions_attendance.sql` | 2 | Student meal subscriptions, breakfast/lunch/dinner session slots, auditable attendance, and subscription/attendance permissions | CI-verified; not production-deployed |
 | `052_announcements_and_in_app_notifications.sql` | 1 | Institution announcements, recipient-linked in-app notifications, delivery/read tracking, and announcement permissions | CI-verified; not production-deployed |
-| **Total** | **175** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, transport management, inventory purchasing, supplier invoices and settlement, hostel facilities, student stays, hostel billing, announcements and in-app notifications, canteen order settlement, payroll accrual accounting, and year-end closing | **CI-verified; not production-deployed** |
+| \`053_external_notification_delivery.sql\` | 2 | Encrypted external email/SMS/WhatsApp delivery outbox, channel preferences, retry tracking, and provider message references | CI-verified; not production-deployed |
+| \`054_inventory_supplier_invoice_payment_allocations.sql\` | 1 | Partial and split supplier-payment allocations against invoice balances | CI-verified; not production-deployed |
+| \`055_accounting_cash_flow_classifications.sql\` | 1 | Institution-scoped cash-flow classifications for ledger accounts and cash-flow statement reporting | CI-verified; not production-deployed |
+| \`056_audited_payroll_payment_reversals.sql\` | 1 | Append-only payroll payment reversal records and dedicated reversal permissions | CI-verified; not production-deployed |
+| \`057_payroll_reversal_source_event_state.sql\` | 0 | Distinguish cancelled and reversed accounting source events to prevent reposting reversed payroll payments | CI-verified; not production-deployed |
+| \`058_student_certificate_revocation_permission.sql\` | 0 | Dedicated audited student certificate revocation permission and workflow | CI-verified; not production-deployed |
+| \`059_canteen_refunds_and_reconciliation.sql\` | 0 | Audited canteen refund requests, approval, processing, accounting events, and net settlement reporting | CI-verified; not production-deployed |
+| \`060_hostel_resident_outpasses.sql\` | 1 | Resident outpass requests, warden approval/rejection, and audited gate departure/return records | CI-verified; not production-deployed |
+| **Total** | **179** | Initial platform, academic, student, admission, finance, HR, library, transport, inventory, hostel, canteen, accounting, certificate, communications, refund, and operational workflows | **CI-verified; not production-deployed** | Initial foundation plus admissions, student records, attendance, examinations, timetable, student fees, staff directory, staff attendance, staff leave, holiday calendar, leave entitlements, payroll, payroll payment records, attendance-based payroll deductions, library circulation, transport management, inventory purchasing, supplier invoices and settlement, hostel facilities, student stays, hostel billing, announcements and in-app notifications, canteen order settlement, payroll accrual accounting, and year-end closing | **CI-verified; not production-deployed** |
 
 ## Import procedure
 
@@ -480,6 +488,14 @@ The general ledger presents an institution-scoped income statement for a selecte
 - Adds a CSRF-protected revocation action scoped to the authenticated tenant, selected institution, student, and certificate. The certificate row is locked and can be revoked only once.
 - Requires a non-empty revocation reason (maximum 500 characters) and records UTC revocation time, revoking user, and reason in the existing append-only certificate register. Revoked certificates remain printable with a prominent VOID/REVOKED mark.
 - Does not delete or rewrite issued certificate records.
+
+
+### 060 — Hostel resident outpasses
+
+- Adds resident outpass requests linked to an active hostel stay, including reason, destination, responsible guardian, and expected departure/return.
+- Adds separate view, create, approve, and gate permissions; tenant and institution administrator roles receive the grants.
+- Records warden approval/rejection and security departure/return actions with actor identities and UTC timestamps. Invalid state transitions are rejected.
+- Does not alter hostel allocations or student enrollment records.
 
 
 ### 059 — Canteen refunds and settlement reconciliation

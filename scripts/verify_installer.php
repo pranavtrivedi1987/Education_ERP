@@ -100,8 +100,8 @@ try {
         }
     };
 
-    $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 178, 'Migrated table count');
-    $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 60, 'Migration registry count (registry plus 59 numbered migrations)');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()', 179, 'Migrated table count');
+    $assertCount($pdo, 'SELECT COUNT(*) FROM sys_migrations', 61, 'Migration registry count (registry plus 60 numbered migrations)');
     $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='hr_payroll_payment_reversals'", 1, 'Audited payroll payment reversal table');
     $assertCount($pdo, "SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='hr_payroll_payment_reversals' AND referenced_table_name IS NOT NULL", 3, 'Payroll payment reversal foreign keys');
     $sourceEventStatus = $pdo->query("SHOW COLUMNS FROM acc_source_events LIKE 'status'")->fetch(PDO::FETCH_ASSOC);
@@ -112,9 +112,10 @@ try {
     $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('lib_books','lib_book_copies','lib_loans')", 3, 'Library catalogue and circulation tables');
     $assertCount($pdo, "SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key IN ('accounting.bank_reconciliation.view','accounting.bank_reconciliation.manage') AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL", 2, 'Bank reconciliation administrator grants');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key LIKE 'library.%'", 4, 'Library permissions');
-    $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'hst_%'", 8, 'Hostel management tables');
-    $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key LIKE 'hostel.%'", 11, 'Hostel permissions');
-    $assertCount($pdo, "SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key LIKE 'hostel.%' AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL", 11, 'Hostel administrator grants');
+    $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'hst_%'", 9, 'Hostel management tables including resident outpasses');
+    $assertCount($pdo, "SELECT COUNT(DISTINCT constraint_name) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name='hst_outpasses' AND referenced_table_name IS NOT NULL", 5, 'Resident outpass allocation and actor foreign keys');
+    $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key LIKE 'hostel.%'", 15, 'Hostel permissions including resident outpasses');
+    $assertCount($pdo, "SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key LIKE 'hostel.%' AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL", 15, 'Hostel administrator grants including resident outpasses');
     $assertCount($pdo, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('trn_institution_settings','trn_vehicles','trn_drivers','trn_routes','trn_route_stops')", 5, 'Transport foundation tables');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key LIKE 'transport.%'", 20, 'Transport permissions');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key IN ('transport.reports.view','transport.reports.export')", 2, 'Transport report permissions');
@@ -255,7 +256,7 @@ try {
     $assertCount($pdo, "SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key IN ('student.certificates.issue','student.certificates.view') AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL", 2, 'Student certificate administrator grants');
     $assertCount($pdo, "SELECT COUNT(*) FROM auth_permissions WHERE permission_key LIKE 'accounting.%'", 11, 'Accounting permissions');
     $assertCount($pdo, "SELECT COUNT(DISTINCT p.permission_key) FROM auth_permissions p INNER JOIN auth_role_permissions rp ON rp.permission_id=p.permission_id INNER JOIN auth_roles r ON r.tenant_id=rp.tenant_id AND r.role_id=rp.role_id WHERE p.permission_key LIKE 'accounting.%' AND r.role_key IN ('tenant_admin','institution_admin') AND r.is_system_role=1 AND r.status='active' AND r.deleted_at IS NULL", 11, 'Accounting administrator grants');
-    fwrite(STDOUT, "Installer integration verification passed: fresh install, 178 tables, migration registry plus 59 numbered migrations, library circulation, student transport allocations, transport management, hostel management, inventory, staff payroll, staff leave entitlements, staff holiday calendar, staff attendance, staff, student fee, installment, student-record, attendance, and examination permissions, provisioning, private files, lock, repeat-install block, and non-empty database protection.\n");
+    fwrite(STDOUT, "Installer integration verification passed: fresh install, 179 tables, migration registry plus 60 numbered migrations, library circulation, student transport allocations, transport management, hostel management, inventory, staff payroll, staff leave entitlements, staff holiday calendar, staff attendance, staff, student fee, installment, student-record, attendance, and examination permissions, provisioning, private files, lock, repeat-install block, and non-empty database protection.\n");
 } finally {
     if ($createdEnv && is_file($envPath)) {
         unlink($envPath);

@@ -28,6 +28,7 @@ use EducationERP\Core\Inventory\SupplierGstReportController;
 use EducationERP\Core\Inventory\SupplierPayablesAgingController;
 use EducationERP\Core\Hostel\HostelController;
 use EducationERP\Core\Hostel\HostelVisitorController;
+use EducationERP\Core\Hostel\HostelOutpassController;
 use EducationERP\Core\Canteen\CanteenController;
 use EducationERP\Core\Canteen\CanteenRefundController;
 use EducationERP\Core\Accounting\AccountingController;
@@ -255,6 +256,12 @@ return static function (Router $router): void {
     $router->post('/hostel/fees/plans/create', static fn (Request $request): Response => $hostel()->createFeePlan($request));
     $router->post('/hostel/fees/demands/create', static fn (Request $request): Response => $hostel()->createDemand($request));
     $router->post('/hostel/fees/payments', static fn (Request $request): Response => $hostel()->recordPayment($request));
+
+    $outpassController = static fn (): HostelOutpassController => new HostelOutpassController(Connection::connect());
+    $router->get('/hostel/outpasses', static fn (Request $request): Response => $outpassController()->index($request));
+    $router->post('/hostel/outpasses/create', static fn (Request $request): Response => $outpassController()->create($request));
+    $router->post('/hostel/outpasses/decision', static fn (Request $request): Response => $outpassController()->decide($request));
+    $router->post('/hostel/outpasses/gate', static fn (Request $request): Response => $outpassController()->gate($request));
 
     $visitorController = static fn (): HostelVisitorController => new HostelVisitorController(Connection::connect());
     $router->get('/hostel/visitors', static fn (Request $request): Response => $visitorController()->index($request));

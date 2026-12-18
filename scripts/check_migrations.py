@@ -72,6 +72,7 @@ EXPECTED_TABLES = {
     "057_payroll_reversal_source_event_state.sql": 0,
     "058_student_certificate_revocation_permission.sql": 0,
     "059_canteen_refunds_and_reconciliation.sql": 0,
+    "060_hostel_resident_outpasses.sql": 1,
 }
 
 
