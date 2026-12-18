@@ -42,11 +42,11 @@ final class HostelRollCallController
             $h.='<h2>'.($type==='curfew'?'Curfew':'Roll-call').' entries — '.$this->e($current['session_label']).'</h2><p>Present: '.count(array_filter($entries,static fn($e)=>$e['attendance_status']==='present')).' · Absent: '.count(array_filter($entries,static fn($e)=>$e['attendance_status']==='absent')).' · Late: '.count(array_filter($entries,static fn($e)=>$e['attendance_status']==='late')).' · Excused: '.count(array_filter($entries,static fn($e)=>$e['attendance_status']==='excused')).' · Pending: '.count(array_filter($entries,static fn($e)=>$e['attendance_status']==='pending')).'</p><table><tr><th>Resident</th><th>Room / bed</th><th>Status</th><th>Remarks</th><th>Action</th></tr>';
             foreach($entries as $e){
                 $h.='<tr><td>'.$this->e($e['student_number'].' — '.$e['first_name'].' '.$e['last_name']).'</td><td>'.$this->e($e['room_code'].' / '.$e['bed_code']).'</td><td>'.$this->e($e['attendance_status']).'</td><td>'.$this->e((string)$e['remarks']).'</td><td>';
-                if($current['status']==='open'&&$e['attendance_status']==='pending'&&$this->allows($u,$c,$manage))$h.='<form method="post" action="/hostel/roll-call/mark">'.$this->hidden($c).'<input type="hidden" name="session_id" value="'.(int)$current['session_id'].'"><input type="hidden" name="entry_id" value="'.(int)$e['entry_id'].'"><select name="attendance_status"><option value="present">Present</option><option value="absent">Absent</option><option value="late">Late</option><option value="excused">Excused</option></select><input name="remarks" maxlength="500" placeholder="Remarks (required if excused)"><button>Save mark</button></form>';
+                if($current['status']==='open'&&$e['attendance_status']==='pending'&&$this->allows($u,$c,$manage))$h.='<form method="post" action="/hostel/roll-call/mark">'.$this->hidden($c).'<input type="hidden" name="session_id" value="'.(int)$current['session_id'].'"><input type="hidden" name="session_type" value="'.$type.'"><input type="hidden" name="entry_id" value="'.(int)$e['entry_id'].'"><select name="attendance_status"><option value="present">Present</option><option value="absent">Absent</option><option value="late">Late</option><option value="excused">Excused</option></select><input name="remarks" maxlength="500" placeholder="Remarks (required if excused)"><button>Save mark</button></form>';
                 $h.='</td></tr>';
             }
             $h.='</table>';
-            if($current['status']==='open'&&$this->allows($u,$c,$manage))$h.='<form method="post" action="/hostel/roll-call/close">'.$this->hidden($c).'<input type="hidden" name="session_id" value="'.(int)$current['session_id'].'"><button>Close register</button></form>';
+            if($current['status']==='open'&&$this->allows($u,$c,$manage))$h.='<form method="post" action="/hostel/roll-call/close">'.$this->hidden($c).'<input type="hidden" name="session_id" value="'.(int)$current['session_id'].'"><input type="hidden" name="session_type" value="'.$type.'"><button>Close register</button></form>';
         }
         return $this->page($h,$c);
     }
@@ -96,7 +96,7 @@ final class HostelRollCallController
 
     public function close(Request $r):Response
     {
-        if(!$this->csrf($r))return Response::html('Invalid session token.',419);$s=$this->scope($r,'hostel.rollcall.manage');if($s instanceof Response)return $s;[$u,$c]=$s;
+        if(!$this->csrf($r))return Response::html('Invalid session token.',419);$requestedType=$this->input($r,'session_type');$permission=$requestedType==='curfew'?'hostel.curfew.manage':'hostel.rollcall.manage';$s=$this->scope($r,$permission);if($s instanceof Response)return $s;[$u,$c]=$s;
         try{
             $id=$this->id($r,'session_id');$this->db->beginTransaction();
             $x=$this->one('SELECT session_id,session_type,status FROM hst_roll_call_sessions WHERE tenant_id=? AND institution_id=? AND session_id=? FOR UPDATE',[$u->tenantId,$c->institutionId,$id]);
