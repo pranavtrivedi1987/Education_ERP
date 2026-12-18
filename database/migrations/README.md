@@ -586,3 +586,12 @@ The general ledger presents an institution-scoped income statement for a selecte
 - Adds a dedicated homework management permission for institution administrators.
 - Published assignments appear in the linked student/parent portal only for the student's active enrollment and after the assigned date; drafts and archived work remain hidden.
 - The management workflow supports draft creation and explicit publication. Student submission tracking and attachments are not included in this migration.
+
+
+### 072 — Homework submissions, attachments and grading
+
+- Adds one institution-, assignment-, enrollment- and student-scoped submission per assignment, with submitted, graded and returned states.
+- Supports answer text and up to three private PDF/JPEG/PNG/WEBP attachments per submission. Files are stored outside the public web root, fingerprinted, registered for malware scanning and downloadable only after a clean scan.
+- Adds separate homework grading permission for tenant and institution administrators; linked student/parent portal accounts may submit only for their own active linked enrollment.
+- Teachers can grade with exact decimal marks, a positive maximum, and feedback, or return work for revision. Graded submissions are locked; returned submissions may be resubmitted.
+- Records submission, grading and return actions in the system audit log. Composite foreign keys enforce tenant/institution and enrollment boundaries.
