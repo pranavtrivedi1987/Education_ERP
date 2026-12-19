@@ -48,9 +48,22 @@ final class AppUrl
         }
 
         return preg_replace_callback(
-            '/(\\b(?:href|action|src|poster)\\s*=\\s*)([\x22\x27])\/(?!\/)/i',
-            static fn (array $match): string => $match[1] . $match[2] . $base . '/',
+            '/(\\b(?:href|action|src|poster)\\s*=\\s*)([\\x22\\x27])(\\/[^\\x22\\x27]*)/i',
+            static function (array $match) use ($base): string {
+                $url = $match[3];
+
+                // Avoid adding the application prefix more than once.
+                if (str_starts_with($url, '//')
+                    || $url === $base
+                    || str_starts_with($url, $base . '/')
+                ) {
+                    return $match[0];
+                }
+
+                return $match[1] . $match[2] . $base . $url;
+            },
             $html
         ) ?? $html;
     }
+
 }
