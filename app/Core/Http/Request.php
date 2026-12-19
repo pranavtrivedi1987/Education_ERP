@@ -50,7 +50,7 @@ final class Request
             $body = is_array($decoded) ? $decoded : [];
         }
 
-        return new self($method, self::normalizePath($path), $_GET, $body, $headers, $_SERVER, $_FILES);
+        return new self($method, self::normalizePath(AppUrl::stripBasePath($path)), $_GET, $body, $headers, $_SERVER, $_FILES);
     }
 
     public function method(): string
