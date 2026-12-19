@@ -74,6 +74,8 @@ $test('application URL supports safe subdirectory deployments', static function 
         $assert($strip->invoke(null, '/ERP-other/login') === '/ERP-other/login', 'Similar but unrelated prefixes must not be stripped.');
         $html = $rewrite->invoke(null, '<a href="/dashboard">Home</a><form action="/login"><img src="/icons/icon.svg"></form><a href="//cdn.example.org">CDN</a>');
         $assert($html === '<a href="/ERP/dashboard">Home</a><form action="/ERP/login"><img src="/ERP/icons/icon.svg"></form><a href="//cdn.example.org">CDN</a>', 'HTML internal URLs must be prefixed without changing protocol-relative URLs.');
+        $alreadyPrefixed = $rewrite->invoke(null, '<form action="/ERP/first-admin-setup"><a href="/ERP/login">Sign in</a></form>');
+        $assert($alreadyPrefixed === '<form action="/ERP/first-admin-setup"><a href="/ERP/login">Sign in</a></form>', 'HTML URLs already containing the application prefix must not be prefixed twice.');
     } finally {
         if ($original === false) putenv('APP_URL');
         else putenv('APP_URL=' . $original);
