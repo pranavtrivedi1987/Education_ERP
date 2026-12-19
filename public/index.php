@@ -34,7 +34,7 @@ try {
             . '<script src="app.js" defer></script>';
         $html = substr($html, 0, $head) . $mobileAssets . substr($html, $head);
     }
-    echo $html;
+    echo AppUrl::rewriteHtml($html);
 } catch (Throwable $exception) {
     if ($logger !== null) {
         $logger->error('Unhandled application exception', [
