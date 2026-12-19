@@ -1,0 +1,31 @@
+name: Retrieve original Navyug ERP archive
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/retrieve-original-erp.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  package-original-archive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Verify original archive exists
+        run: |
+          test -f "ERP AND FIREBASE.zip"
+          ls -lh "ERP AND FIREBASE.zip"
+          sha256sum "ERP AND FIREBASE.zip"
+
+      - name: Publish original archive as downloadable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: original-navyug-erp-archive
+          path: "ERP AND FIREBASE.zip"
+          if-no-files-found: error
+          retention-days: 1
