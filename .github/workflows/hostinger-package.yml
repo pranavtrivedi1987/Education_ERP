@@ -1,0 +1,60 @@
+name: Build Hostinger upload and database package
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'bootstrap/**'
+      - 'config/**'
+      - 'database/migrations/**'
+      - 'deployment/hostinger/**'
+      - 'public/**'
+      - 'routes/**'
+      - 'scripts/build_deployment_sql.php'
+      - '.github/workflows/hostinger-package.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo, pdo_mysql
+          coverage: none
+
+      - name: Build fresh-install SQL
+        run: |
+          mkdir -p dist
+          php scripts/build_deployment_sql.php --output=dist/education_erp_install.sql
+
+      - name: Assemble Hostinger directory layout
+        run: |
+          mkdir -p dist/upload/ERP_Private dist/upload/ERP
+          git archive HEAD | tar -x -C dist/upload/ERP_Private
+          cp -a public/. dist/upload/ERP/
+          cp deployment/hostinger/ERP/index.php dist/upload/ERP/index.php
+          cp deployment/hostinger/ERP/.htaccess dist/upload/ERP/.htaccess
+          cp deployment/hostinger/ERP_Private/.htaccess dist/upload/ERP_Private/.htaccess
+          rm -f dist/upload/ERP_Private/.env
+          cd dist/upload
+          zip -qr ../hostinger-files.zip ERP ERP_Private
+
+      - name: Publish deployment files
+        uses: actions/upload-artifact@v4
+        with:
+          name: hostinger-deployment
+          path: |
+            dist/hostinger-files.zip
+            dist/education_erp_install.sql
+          if-no-files-found: error
+          retention-days: 30
