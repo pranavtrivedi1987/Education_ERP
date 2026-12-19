@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+// This script is run only against a disposable CI database.
+
 require dirname(__DIR__) . '/bootstrap/app.php';
 
 use EducationERP\Core\Http\Request;
