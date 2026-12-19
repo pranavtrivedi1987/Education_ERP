@@ -65,10 +65,16 @@ use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
 use EducationERP\Infrastructure\Database\Connection;
 use EducationERP\Installer\InstallerController;
+use EducationERP\Installer\FirstAdminSetupController;
 
 return static function (Router $router): void {
-    $router->get('/', static function (Request $request): Response {
-        return Response::redirect(InstallerController::isInstalled() ? '/dashboard' : '/install');
+    $firstAdminSetup = new FirstAdminSetupController();
+    $router->get('/', static function (Request $request) use ($firstAdminSetup): Response {
+        if (!is_file(base_path('.env'))) {
+            return Response::redirect('/install');
+        }
+
+        return Response::redirect($firstAdminSetup->isRequired() ? '/first-admin-setup' : '/login');
     });
 
     $router->get('/health', static function (Request $request): Response {
@@ -441,6 +447,10 @@ return static function (Router $router): void {
     $router->post('/accounting/bank-reconciliation/match', static fn (Request $request): Response => $bankReconciliation()->match($request));
     $router->post('/accounting/bank-reconciliation/unmatch', static fn (Request $request): Response => $bankReconciliation()->unmatch($request));
     $router->post('/accounting/bank-reconciliation/complete', static fn (Request $request): Response => $bankReconciliation()->complete($request));
+
+    $firstAdminSetup = new FirstAdminSetupController();
+    $router->get('/first-admin-setup', static fn (Request $request): Response => $firstAdminSetup->show());
+    $router->post('/first-admin-setup', static fn (Request $request): Response => $firstAdminSetup->create($request));
 
     $installer = new InstallerController();
     $router->get('/install', static fn (Request $request): Response => $installer->show());

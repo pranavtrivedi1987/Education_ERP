@@ -61,10 +61,25 @@ jobs:
           DB_CHARSET: utf8mb4
         run: php scripts/verify_database.php
 
-      - name: Install backup and restore drill tools
+      - name: Install MariaDB client for deployment import test
         run: |
           sudo apt-get update
-          sudo apt-get install --yes age mariadb-client
+          sudo apt-get install --yes mariadb-client
+
+      - name: Verify phpMyAdmin deployment SQL import
+        env:
+          CI_DB_ROOT_PASSWORD: ci-only-root-password
+        run: |
+          php scripts/build_deployment_sql.php --output=/tmp/education_erp_install.sql
+          mariadb --skip-ssl --host=127.0.0.1 --user=root --password="$CI_DB_ROOT_PASSWORD" -e "CREATE DATABASE education_erp_import_ci CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON education_erp_import_ci.* TO 'education_erp_ci'@'%';"
+          mariadb --skip-ssl --host=127.0.0.1 --user=root --password="$CI_DB_ROOT_PASSWORD" education_erp_import_ci < /tmp/education_erp_install.sql
+          DB_HOST=127.0.0.1 DB_PORT=3306 DB_DATABASE=education_erp_import_ci DB_USERNAME=education_erp_ci DB_PASSWORD=ci-only-password DB_CHARSET=utf8mb4 php scripts/verify_database.php
+          DB_HOST=127.0.0.1 DB_PORT=3306 DB_DATABASE=education_erp_import_ci DB_USERNAME=education_erp_ci DB_PASSWORD=ci-only-password DB_CHARSET=utf8mb4 php bin/migrate.php migrate --dry-run
+          INSTALLER_ENABLED=true DB_HOST=127.0.0.1 DB_PORT=3306 DB_DATABASE=education_erp_import_ci DB_USERNAME=education_erp_ci DB_PASSWORD=ci-only-password DB_CHARSET=utf8mb4 php scripts/verify_first_admin_setup.php
+
+      - name: Install backup and restore drill tools
+        run: |
+          sudo apt-get install --yes age
       - name: Verify encrypted database and private-file backup restoration
         env:
           DB_HOST: 127.0.0.1

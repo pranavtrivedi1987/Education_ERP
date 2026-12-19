@@ -279,53 +279,63 @@ Adapt roles to institution policy. Test with non-admin accounts. Hiding a menu i
 
 ## 5. Deploy safely on Hostinger
 
-**Important:** If WordPress currently runs on the domain, do not overwrite it as the first step. Deploy the ERP to a staging subdomain, test it, then switch the live domain. Keep the WordPress files and database available for rollback.
+This release provides a ready-made Hostinger package for the common setup where WordPress remains at the domain root and Education ERP runs in the `/ERP` subfolder.
 
-### 5.1 Phase A — back up WordPress
+### 5.1 What the deployment package contains
 
-1. Record the current domain DNS records, hosting plan, PHP version, document root, SSL status and WordPress database details.
-2. In Hostinger hPanel, create a full website/files backup.
-3. Export the WordPress database separately.
-4. Download both backups to your computer.
-5. Save a private copy of `wp-config.php` and note the original document root.
-6. Confirm the backup files exist and the SQL export is non-empty.
-7. Ideally restore the backup to a temporary location to prove it works.
-8. Do not delete or overwrite the live WordPress directory or database.
+The GitHub Actions workflow **Build Hostinger upload and database package** publishes two artifacts:
 
-### 5.2 Phase B — create staging
+- `hostinger-files.zip`: the public `ERP/` folder and private `ERP_Private/` application folder, with a Hostinger-compatible entry point and private-directory access rules.
+- `education_erp_install.sql`: a phpMyAdmin-compatible SQL dump generated from all numbered migrations, including their exact checksums in `sys_migrations`.
 
-1. Create a staging subdomain, for example `erp-test.yourdomain.example`, or use a temporary Hostinger domain.
-2. Enable HTTPS/SSL for the staging hostname.
-3. Create a new, empty database and dedicated database user in hPanel.
-4. Save the database host, name, username and password securely.
-5. Upload the ERP source to a private application directory, preferably outside `public_html`.
-6. Configure the staging site's document root to point to the project's `public/` directory.
+The package intentionally excludes a real `.env` file and all secrets. It does not include or replace WordPress files.
 
-If the plan does not allow changing the document root, keep the complete application in a private sibling directory and place only the contents of the project's `public/` directory in the web root. Adjust the public entry point's bootstrap paths only if required by the repository's deployment layout. Preserve the original relative structure and test it carefully. Do not expose the repository root.
+### 5.2 Upload the application files
 
-Never place `.env`, `.git`, tests, backups, logs or private documents in a publicly browsable directory.
+1. Back up the existing website files and database before changing anything.
+2. Download `hostinger-files.zip` from the latest successful GitHub Actions package run.
+3. Open Hostinger File Manager and enter `public_html`.
+4. Upload and extract `hostinger-files.zip` in `public_html`.
+5. Confirm that the archive creates these two folders:
+   - `public_html/ERP` — public website files.
+   - `public_html/ERP_Private` — complete PHP application, configuration, migrations and private storage.
+6. Do not move, delete or overwrite WordPress files in the `public_html` root.
+7. If `ERP_Private/.env` already exists, keep it. The package does not contain a replacement `.env`.
 
-### 5.3 Phase C — PHP, database and environment configuration
+The supplied `ERP/index.php` is specifically configured to load the application from the sibling `ERP_Private` folder. The supplied `ERP_Private/.htaccess` denies direct HTTP access to the private application.
 
-1. Select PHP 8.3+ for the staging domain.
-2. Enable the extensions required by the project. Check the repository CI workflow for the authoritative list.
-3. Confirm the database version is supported.
-4. Copy `.env.example` to `.env` in the private application directory.
-5. Set staging values similar to the following, while retaining every other required setting:
+### 5.3 Import the database
+
+For a **brand-new installation only**:
+
+1. Create a new, empty MariaDB 10.11+ database and a dedicated database user in hPanel.
+2. Open that database in phpMyAdmin.
+3. Select Import and upload `education_erp_install.sql`.
+4. Wait for phpMyAdmin to confirm the import completed.
+
+The SQL dump contains the complete migration schema and migration registry. It does not contain a public/default administrator password.
+
+**For an existing ERP database:** do not import this fresh-install SQL again. In particular, the current Navyug staging database already has 76 migrations and 210 verified tables. Deploy the application files only and keep the existing database.
+
+### 5.4 Configure the private environment
+
+The environment file must be at `public_html/ERP_Private/.env`. If it does not already exist, copy `.env.example` to `.env` inside `ERP_Private` and set the hosting database credentials.
+
+At minimum, verify these values (retain the other required settings from `.env.example`):
 
 ```dotenv
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=https://erp-test.yourdomain.example
+APP_URL=https://YOUR-DOMAIN/ERP
 APP_TIMEZONE=Asia/Kolkata
 APP_KEY=YOUR_UNIQUE_RANDOM_SECRET
 
 DB_CONNECTION=mysql
-DB_HOST=HOSTING_DATABASE_HOST
+DB_HOST=YOUR_HOSTING_DATABASE_HOST
 DB_PORT=3306
-DB_DATABASE=HOSTING_DATABASE_NAME
-DB_USERNAME=HOSTING_DATABASE_USER
-DB_PASSWORD=HOSTING_DATABASE_PASSWORD
+DB_DATABASE=YOUR_DATABASE_NAME
+DB_USERNAME=YOUR_DATABASE_USER
+DB_PASSWORD=YOUR_DATABASE_PASSWORD
 DB_CHARSET=utf8mb4
 
 SESSION_DRIVER=file
@@ -333,52 +343,32 @@ SESSION_SECURE_COOKIE=true
 INSTALLER_ENABLED=true
 ```
 
-6. Generate a unique production-grade application key. Do not reuse the local key or a sample value.
-7. Use a database account restricted to the ERP database, not a hosting/database administrator account.
-8. Keep sessions, logs, backups and private uploads outside the public document root.
-9. Set restrictive file and directory permissions so only the application process can write where necessary.
+Use the actual database host shown in hPanel. Generate a unique random `APP_KEY`; never use the placeholder above. Keep `.env` private and set its permissions to owner-only (normally `600`). Do not paste secrets into support chats or commit them to GitHub.
 
-### 5.4 Phase D — install and test staging
+### 5.5 First launch and administrator setup
 
-1. Confirm the staging database is empty and dedicated to staging.
-2. Open the staging URL and run `/install` only if enabled and preflight checks pass.
-3. If SSH is available and the release procedure calls for it, run the documented migration command from the application directory against staging:
+1. Open `https://YOUR-DOMAIN/ERP/`.
+2. If the database contains the imported migrations but no tenant or user records, the home page automatically opens the one-time first-administrator form.
+3. The form creates the Navyug Education Morbi tenant, school, main campus, academic year 2026–27 and the initial administrator.
+4. Set and confirm the administrator password directly in the browser. Use at least 12 characters. No SSH password prompt or default password is used.
+5. After successful setup, the one-time setup lock disables the form and the application redirects to sign-in.
+6. Sign in with:
+   - Organization code: `NAVYUG`
+   - Username: `admin`
+   - Password: the password chosen in the browser form.
 
-   ```bash
-   php bin/migrate.php migrate
-   ```
+The legacy `/install` wizard is not an upgrade tool and must not be used against an already-imported database.
 
-4. Run the repository's syntax, test, migration/schema/seed/tenant-isolation and installer verification checks where available.
-5. Complete the module acceptance checklist in Section 13 with test records.
-6. Test login, logout, role permissions, tenant isolation, private file access, session expiry, HTTPS, uploads and reports.
-7. Test external notification delivery only after provider credentials and consent are configured.
-8. Disable/lock the installer after successful setup. Verify that `/install` cannot be used to reinstall the application.
+### 5.6 Final checks and WordPress protection
 
-### 5.5 Phase E — live cutover
+1. Confirm the ERP sign-in page and dashboard load over HTTPS.
+2. Confirm `/ERP_Private/` is denied by the web server.
+3. Confirm `.env` is not downloadable through a browser.
+4. Confirm WordPress homepage, admin login, media and database remain unchanged.
+5. Test login, logout, role permissions, tenant isolation, private file access and representative workflows.
+6. Keep the WordPress backup and database export until the ERP deployment is accepted.
 
-1. Choose a maintenance window and notify users.
-2. Stop new transactions during the final cutover.
-3. Take a fresh full WordPress files and database backup immediately before the change.
-4. Prepare a separate ERP production database. Do not reuse staging.
-5. Deploy the exact tested release into a new private release directory.
-6. Configure production `.env`: `APP_ENV=production`, `APP_DEBUG=false`, HTTPS `APP_URL`, unique `APP_KEY`, production database credentials and secure cookies.
-7. Confirm only `public/` is web-accessible.
-8. Run approved production migrations only after a backup and explicit go/no-go review. Do not run the installer against an existing database.
-9. Switch the domain's document root/site mapping to the tested ERP public directory.
-10. Keep the previous WordPress root and database untouched.
-11. Verify SSL, HTTPS redirection, login, logout, session cookies, uploads and representative workflows.
-12. Retain WordPress backups and files until the ERP has passed the agreed stabilization period.
-
-### 5.6 Roll back to WordPress
-
-1. Put the ERP into maintenance mode or stop users from creating new transactions.
-2. Record the rollback time and export any ERP data created after cutover if it must be retained.
-3. Restore the domain's document root/site mapping to the original WordPress directory.
-4. Restore the original WordPress database only if it was changed or damaged; do not overwrite it unnecessarily.
-5. Verify the WordPress homepage, admin login, media, forms and SSL.
-6. Keep ERP files and its database intact for diagnosis.
-
-A code rollback does not automatically reverse ERP transactions. DNS-based changes may take time to propagate. A hosting-level document-root switch is preferable when available.
+For the exact artifact and folder details, see [deployment/hostinger/README.md](../deployment/hostinger/README.md).
 
 ---
 
