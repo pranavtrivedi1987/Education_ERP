@@ -6,6 +6,8 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/bootstrap/app.php';
 
+use EducationERP\Core\Auth\AuthenticationService;
+use EducationERP\Core\Auth\LoginRateLimiter;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Security\CsrfTokenManager;
 use EducationERP\Core\Security\PasswordHasher;
@@ -61,6 +63,13 @@ try {
     $assert(is_array($user), 'Initial admin user was not created.');
     $assert($user['status'] === 'active', 'Initial admin is not active.');
     $assert(PasswordHasher::verify($password, (string) $user['password_hash']), 'Initial admin password hash cannot be verified.');
+
+    $authentication = new AuthenticationService(
+        $pdo,
+        new LoginRateLimiter($pdo, 'ci-first-admin-authentication-key-32-bytes')
+    );
+    $authenticatedUser = $authentication->login($tenantId, 'admin', $password, '127.0.0.1', 'CI first-admin verification');
+    $assert($authenticatedUser->username === 'admin', 'Initial administrator could not sign in through the authentication service.');
 
     $userId = (int) $user['user_id'];
     foreach ([
