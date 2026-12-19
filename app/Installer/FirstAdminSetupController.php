@@ -131,6 +131,10 @@ final class FirstAdminSetupController
 
     private function isAvailable(PDO $pdo): bool
     {
+        if (filter_var((string) env('INSTALLER_ENABLED', 'false'), FILTER_VALIDATE_BOOLEAN) !== true) {
+            return false;
+        }
+
         if (is_file(storage_path(self::LOCK_FILE)) || is_file(storage_path('installed.lock'))) {
             return false;
         }
