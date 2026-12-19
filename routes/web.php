@@ -68,8 +68,13 @@ use EducationERP\Installer\InstallerController;
 use EducationERP\Installer\FirstAdminSetupController;
 
 return static function (Router $router): void {
-    $router->get('/', static function (Request $request): Response {
-        return Response::redirect(InstallerController::isInstalled() ? '/dashboard' : '/install');
+    $firstAdminSetup = new FirstAdminSetupController();
+    $router->get('/', static function (Request $request) use ($firstAdminSetup): Response {
+        if (!is_file(base_path('.env'))) {
+            return Response::redirect('/install');
+        }
+
+        return Response::redirect($firstAdminSetup->isRequired() ? '/first-admin-setup' : '/login');
     });
 
     $router->get('/health', static function (Request $request): Response {
