@@ -15,6 +15,16 @@ final class FirstAdminSetupController
 {
     private const LOCK_FILE = 'first_admin_setup.lock';
 
+    public function isRequired(): bool
+    {
+        try {
+            return $this->isAvailable(Connection::connect());
+        } catch (Throwable $exception) {
+            error_log('First administrator setup detection failed: ' . $exception->getMessage());
+            return false;
+        }
+    }
+
     public function show(): Response
     {
         try {
