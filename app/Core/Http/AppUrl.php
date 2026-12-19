@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Core\\Http;
+namespace EducationERP\Core\Http;
 
 final class AppUrl
 {
@@ -48,7 +48,7 @@ final class AppUrl
         }
 
         return preg_replace_callback(
-            '/(\\b(?:href|action|src|poster)\\s*=\\s*)(["\\\'])\\/(?!\\/)/i',
+            '/(\b(?:href|action|src|poster)\s*=\s*)(["\\'])\/(?!\/)/i',
             static fn (array $match): string => $match[1] . $match[2] . $base . '/',
             $html
         ) ?? $html;
