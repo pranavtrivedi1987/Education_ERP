@@ -61,6 +61,17 @@ jobs:
           DB_CHARSET: utf8mb4
         run: php scripts/verify_database.php
 
+      - name: Install backup and restore drill tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age mariadb-client
+      - name: Verify encrypted database and private-file backup restoration
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_DATABASE: education_erp_ci
+          CI_DB_ROOT_PASSWORD: ci-only-root-password
+        run: bash scripts/verify_backup_restore.sh
       - name: Verify first-run installer end-to-end on a disposable database
         env:
           CI_DB_USERNAME: education_erp_ci
