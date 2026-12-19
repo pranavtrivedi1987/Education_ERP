@@ -61,6 +61,11 @@ jobs:
           DB_CHARSET: utf8mb4
         run: php scripts/verify_database.php
 
+      - name: Install MariaDB client for deployment import test
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes mariadb-client
+
       - name: Verify phpMyAdmin deployment SQL import
         env:
           CI_DB_ROOT_PASSWORD: ci-only-root-password
@@ -73,8 +78,7 @@ jobs:
 
       - name: Install backup and restore drill tools
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes age mariadb-client
+          sudo apt-get install --yes age
       - name: Verify encrypted database and private-file backup restoration
         env:
           DB_HOST: 127.0.0.1
