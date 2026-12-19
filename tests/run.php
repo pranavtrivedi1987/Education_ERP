@@ -61,7 +61,11 @@ $test('application URL supports safe subdirectory deployments', static function 
     $strip = new ReflectionMethod($url, 'stripBasePath');
     $rewrite = new ReflectionMethod($url, 'rewriteHtml');
     $original = getenv('APP_URL');
+    $originalEnv = $_ENV['APP_URL'] ?? null;
+    $originalServer = $_SERVER['APP_URL'] ?? null;
     putenv('APP_URL=https://example.org/ERP');
+    $_ENV['APP_URL'] = 'https://example.org/ERP';
+    $_SERVER['APP_URL'] = 'https://example.org/ERP';
     try {
         $assert($base->invoke(null) === '/ERP', 'APP_URL subdirectory must be detected.');
         $assert($path->invoke(null, '/dashboard') === '/ERP/dashboard', 'Internal redirects must receive the application prefix.');
@@ -73,6 +77,8 @@ $test('application URL supports safe subdirectory deployments', static function 
     } finally {
         if ($original === false) putenv('APP_URL');
         else putenv('APP_URL=' . $original);
+        if ($originalEnv === null) unset($_ENV['APP_URL']); else $_ENV['APP_URL'] = $originalEnv;
+        if ($originalServer === null) unset($_SERVER['APP_URL']); else $_SERVER['APP_URL'] = $originalServer;
     }
 });
 
