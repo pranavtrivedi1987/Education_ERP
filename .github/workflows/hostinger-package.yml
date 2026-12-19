@@ -6,6 +6,18 @@ on:
     branches: [main]
     paths:
       - 'app/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'bootstrap/**'
+      - 'config/**'
+      - 'database/migrations/**'
+      - 'deployment/hostinger/**'
+      - 'public/**'
+      - 'routes/**'
+      - 'scripts/build_deployment_sql.php'
+      - '.github/workflows/hostinger-package.yml'
       - 'bootstrap/**'
       - 'config/**'
       - 'database/migrations/**'
