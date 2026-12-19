@@ -75,6 +75,7 @@ jobs:
           mariadb --host=127.0.0.1 --user=root --password="$CI_DB_ROOT_PASSWORD" education_erp_import_ci < /tmp/education_erp_install.sql
           DB_HOST=127.0.0.1 DB_PORT=3306 DB_DATABASE=education_erp_import_ci DB_USERNAME=education_erp_ci DB_PASSWORD=ci-only-password DB_CHARSET=utf8mb4 php scripts/verify_database.php
           DB_HOST=127.0.0.1 DB_PORT=3306 DB_DATABASE=education_erp_import_ci DB_USERNAME=education_erp_ci DB_PASSWORD=ci-only-password DB_CHARSET=utf8mb4 php bin/migrate.php migrate --dry-run
+          INSTALLER_ENABLED=true DB_HOST=127.0.0.1 DB_PORT=3306 DB_DATABASE=education_erp_import_ci DB_USERNAME=education_erp_ci DB_PASSWORD=ci-only-password DB_CHARSET=utf8mb4 php scripts/verify_first_admin_setup.php
 
       - name: Install backup and restore drill tools
         run: |
