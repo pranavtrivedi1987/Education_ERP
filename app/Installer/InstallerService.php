@@ -284,7 +284,7 @@ final class InstallerService
      * @param array<string,mixed> $data
      * @return array{tenant_id:int,institution_id:int,campus_id:int,user_id:int}
      */
-    private function createInitialRecords(PDO $pdo, array $data): array
+    public function createInitialRecords(PDO $pdo, array $data): array
     {
         $tenantSlug = $this->slug($data['tenant_name']);
         $statement = $pdo->prepare(
