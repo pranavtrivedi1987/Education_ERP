@@ -1945,6 +1945,35 @@ $test('mobile PWA shell is installable and never caches authenticated pages', st
     $assert(str_contains($htaccess, 'AddType application/manifest+json .webmanifest'), 'The web server must serve the manifest with its correct media type.');
 });
 
+$test('security audit baseline protects private responses, browser isolation and session integrity', static function () use ($assert): void {
+    $headers = file_get_contents(dirname(__DIR__) . '/app/Core/Security/SecurityHeaders.php');
+    $sessions = file_get_contents(dirname(__DIR__) . '/app/Core/Security/SessionManager.php');
+    $csrf = file_get_contents(dirname(__DIR__) . '/app/Core/Security/CsrfTokenManager.php');
+    $assert(is_string($headers) && is_string($sessions) && is_string($csrf), 'Security policy sources must be readable.');
+
+    foreach ([
+        "Cache-Control: private, no-store, max-age=0",
+        "Pragma: no-cache",
+        "Expires: 0",
+        "X-Content-Type-Options: nosniff",
+        "X-Frame-Options: DENY",
+        "X-Permitted-Cross-Domain-Policies: none",
+        "Cross-Origin-Opener-Policy: same-origin",
+        "Cross-Origin-Resource-Policy: same-origin",
+        "Referrer-Policy: strict-origin-when-cross-origin",
+        "Content-Security-Policy:",
+        "Strict-Transport-Security: max-age=31536000; includeSubDomains",
+    ] as $header) {
+        $assert(str_contains($headers, $header), 'Missing security response policy: ' . $header);
+    }
+    $assert(str_contains($headers, "default-src 'self'") && str_contains($headers, "frame-ancestors 'none'") && str_contains($headers, "object-src 'none'"), 'The content security policy must retain restrictive source and embedding rules.');
+    $assert(str_contains($headers, "header('Strict-Transport-Security") && str_contains($headers, 'if ($https)'), 'HSTS must only be emitted when the request is HTTPS.');
+    $assert(str_contains($sessions, "session.use_strict_mode") && str_contains($sessions, "session.use_only_cookies") && str_contains($sessions, "session.use_trans_sid"), 'Sessions must reject uninitialized IDs and URL-based session IDs.');
+    $assert(str_contains($sessions, "'httponly' => true") && str_contains($sessions, "'samesite' =>"), 'Session cookies must be HttpOnly and SameSite protected.');
+    $assert(str_contains($sessions, 'session_regenerate_id(true)'), 'Session ID rotation must invalidate the previous identifier.');
+    $assert(str_contains($csrf, 'hash_equals(') && str_contains($csrf, 'random_bytes(32)'), 'CSRF tokens must be unpredictable and compared in constant time.');
+});
+
 fwrite(STDOUT, sprintf("\n%d passed; %d failed.\n", $passed, $failed));
 exit($failed > 0 ? 1 : 0);
 
