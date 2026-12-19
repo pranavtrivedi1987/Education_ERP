@@ -55,7 +55,7 @@ $test('transport report controller imports tenant context from the multi-tenancy
 
 
 $test('application URL supports safe subdirectory deployments', static function () use ($assert): void {
-    $url = EducationERP\\Core\\Http\\AppUrl::class;
+    $url = EducationERP\Core\Http\AppUrl::class;
     $base = new ReflectionMethod($url, 'basePath');
     $path = new ReflectionMethod($url, 'path');
     $strip = new ReflectionMethod($url, 'stripBasePath');
@@ -1636,7 +1636,7 @@ $test('hostel inspection workflow is institution-scoped, CSRF-protected, audited
     foreach (["'/hostel/inspections'","'/hostel/inspections/create'","'/hostel/inspections/item'","'/hostel/inspections/complete'"] as $route) $assert(str_contains($routes,$route),'Missing hostel inspection route: '.$route);
     $assert(str_contains($hostel,'/hostel/inspections?institution_id='),'Hostel dashboard must link to inspections.');
     foreach (['hostel.inspections.view','hostel.inspections.create','hostel.inspections.manage'] as $permission) $assert(str_contains($migration,$permission),'Missing inspection permission: '.$permission);
-    $assert(class_exists('EducationERP\\Core\\Hostel\\HostelInspectionController'),'Inspection controller must autoload.');
+    $assert(class_exists('EducationERP\Core\Hostel\HostelInspectionController'),'Inspection controller must autoload.');
 });
 
 $test('hostel maintenance policy validates locations, descriptions, priorities and lifecycle', static function () use ($assert): void {
