@@ -32,7 +32,7 @@ final class Response
 
     public static function redirect(string $location, int $status = 302): self
     {
-        return new self('', $status, ['Location' => $location]);
+        return new self('', $status, ['Location' => AppUrl::path($location)]);
     }
 
     public static function download(string $content, string $filename, string $mimeType): self
@@ -58,6 +58,8 @@ final class Response
             header($name . ': ' . $value);
         }
 
-        echo $this->content;
+        echo str_starts_with(strtolower($this->headers['Content-Type'] ?? ''), 'text/html')
+            ? AppUrl::rewriteHtml($this->content)
+            : $this->content;
     }
 }
