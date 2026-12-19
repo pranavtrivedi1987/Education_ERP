@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace EducationERP\\Installer;
+namespace EducationERP\Installer;
 
-use EducationERP\\Core\\Http\\Request;
-use EducationERP\\Core\\Http\\Response;
-use EducationERP\\Core\\Security\\CsrfTokenManager;
-use EducationERP\\Infrastructure\\Database\\Connection;
+use EducationERP\Core\Http\Request;
+use EducationERP\Core\Http\Response;
+use EducationERP\Core\Security\CsrfTokenManager;
+use EducationERP\Infrastructure\Database\Connection;
 use PDO;
 use Throwable;
 
