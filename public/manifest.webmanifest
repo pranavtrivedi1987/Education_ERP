@@ -1,15 +1,20 @@
 {
-  "id": "/",
+  "id": "./",
   "name": "Education ERP",
   "short_name": "Education ERP",
   "description": "Secure institution, student, staff and campus management.",
-  "start_url": "/dashboard",
-  "scope": "/",
+  "start_url": "./dashboard",
+  "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#f4f7fb",
   "theme_color": "#17324d",
   "icons": [
-    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
   ]
 }
