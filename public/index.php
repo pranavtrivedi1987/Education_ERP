@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+use EducationERP\Core\Http\AppUrl;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
@@ -29,12 +30,12 @@ try {
             . '<meta name="apple-mobile-web-app-capable" content="yes">'
             . '<meta name="apple-mobile-web-app-status-bar-style" content="default">'
             . '<link rel="manifest" href="/manifest.webmanifest">'
-            . '<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">'
-            . '<link rel="stylesheet" href="/mobile.css">'
-            . '<script src="/app.js" defer></script>';
+            . '<link rel="icon" href="icons/icon.svg" type="image/svg+xml">'
+            . '<link rel="stylesheet" href="mobile.css">'
+            . '<script src="app.js" defer></script>';
         $html = substr($html, 0, $head) . $mobileAssets . substr($html, $head);
     }
-    echo $html;
+    echo AppUrl::rewriteHtml($html);
 } catch (Throwable $exception) {
     if ($logger !== null) {
         $logger->error('Unhandled application exception', [

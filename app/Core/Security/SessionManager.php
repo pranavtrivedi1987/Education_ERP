@@ -65,7 +65,7 @@ final class SessionManager
         session_name('EDUERPSESSID');
         session_set_cookie_params([
             'lifetime' => $lifetimeMinutes * 60,
-            'path' => '/',
+            'path' => \EducationERP\Core\Http\AppUrl::basePath() ?: '/',
             'secure' => $secureCookie,
             'httponly' => true,
             'samesite' => (string) env('SESSION_SAME_SITE', 'Lax'),

@@ -53,6 +53,35 @@ $test('transport report controller imports tenant context from the multi-tenancy
     $assert(class_exists('EducationERP\Core\MultiTenancy\TenantContextResolver'), 'Tenant context resolver must autoload from MultiTenancy.');
 });
 
+
+$test('application URL supports safe subdirectory deployments', static function () use ($assert): void {
+    $url = EducationERP\Core\Http\AppUrl::class;
+    $base = new ReflectionMethod($url, 'basePath');
+    $path = new ReflectionMethod($url, 'path');
+    $strip = new ReflectionMethod($url, 'stripBasePath');
+    $rewrite = new ReflectionMethod($url, 'rewriteHtml');
+    $original = getenv('APP_URL');
+    $originalEnv = $_ENV['APP_URL'] ?? null;
+    $originalServer = $_SERVER['APP_URL'] ?? null;
+    putenv('APP_URL=https://example.org/ERP');
+    $_ENV['APP_URL'] = 'https://example.org/ERP';
+    $_SERVER['APP_URL'] = 'https://example.org/ERP';
+    try {
+        $assert($base->invoke(null) === '/ERP', 'APP_URL subdirectory must be detected.');
+        $assert($path->invoke(null, '/dashboard') === '/ERP/dashboard', 'Internal redirects must receive the application prefix.');
+        $assert($path->invoke(null, 'https://example.org/other') === 'https://example.org/other', 'External redirect targets must remain unchanged.');
+        $assert($strip->invoke(null, '/ERP/login') === '/login', 'Incoming application paths must have the prefix removed.');
+        $assert($strip->invoke(null, '/ERP-other/login') === '/ERP-other/login', 'Similar but unrelated prefixes must not be stripped.');
+        $html = $rewrite->invoke(null, '<a href="/dashboard">Home</a><form action="/login"><img src="/icons/icon.svg"></form><a href="//cdn.example.org">CDN</a>');
+        $assert($html === '<a href="/ERP/dashboard">Home</a><form action="/ERP/login"><img src="/ERP/icons/icon.svg"></form><a href="//cdn.example.org">CDN</a>', 'HTML internal URLs must be prefixed without changing protocol-relative URLs.');
+    } finally {
+        if ($original === false) putenv('APP_URL');
+        else putenv('APP_URL=' . $original);
+        if ($originalEnv === null) unset($_ENV['APP_URL']); else $_ENV['APP_URL'] = $originalEnv;
+        if ($originalServer === null) unset($_SERVER['APP_URL']); else $_SERVER['APP_URL'] = $originalServer;
+    }
+});
+
 $test('session storage rejects symbolic links and paths outside private storage', static function () use ($assert): void {
     $source = file_get_contents(dirname(__DIR__) . '/app/Core/Security/SessionManager.php');
     $assert(is_string($source), 'Session manager source must be readable.');
@@ -1613,7 +1642,7 @@ $test('hostel inspection workflow is institution-scoped, CSRF-protected, audited
     foreach (["'/hostel/inspections'","'/hostel/inspections/create'","'/hostel/inspections/item'","'/hostel/inspections/complete'"] as $route) $assert(str_contains($routes,$route),'Missing hostel inspection route: '.$route);
     $assert(str_contains($hostel,'/hostel/inspections?institution_id='),'Hostel dashboard must link to inspections.');
     foreach (['hostel.inspections.view','hostel.inspections.create','hostel.inspections.manage'] as $permission) $assert(str_contains($migration,$permission),'Missing inspection permission: '.$permission);
-    $assert(class_exists('EducationERP\\Core\\Hostel\\HostelInspectionController'),'Inspection controller must autoload.');
+    $assert(class_exists('EducationERP\Core\Hostel\HostelInspectionController'),'Inspection controller must autoload.');
 });
 
 $test('hostel maintenance policy validates locations, descriptions, priorities and lifecycle', static function () use ($assert): void {
@@ -1934,12 +1963,12 @@ $test('mobile PWA shell is installable and never caches authenticated pages', st
     foreach ([$entry,$manifest,$worker,$app,$styles,$offline,$icon,$htaccess] as $source) {
         $assert(is_string($source), 'Every mobile PWA asset must be present and readable.');
     }
-    $assert(str_contains($entry, "ob_start()") && str_contains($entry, 'rel="manifest"') && str_contains($entry, 'src="/app.js"'), 'The shared HTML response shell must load the manifest and install behavior.');
-    $assert(str_contains($manifest, '"display": "standalone"') && str_contains($manifest, '"start_url": "/dashboard"') && str_contains($manifest, '/icons/icon.svg'), 'The PWA manifest must describe a standalone authenticated app with a scalable icon.');
-    $assert(str_contains($app, "beforeinstallprompt") && str_contains($app, "serviceWorker.register('/sw.js'") && str_contains($app, "addEventListener('offline'"), 'The client must support install prompts, service worker registration and connectivity status.');
-    $assert(str_contains($worker, "request.mode === 'navigate'") && str_contains($worker, "fetch(request).catch(() => caches.match('/offline.html'))"), 'Offline navigation must fall back to the public offline page.');
+    $assert(str_contains($entry, "ob_start()") && str_contains($entry, 'rel="manifest"') && str_contains($entry, 'src="app.js"'), 'The shared HTML response shell must load the manifest and install behavior.');
+    $assert(str_contains($manifest, '"display": "standalone"') && str_contains($manifest, '"start_url": "./dashboard"') && str_contains($manifest, 'icons/icon.svg'), 'The PWA manifest must describe a standalone authenticated app with a scalable icon.');
+    $assert(str_contains($app, "beforeinstallprompt") && str_contains($app, "serviceWorker.register('./sw.js'") && str_contains($app, "addEventListener('offline'"), 'The client must support install prompts, service worker registration and connectivity status.');
+    $assert(str_contains($worker, "request.mode === 'navigate'") && str_contains($worker, "fetch(request).catch(() => caches.match(new URL('offline.html', APP_SCOPE).href))"), 'Offline navigation must fall back to the public offline page.');
     $assert(str_contains($worker, 'Never cache authenticated HTML') && !str_contains($worker, "cache.put(request"), 'Authenticated pages must not be persisted in the service worker cache.');
-    $assert(str_contains($worker, 'SHELL_ASSETS.includes(url.pathname)') && str_contains($worker, "request.method !== 'GET'"), 'Only allowlisted static shell assets may use the cache; mutations must bypass it.');
+    $assert(str_contains($worker, 'SHELL_ASSETS.includes(url.href)') && str_contains($worker, "request.method !== 'GET'"), 'Only allowlisted static shell assets may use the cache; mutations must bypass it.');
     $assert(str_contains($styles, '@media (max-width: 720px)') && str_contains($styles, 'prefers-reduced-motion'), 'Mobile layout and reduced-motion preferences must be supported.');
     $assert(str_contains($offline, 'not saved for offline use') && !str_contains($offline, 'onclick='), 'The offline fallback must explain private-data behavior and remain CSP-compatible.');
     $assert(str_contains($htaccess, 'AddType application/manifest+json .webmanifest'), 'The web server must serve the manifest with its correct media type.');
