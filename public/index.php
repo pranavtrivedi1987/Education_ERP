@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+use EducationERP\Core\Http\AppUrl;
 use EducationERP\Core\Http\Request;
 use EducationERP\Core\Http\Response;
 use EducationERP\Core\Http\Router;
